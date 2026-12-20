@@ -101,7 +101,7 @@ async function readManifestFromZip(file: string): Promise<{
       throw new Error(`Unsafe ZIP entry path: ${basename(file)}`);
     }
     const manifestEntry = entries.find(entry => entry.filename === "manifest.json" && !entry.directory);
-    if (!manifestEntry) throw new Error("Manifest entry is missing");
+    if (!manifestEntry || manifestEntry.directory) throw new Error("Manifest entry is missing");
     const manifest = JSON.parse(await manifestEntry.getData(new TextWriter())) as Record<string, unknown>;
     const iconNames = new Set(Object.values(manifest.icons as Record<string, string>));
     for (const file of Object.values((manifest.action as { default_icon?: Record<string, string> }).default_icon ?? {})) {
@@ -110,7 +110,7 @@ async function readManifestFromZip(file: string): Promise<{
     const icons = new Map<string, Uint8Array>();
     for (const icon of iconNames) {
       const entry = entries.find(item => item.filename === icon && !item.directory);
-      if (!entry) throw new Error(`Declared icon is missing from ZIP: ${icon}`);
+      if (!entry || entry.directory) throw new Error(`Declared icon is missing from ZIP: ${icon}`);
       icons.set(icon, await entry.getData(new Uint8ArrayWriter()));
     }
     return { manifest, entries: names.sort(), icons };
