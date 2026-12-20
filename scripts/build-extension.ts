@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
 import { LANGUAGES } from "../src/constants/languages.ts";
 
@@ -10,12 +12,26 @@ const version = metadata.version;
 const development = process.argv.includes("--dev");
 const root = new URL("../", import.meta.url);
 const serverVersion = (JSON.parse(await readFile(new URL("package.json", root), "utf8")) as { version: string }).version;
+const iconNames = ["icon.svg", "icon-16.png", "icon-32.png", "icon-48.png", "icon-64.png", "icon-128.png"];
+if (iconNames.some(file => !existsSync(new URL(`extension/icons/${file}`, root)))) {
+  execFileSync(process.execPath, [
+    "--experimental-transform-types",
+    fileURLToPath(new URL("generate-extension-icons.ts", import.meta.url)),
+  ], { cwd: fileURLToPath(root), stdio: "inherit" });
+}
 const source = new URL("extension/", root);
 const output = new URL(development ? "dist-extensions/dev/" : "dist-extensions/", root);
 const paths = (await readdir(source, { withFileTypes: true }))
   .filter(file => file.isFile() && /\.(html|js|css)$/.test(file.name)).map(file => file.name).sort();
 const welcomeResources = ["welcome.html", "welcome.js", "welcome.css"];
 if (!welcomeResources.every(path => paths.includes(path))) throw new Error("Missing extension welcome resources");
+const iconFiles = {
+  16: "icon-16.png",
+  32: "icon-32.png",
+  48: "icon-48.png",
+  64: "icon-64.png",
+  128: "icon-128.png",
+} as const;
 const text = (value: string) => new TextEncoder().encode(value);
 const sha256 = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const shared = new Map<string, Uint8Array<ArrayBufferLike>>();
@@ -28,14 +44,16 @@ for (const path of paths) {
 shared.set("languages.js", text(`export const LANGUAGES = ${JSON.stringify(LANGUAGES.filter(item => !item.code.startsWith("x-"))
   .map(({ code, nativeName }) => ({ code, nativeName })))};\n`));
 shared.set("build-flags.js", text(`export const development = ${development};\nexport const version = ${JSON.stringify(version)};\n`));
-shared.set("icon.svg", await readFile(new URL("public/favicon.svg", root)));
-shared.set("icon-32.png", await readFile(new URL("public/favicon-32.png", root)));
-shared.set("icon-180.png", await readFile(new URL("public/apple-touch-icon.png", root)));
+shared.set("icon.svg", await readFile(new URL("extension/icons/icon.svg", root)));
+for (const file of Object.values(iconFiles)) {
+  const bytes = await readFile(new URL(`extension/icons/${file}`, root));
+  shared.set(file, bytes);
+  sourceHashes[`extension/icons/${file}`] = sha256(bytes);
+}
 sourceHashes["scripts/build-extension.ts"] = sha256(await readFile(new URL("scripts/build-extension.ts", root)));
 sourceHashes["package-lock.json"] = sha256(await readFile(new URL("package-lock.json", root)));
-sourceHashes["public/favicon.svg"] = sha256(await readFile(new URL("public/favicon.svg", root)));
-sourceHashes["public/favicon-32.png"] = sha256(await readFile(new URL("public/favicon-32.png", root)));
-sourceHashes["public/apple-touch-icon.png"] = sha256(await readFile(new URL("public/apple-touch-icon.png", root)));
+sourceHashes["extension/icons/icon.svg"] = sha256(await readFile(new URL("extension/icons/icon.svg", root)));
+sourceHashes["extension/icon-source.svg"] = sha256(await readFile(new URL("extension/icon-source.svg", root)));
 
 let commit = "unknown";
 let workingTree = "unknown";
@@ -81,12 +99,12 @@ for (const target of ["chromium", "firefox"]) {
     name: "译桌网页翻译 · TransStack",
     version,
     description: "Translate selected text and articles, with an explicit PDF workbench entry for a paired TransStack server.",
-    icons: { 32: "icon-32.png", 180: "icon-180.png" },
+    icons: iconFiles,
     permissions: ["activeTab", "scripting", "contextMenus"],
     host_permissions: [],
     optional_host_permissions: ["https://*/*", ...(development ? ["http://localhost/*", "http://127.0.0.1/*"] : [])],
     background: firefox ? { scripts: ["background.js"], type: "module" } : { service_worker: "background.js", type: "module" },
-    action: { default_popup: "popup.html", default_icon: { 32: "icon-32.png" } },
+    action: { default_popup: "popup.html", default_icon: iconFiles },
     options_ui: { page: "options.html", open_in_tab: true },
     commands: {
       "translate-selection": {
@@ -188,7 +206,10 @@ for (const candidate of candidates) {
     checksums: "checksums.json",
     sourceManifest: "source-manifest.json",
     buildGuide: "BUILDING.md",
-    icons: ["extension/icon-32.png", "extension/icon-180.png", "extension/icon.svg"],
+    icons: [
+      ...Object.values(iconFiles).map(file => `extension/${file}`),
+      "extension/icon.svg",
+    ],
     privacyPolicy: { status: "draft-not-hosted", url: null, note: "Publish an owner-approved HTTPS policy before submission." },
     supportUrl: null,
     reviewInstance: { status: "not-deployed", url: null, note: "Requires owner approval for an isolated HTTPS test deployment." },
@@ -227,9 +248,15 @@ function manifestChecks(target: string): ManifestCheck {
   const manifest = manifests.get(target)!;
   const optional = manifest.optional_host_permissions as string[];
   const firefox = target === "firefox";
+  const declaredIcons = manifest.icons as Record<string, string>;
+  const actionIcons = (manifest.action as { default_icon: Record<string, string> }).default_icon;
+  const iconsComplete = Object.entries(iconFiles).every(([size, file]) =>
+    declaredIcons?.[size] === file && actionIcons?.[size] === file);
   const check = {
     target,
     manifestVersion: manifest.manifest_version,
+    icons: Object.entries(iconFiles).map(([size, file]) => ({ size: Number(size), file })),
+    iconsComplete,
     permissions: manifest.permissions,
     hostPermissions: manifest.host_permissions,
     optionalHostPermissions: optional,
@@ -245,7 +272,7 @@ function manifestChecks(target: string): ManifestCheck {
     explicitCommands: Object.keys(manifest.commands as object).sort(),
     passed: true,
   };
-  check.passed = check.noAlwaysOnPageAccess && check.noContentScripts && check.noRemoteCode && check.productionHttpsOnly &&
+  check.passed = check.iconsComplete && check.noAlwaysOnPageAccess && check.noContentScripts && check.noRemoteCode && check.productionHttpsOnly &&
     (check.stableGeckoId === null || check.stableGeckoId) && check.explicitCommands.length === 3;
   if (!check.passed) throw new Error("Extension manifest check failed");
   return check;
@@ -297,6 +324,13 @@ async function verifyCandidate(directory: URL, file: string, expected: string, m
   if (!guide.includes(actual) || !guide.includes(file)) throw new Error(`Store guide hash mismatch for ${file}`);
   const manifestActual = sha256(await readFile(new URL("extension/manifest.json", directory)));
   if (manifestActual !== sha256(manifestBytes)) throw new Error(`Manifest mismatch for ${file}`);
+  for (const [size, iconFile] of Object.entries(iconFiles)) {
+    const icon = await readFile(new URL(`extension/${iconFile}`, directory));
+    if (icon.length < 24 || icon[0] !== 0x89 || icon[1] !== 0x50 || icon[2] !== 0x4e || icon[3] !== 0x47 ||
+      icon.readUInt32BE(16) !== Number(size) || icon.readUInt32BE(20) !== Number(size)) {
+      throw new Error(`Invalid ${size}x${size} icon ${iconFile} for ${file}`);
+    }
+  }
   if (!(check as { passed: boolean }).passed) throw new Error(`Manifest check failed for ${file}`);
 }
 
