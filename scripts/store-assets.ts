@@ -267,21 +267,21 @@ function syntheticArticleHtml(mode: "article" | "selection"): string {
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; }
-    body { background: linear-gradient(180deg, #f9fcff 0%, #f1f7ff 100%); color: #172942; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
-    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #e7f0fb; border-bottom: 1px solid #cbdcef; color: #52677f; font-size: 12.5px; }
+    body { background: linear-gradient(180deg, #fdfaf4 0%, #f3ecdf 100%); color: #1c2b2e; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #e8e1d5; border-bottom: 1px solid #d5ccbd; color: #626a65; font-size: 12.5px; }
     .window-dots { display: flex; gap: 7px; }
-    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #b3c8e1; }
-    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cbdcef; border-radius: 8px; background: #f9fcff; color: #5a7089; font-size: 12.5px; }
-    .address b { color: #2f6feb; font-weight: 600; }
-    .site-header { display: flex; justify-content: space-between; padding: 26px 104px 0 105px; color: #3f6eae; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #b7b0a2; }
+    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #d5ccbd; border-radius: 8px; background: #fffcf6; color: #626a65; font-size: 12.5px; }
+    .address b { color: #2f6f63; font-weight: 600; }
+    .site-header { display: flex; justify-content: space-between; padding: 26px 104px 0 105px; color: #3b7465; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
     article.reader { width: 680px; margin: 22px 0 0 104px; font-family: Georgia, "Times New Roman", serif; }
-    .kicker { margin: 0 0 10px; color: #2f6feb; font: 700 11px/1.2 "Segoe UI", sans-serif; letter-spacing: .15em; text-transform: uppercase; }
-    article.reader h1 { margin: 0 0 12px; color: #10233d; font-size: 46px; line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
-    .deck { margin: 0 0 20px; color: #52677f; font-size: 19px; line-height: 1.5; }
-    article.reader > p:not(.kicker):not(.deck) { margin: 0 0 10px; color: #172942; font-size: 19px; line-height: 1.55; }
-    article.reader .translation { color: #174f9c; background: #e8f2ff; border-inline-start: 2px solid #5b93e8; margin: 2px 0 11px; padding: 4px 10px; font: 17px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; }
-    #target-word { border-radius: 2px; background: #bcd5ff; box-shadow: 0 0 0 1px #bcd5ff; }
-    ::selection { background: #bcd5ff; color: #10233d; }
+    .kicker { margin: 0 0 10px; color: #2f6f63; font: 700 11px/1.2 "Segoe UI", sans-serif; letter-spacing: .15em; text-transform: uppercase; }
+    article.reader h1 { margin: 0 0 12px; color: #1c2b2e; font-size: 46px; line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
+    .deck { margin: 0 0 20px; color: #65706b; font-size: 19px; line-height: 1.5; }
+    article.reader > p:not(.kicker):not(.deck) { margin: 0 0 10px; color: #25363a; font-size: 19px; line-height: 1.55; }
+    article.reader .translation { color: #1b5b4e; background: #e4f3ec; border-inline-start: 2px solid #5ca58f; margin: 2px 0 11px; padding: 4px 10px; font: 17px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; }
+    #target-word { border-radius: 2px; background: #cbe5f8; box-shadow: 0 0 0 1px #cbe5f8; }
+    ::selection { background: #cbe5f8; color: #1c2b2e; }
   </style>
 </head>
 <body>
@@ -312,13 +312,16 @@ function browserFrame(inner: string, address: string): string {
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; }
-    body { background: #f4f9ff; color: #172942; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
-    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #e7f0fb; border-bottom: 1px solid #cbdcef; color: #52677f; font-size: 12.5px; }
+    body { background: #f1eadf; color: #1c2b2e; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #e8e1d5; border-bottom: 1px solid #d5ccbd; color: #626a65; font-size: 12.5px; }
     .window-dots { display: flex; gap: 7px; }
-    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #b3c8e1; }
-    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cbdcef; border-radius: 8px; background: #f9fcff; color: #5a7089; font-size: 12.5px; }
-    .address b { color: #2f6feb; font-weight: 600; }
-    .page { position: relative; width: 1280px; height: 754px; overflow: hidden; background: linear-gradient(180deg, #f9fcff 0%, #f1f7ff 100%); }
+    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #b7b0a2; }
+    .window-dots i:nth-child(1) { background: #d99a73; }
+    .window-dots i:nth-child(2) { background: #e7bd65; }
+    .window-dots i:nth-child(3) { background: #77b69d; }
+    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #d5ccbd; border-radius: 8px; background: #fffcf6; color: #626a65; font-size: 12.5px; }
+    .address b { color: #2f6f63; font-weight: 600; }
+    .page { position: relative; width: 1280px; height: 754px; overflow: hidden; background: linear-gradient(180deg, #fdfaf4 0%, #f3ecdf 100%); }
     ${inner}
   </style>
 </head>
@@ -333,20 +336,25 @@ function browserFrame(inner: string, address: string): string {
 </html>`;
 }
 
-const inputCompositionCss = `
-  .site-header { display:flex; justify-content:space-between; padding:26px 104px 0 74px; color:#3f6eae; font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
-  .reader { position:absolute; left:74px; top:76px; width:650px; font-family:Georgia,"Times New Roman",serif; }
-  .kicker { margin:0 0 12px; color:#2f6feb; font:700 11px/1.2 "Segoe UI",sans-serif; letter-spacing:.15em; text-transform:uppercase; }
-  .reader h1 { margin:0 0 14px; color:#10233d; font-size:50px; line-height:1.06; letter-spacing:-.028em; }
-  .deck { margin:0 0 24px; color:#52677f; font-size:21px; line-height:1.5; }
-  .reader p { margin:0 0 18px; font-size:20px; line-height:1.62; color:#253a56; }
-  .reader .source { margin-top:26px; display:inline-flex; align-items:center; gap:9px; padding:7px 11px; border-radius:999px; background:#e8f2ff; color:#285a9d; font:600 12px/1 "Segoe UI",sans-serif; letter-spacing:.01em; }
-  .popup-card { position:absolute; z-index:2; right:28px; border-radius:15px; overflow:hidden; background:#ffffff; box-shadow:0 22px 56px rgba(38,80,140,.2), 0 0 0 1px rgba(66,133,244,.18); }
-  .popup-card img { display:block; }
-  .note-card { position:absolute; left:74px; bottom:48px; width:520px; display:flex; align-items:flex-start; gap:14px; padding:16px 18px; border:1px solid #c9dcf5; border-radius:13px; background:rgba(255,255,255,.92); box-shadow:0 10px 30px rgba(38,80,140,.12); color:#425a75; }
-  .note-card .num { flex:0 0 auto; width:29px; height:29px; display:grid; place-items:center; border-radius:8px; background:#2f6feb; color:#ffffff; font:700 13px/1 "Segoe UI",sans-serif; }
-  .note-card strong { display:block; margin-bottom:4px; color:#12243e; font-size:15px; }
+const noteCardCss = `
+  .note-card { position:absolute; z-index:3; left:74px; bottom:48px; width:520px; display:flex; align-items:flex-start; gap:14px; padding:16px 18px; border:1px solid #d8cfc0; border-radius:14px; background:rgba(255,252,246,.96); box-shadow:0 12px 34px rgba(43,52,42,.13); color:#56635f; }
+  .note-card .num { flex:0 0 auto; width:32px; height:32px; display:grid; place-items:center; border-radius:9px; background:#174c46; color:#fff8ec; font:700 12px/1 "Segoe UI",sans-serif; letter-spacing:.02em; }
+  .note-card .num.pdf { background:#d98a4e; }
+  .note-card strong { display:block; margin-bottom:4px; color:#1c2b2e; font-size:15px; }
   .note-card span { display:block; font-size:13px; line-height:1.45; }
+`;
+
+const inputCompositionCss = `
+  ${noteCardCss}
+  .site-header { display:flex; justify-content:space-between; padding:26px 104px 0 74px; color:#3b7465; font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+  .reader { position:absolute; left:74px; top:76px; width:650px; font-family:Georgia,"Times New Roman",serif; }
+  .kicker { margin:0 0 12px; color:#2f6f63; font:700 11px/1.2 "Segoe UI",sans-serif; letter-spacing:.15em; text-transform:uppercase; }
+  .reader h1 { margin:0 0 14px; color:#1c2b2e; font-size:50px; line-height:1.06; letter-spacing:-.028em; }
+  .deck { margin:0 0 24px; color:#65706b; font-size:21px; line-height:1.5; }
+  .reader p { margin:0 0 18px; font-size:20px; line-height:1.62; color:#2f4043; }
+  .reader .source { margin-top:26px; display:inline-flex; align-items:center; gap:9px; padding:7px 11px; border-radius:999px; background:#e4f3ec; color:#2a6658; font:600 12px/1 "Segoe UI",sans-serif; letter-spacing:.01em; }
+  .popup-card { position:absolute; z-index:2; right:28px; border-radius:16px; overflow:hidden; background:#ffffff; box-shadow:0 24px 58px rgba(23,55,53,.24), 0 0 0 1px rgba(66,133,244,.22); }
+  .popup-card img { display:block; }
 `;
 
 async function openCapturePage(
@@ -572,18 +580,44 @@ async function composePopupScreenshot(
   await context.close();
 }
 
+async function composeFeatureScreenshot(
+  browser: Browser,
+  outputPath: string,
+  screenshotBuffer: Uint8Array,
+  noteHtml: string,
+): Promise<void> {
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; }
+  body { position: relative; background: #f1eadf; }
+  .shot { position: absolute; inset: 0; display: block; width: 1280px; height: 800px; }
+  ${noteCardCss}
+  .note-card { left: 52px; bottom: 38px; width: 480px; }
+</style></head><body>
+  <img class="shot" alt="" src="${dataUri(screenshotBuffer)}">
+  ${noteHtml}
+</body></html>`;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.setContent(html, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: outputPath, type: "png" });
+  await context.close();
+}
+
 async function composeWelcomeScreenshot(
   browser: Browser,
   outputPath: string,
   welcomeBuffer: Uint8Array,
 ): Promise<void> {
   const size = pngSize(welcomeBuffer);
-  const scale = Math.min(1, 754 / size.height);
+  const scale = Math.min(1, 728 / size.height);
   const width = Math.round(size.width * scale);
   const height = Math.round(size.height * scale);
   const inner = `
-    .extension-page { width:1280px; height:754px; display:flex; align-items:flex-start; justify-content:center; background:#f4f9ff; }
-    .extension-page img { display:block; width:${width}px; height:${height}px; }
+    .extension-page { width:1280px; height:754px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg, #fbf8f1 0%, #f1eadd 100%); }
+    .extension-page img { display:block; width:${width}px; height:${height}px; border-radius:10px; box-shadow:0 12px 34px rgba(43,52,42,.13); }
   `;
   const html = browserFrame(inner, "<b>TransStack</b> / Getting started").replace(
     '<div class="page"></div>',
@@ -614,28 +648,29 @@ async function renderPromoTiles(
 <html lang="en"><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
-  body { position: relative; color: #10233e; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; background: #f5faff; }
+  body { position: relative; color: #fff8ec; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; background: #0d292b; }
   .bg-a { position:absolute; inset:0; background:
-    radial-gradient(circle at 88% 8%, rgba(66,133,244,.24) 0, rgba(66,133,244,0) 38%),
-    radial-gradient(circle at 72% 100%, rgba(83,190,255,.22) 0, rgba(83,190,255,0) 42%),
-    linear-gradient(135deg, #fbfdff 0%, #edf6ff 52%, #d9ebff 100%); }
-  .bg-b { position:absolute; inset:0; opacity:.38; background-image: radial-gradient(rgba(66,133,244,.22) 0.7px, transparent 0.7px); background-size: 11px 11px; }
-  .sheet { position:absolute; right:-22px; top:43px; width:152px; height:218px; padding:18px 16px; border:1px solid rgba(66,133,244,.18); border-radius:14px; background:rgba(255,255,255,.94); color:#36506f; transform:rotate(7deg); box-shadow:0 20px 46px rgba(45,96,170,.22); }
-  .sheet.back { right:-2px; top:58px; transform:rotate(13deg); background:#dcecff; opacity:.82; }
-  .sheet-label { margin-bottom:8px; color:#2f6feb; font-size:7px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
-  .sheet-line { height:6px; margin-bottom:9px; border-radius:6px; background:#d3e3f7; }
+    radial-gradient(circle at 88% 8%, rgba(66,133,244,.56) 0, rgba(66,133,244,0) 40%),
+    radial-gradient(circle at 68% 100%, rgba(241,188,103,.36) 0, rgba(241,188,103,0) 44%),
+    linear-gradient(138deg, #0c2527 0%, #12443f 52%, #1a343a 100%); }
+  .bg-b { position:absolute; inset:0; opacity:.16; background-image: radial-gradient(rgba(255,248,236,.65) 0.7px, transparent 0.7px); background-size: 11px 11px; }
+  .sheet { position:absolute; right:-22px; top:43px; width:152px; height:218px; padding:18px 16px; border:1px solid rgba(255,255,255,.45); border-radius:14px; background:rgba(255,248,236,.97); color:#1c4c45; transform:rotate(7deg); box-shadow:0 20px 46px rgba(3,14,16,.38); }
+  .sheet.back { right:-2px; top:58px; transform:rotate(13deg); background:#dcebe3; opacity:.86; }
+  .sheet-label { margin-bottom:8px; color:#2f6f63; font-size:7px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+  .sheet-line { height:6px; margin-bottom:9px; border-radius:6px; background:#d9cfbd; }
   .sheet-line.short { width:62%; }
-  .sheet-translation { margin-top:15px; padding:10px 9px; border-radius:9px; background:#e8f2ff; }
-  .sheet-translation span { display:block; margin-bottom:8px; color:#2f6feb; font-size:9px; font-weight:700; }
-  .sheet-translation .sheet-line { background:#a9c8f5; }
+  .sheet-translation { margin-top:15px; padding:10px 9px; border-radius:9px; background:#e4f3ec; }
+  .sheet-translation span { display:block; margin-bottom:8px; color:#2f6f63; font-size:9px; font-weight:700; }
+  .sheet-translation .sheet-line { background:#8fbeae; }
   .brand-row { position:absolute; left:30px; top:25px; display:flex; align-items:center; gap:11px; z-index:2; }
   .brand-row img { width:40px; height:40px; border-radius:11px; display:block; }
   .brand-row strong { font-size:18px; letter-spacing:.01em; }
-  .eyebrow { position:absolute; left:31px; top:89px; z-index:2; color:#2f6feb; font-size:9px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
-  h1 { position:absolute; left:29px; top:110px; z-index:2; width:250px; margin:0; color:#10233e; font-size:33px; line-height:1.04; letter-spacing:-.035em; font-weight:750; }
-  .sub { position:absolute; left:31px; top:192px; z-index:2; width:270px; margin:0; color:#48617e; font-size:13px; line-height:1.43; }
-  .foot { position:absolute; left:31px; bottom:19px; z-index:2; display:flex; align-items:center; gap:7px; color:#2f5f9f; font-size:10px; font-weight:700; letter-spacing:.02em; }
-  .foot i { width:5px; height:5px; border-radius:50%; background:#4285f4; }
+  .eyebrow { position:absolute; left:31px; top:89px; z-index:2; color:#f1bc67; font-size:9px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+  h1 { position:absolute; left:29px; top:110px; z-index:2; width:270px; margin:0; color:#fff8ec; font-size:28px; line-height:1.08; letter-spacing:-.03em; font-weight:750; }
+  h1 em { color:#9bc8ff; font-style:normal; }
+  .sub { position:absolute; left:31px; top:190px; z-index:2; width:265px; margin:0; color:#d4e4de; font-size:13px; line-height:1.43; }
+  .foot { position:absolute; left:31px; bottom:19px; z-index:2; display:flex; align-items:center; gap:7px; color:#f1d49e; font-size:10px; font-weight:700; letter-spacing:.02em; }
+  .foot i { width:5px; height:5px; border-radius:50%; background:#f1bc67; }
 </style></head><body>
   <div class="bg-a"></div><div class="bg-b"></div>
   <div class="sheet back"></div>
@@ -645,10 +680,10 @@ async function renderPromoTiles(
     <div class="sheet-translation"><span>译文</span><div class="sheet-line"></div><div class="sheet-line short"></div></div>
   </div>
   <div class="brand-row"><img src="${icon}" alt=""><strong>TransStack</strong></div>
-  <div class="eyebrow">Bilingual web translation</div>
-  <h1>Your page,<br>two voices.</h1>
-  <p class="sub">Read articles side by side and translate only what you choose.</p>
-  <div class="foot"><i></i>Selection · Articles · Captions</div>
+  <div class="eyebrow">Self-hosted translation</div>
+  <h1>Read the page.<br><em>Keep the context.</em></h1>
+  <p class="sub">Bilingual reading for articles,<br>selections, and captions.</p>
+  <div class="foot"><i></i>Your server · Your rules</div>
 </body></html>`;
   const smallOut = join(promoDir, "promo-small-440x280.png");
   await renderHtml(browser, small, { width: 440, height: 280 }, smallOut);
@@ -657,35 +692,42 @@ async function renderPromoTiles(
 <html lang="en"><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1400px; height: 560px; overflow: hidden; }
-  body { position:relative; color:#10233e; font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif; background:#f5faff; }
+  body { position:relative; color:#fff8ec; font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif; background:#0d292b; }
   .bg { position:absolute; inset:0; background:
-    radial-gradient(circle at 8% 4%, rgba(66,133,244,.2) 0, rgba(66,133,244,0) 34%),
-    radial-gradient(circle at 92% 24%, rgba(76,184,255,.26) 0, rgba(76,184,255,0) 38%),
-    linear-gradient(128deg, #fbfdff 0%, #eef7ff 48%, #d8eaff 100%); }
-  .dots { position:absolute; inset:0; opacity:.38; background-image: radial-gradient(rgba(66,133,244,.22) 0.9px, transparent 0.9px); background-size: 14px 14px; }
-  .halo { position:absolute; width:680px; height:680px; right:-170px; top:-100px; border:1px solid rgba(66,133,244,.16); border-radius:50%; }
+    radial-gradient(circle at 8% 4%, rgba(66,133,244,.48) 0, rgba(66,133,244,0) 34%),
+    radial-gradient(circle at 92% 24%, rgba(241,188,103,.3) 0, rgba(241,188,103,0) 38%),
+    radial-gradient(circle at 64% 100%, rgba(47,111,99,.34) 0, rgba(47,111,99,0) 42%),
+    linear-gradient(128deg, #0b2427 0%, #123f3c 52%, #18343a 100%); }
+  .dots { position:absolute; inset:0; opacity:.16; background-image: radial-gradient(rgba(255,248,236,.65) 0.9px, transparent 0.9px); background-size: 14px 14px; }
+  .halo { position:absolute; width:680px; height:680px; right:-170px; top:-100px; border:1px solid rgba(255,248,236,.18); border-radius:50%; }
   .halo.two { width:490px; height:490px; right:-72px; top:-8px; }
   .brand-row { position:absolute; left:76px; top:57px; display:flex; align-items:center; gap:15px; z-index:3; }
   .brand-row img { width:62px; height:62px; border-radius:15px; display:block; }
   .brand-row strong { font-size:27px; letter-spacing:.01em; }
-  .eyebrow { position:absolute; left:79px; top:145px; z-index:3; color:#2f6feb; font-size:13px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
-  h1 { position:absolute; left:76px; top:173px; z-index:3; width:650px; margin:0; color:#10233e; font-size:66px; line-height:1.02; letter-spacing:-.045em; font-weight:750; }
-  .sub { position:absolute; left:79px; top:333px; z-index:3; width:580px; margin:0; color:#435b78; font-size:20px; line-height:1.48; }
-  .chips { position:absolute; left:79px; top:438px; z-index:3; display:flex; gap:9px; }
-  .chip { padding:8px 12px; border:1px solid rgba(66,133,244,.24); border-radius:999px; background:rgba(255,255,255,.68); color:#24538f; font-size:13px; font-weight:700; box-shadow:0 4px 14px rgba(50,106,180,.08); }
-  .window { position:absolute; right:68px; top:67px; width:585px; height:430px; z-index:2; overflow:hidden; border-radius:17px; border:1px solid rgba(66,133,244,.2); background:#fff; box-shadow:0 36px 84px rgba(45,96,170,.24); transform:rotate(-1.5deg); }
-  .window-bar { height:35px; display:flex; align-items:center; padding:0 13px; gap:6px; background:#e7f0fb; border-bottom:1px solid #cbdcef; }
-  .window-bar i { width:9px; height:9px; border-radius:50%; background:#9bb7dc; }
-  .window img { display:block; width:585px; height:394px; object-fit:cover; object-position:left top; }
-  .popup { position:absolute; right:22px; top:211px; z-index:4; width:288px; height:326px; overflow:hidden; border-radius:14px; background:#ffffff; box-shadow:0 24px 62px rgba(36,80,145,.3), 0 0 0 1px rgba(66,133,244,.18); transform:rotate(1deg); }
-  .popup img { display:block; width:288px; height:auto; }
+  .eyebrow { position:absolute; left:79px; top:145px; z-index:3; color:#f1bc67; font-size:13px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
+  h1 { position:absolute; left:76px; top:171px; z-index:3; width:650px; margin:0; color:#fff8ec; font-size:64px; line-height:1.02; letter-spacing:-.045em; font-weight:750; }
+  h1 em { color:#9bc8ff; font-style:normal; }
+  .sub { position:absolute; left:79px; top:330px; z-index:3; width:620px; margin:0; color:#d4e4de; font-size:19px; line-height:1.45; }
+  .chips { position:absolute; left:79px; top:432px; z-index:3; display:flex; gap:9px; }
+  .chip { padding:8px 12px; border:1px solid rgba(255,248,236,.22); border-radius:999px; background:rgba(255,248,236,.08); color:#fff8ec; font-size:13px; font-weight:700; box-shadow:0 4px 14px rgba(3,14,16,.14); }
+  .meta { position:absolute; left:79px; bottom:46px; z-index:3; color:rgba(212,228,222,.78); font-size:12px; font-weight:600; letter-spacing:.02em; }
+  .window { position:absolute; right:64px; top:60px; width:590px; height:440px; z-index:2; overflow:hidden; border-radius:17px; border:1px solid rgba(255,248,236,.28); background:#fdfaf4; box-shadow:0 36px 84px rgba(3,14,16,.48); transform:rotate(-1.5deg); }
+  .window-bar { height:35px; display:flex; align-items:center; padding:0 13px; gap:6px; background:#e8e1d5; border-bottom:1px solid #d5ccbd; }
+  .window-bar i { width:9px; height:9px; border-radius:50%; background:#b7b0a2; }
+  .window-bar i:nth-child(1) { background:#d99a73; }
+  .window-bar i:nth-child(2) { background:#e7bd65; }
+  .window-bar i:nth-child(3) { background:#77b69d; }
+  .window img { display:block; width:590px; height:404px; object-fit:cover; object-position:left top; }
+  .popup { position:absolute; right:20px; top:196px; z-index:4; width:290px; height:330px; overflow:hidden; border-radius:14px; background:#ffffff; box-shadow:0 24px 62px rgba(3,14,16,.42), 0 0 0 1px rgba(255,248,236,.32); transform:rotate(1deg); }
+  .popup img { display:block; width:290px; height:auto; }
 </style></head><body>
   <div class="bg"></div><div class="dots"></div><div class="halo"></div><div class="halo two"></div>
   <div class="brand-row"><img src="${icon}" alt=""><strong>TransStack</strong></div>
-  <div class="eyebrow">Bilingual web translation</div>
-  <h1>Your page.<br>Two voices.</h1>
-  <p class="sub">Translate a selection, read articles side by side, and follow displayed captions — through your own TransStack server.</p>
-  <div class="chips"><span class="chip">Bilingual pages</span><span class="chip">Selection lookup</span><span class="chip">Displayed captions</span><span class="chip">Custom rules</span></div>
+  <div class="eyebrow">Self-hosted web translation</div>
+  <h1>Read the page.<br><em>Keep the context.</em></h1>
+  <p class="sub">Select a phrase, translate a paragraph, or read the whole article in two languages — all through your own TransStack server.</p>
+  <div class="chips"><span class="chip">Selection lookup</span><span class="chip">Bilingual articles</span><span class="chip">YouTube captions</span><span class="chip">Custom site rules</span></div>
+  <div class="meta">Active by choice. Nothing runs in the background.</div>
   <div class="window"><div class="window-bar"><i></i><i></i><i></i></div><img src="${articleUri}" alt=""></div>
   <div class="popup"><img src="${popupUri}" alt=""></div>
 </body></html>`;
@@ -716,19 +758,29 @@ export async function generateStoreAssets(options: StoreAssetsOptions): Promise<
   const browser = await chromium.launch();
   try {
     const raw = await captureRawAssets(browser, resolve(options.extensionDir), rawDir);
-    await writeFile(join(screenshotsDir, "02-selection-lookup.png"), raw.selection);
-    await writeFile(join(screenshotsDir, "03-bilingual-article.png"), raw.article);
+    await composeFeatureScreenshot(
+      browser,
+      join(screenshotsDir, "02-selection-lookup.png"),
+      raw.selection,
+      `<div class="note-card"><div class="num">2</div><div><strong>Look up without leaving the page.</strong><span>Select a word, then open the dictionary panel. The sentence is included only when you opt in.</span></div></div>`,
+    );
+    await composeFeatureScreenshot(
+      browser,
+      join(screenshotsDir, "03-bilingual-article.png"),
+      raw.article,
+      `<div class="note-card"><div class="num">3</div><div><strong>Read both versions at your own pace.</strong><span>Switch between original, bilingual, and translated views, then restore the page anytime.</span></div></div>`,
+    );
     await composePopupScreenshot(
       browser,
       join(screenshotsDir, "01-input-translation.png"),
       raw.popupInput,
-      `<div class="note-card"><div class="num">1</div><div><strong>Nothing leaves the page until you ask.</strong><span>Type or paste text, then press Translate or Ctrl/⌘ + Enter. Nothing is sent while you type.</span></div></div>`,
+      `<div class="note-card"><div class="num">1</div><div><strong>Translate on your terms.</strong><span>Type or paste text, then press Translate. Nothing is sent while you edit.</span></div></div>`,
     );
     await composePopupScreenshot(
       browser,
       join(screenshotsDir, "04-current-page-pdf-entry.png"),
       raw.popupPage,
-      `<div class="note-card"><div class="num">PDF</div><div><strong>PDFs stay on your server.</strong><span>The PDF entry opens your paired server's fixed /document workbench. You choose the file there.</span></div></div>`,
+      `<div class="note-card"><div class="num pdf">PDF</div><div><strong>Your PDFs stay in your workspace.</strong><span>The fixed PDF entry opens your paired server's document workbench. You choose the file there.</span></div></div>`,
     );
     await composeWelcomeScreenshot(
       browser,
