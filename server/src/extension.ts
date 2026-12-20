@@ -6,9 +6,13 @@ import { first } from "./db/index.ts";
 import { digest, token } from "./security.ts";
 import { modelCatalog, translate } from "./translation.ts";
 import { detectLanguage } from "../../shared/language.ts";
+import { glossaryVersion } from "./learning.ts";
+import { extensionOcr } from "./ocr.ts";
+import { translationTaskTypes } from "../../shared/contracts.ts";
 
 const extensionCapabilities = Object.freeze({
   manualTranslate: true, dictionary: true, dictionaryContext: true, saveVocabulary: true, glossary: true,
+  taskTypes: true,
 });
 
 const pairingMs = 5 * 60_000;
@@ -89,7 +93,8 @@ extension.get("/models", async c => {
   const { models, defaultId, site } = await modelCatalog(c);
   const prefs = await preferences(c.env.db, user.id);
   return c.json({ account: { id: user.id, username: user.username }, models, defaultId, maxInput: site.maxInput,
-    target: prefs.targetLanguage, modelId: prefs.modelId || defaultId, capabilities: extensionCapabilities });
+    target: prefs.targetLanguage, modelId: prefs.modelId || defaultId, capabilities: extensionCapabilities,
+    terminologyVersion: await glossaryVersion(c.env.db, user.id) });
 });
 
 extension.post("/disconnect", async c => {
@@ -99,7 +104,20 @@ extension.post("/disconnect", async c => {
   return c.body(null, 204);
 });
 
-const base = z.strictObject({ requestId: id, modelId: id, sourceLanguage: source, targetLanguage: target });
+const requestMetadata = {
+  taskType: z.enum(translationTaskTypes).optional(),
+  site: z.string().trim().max(255).optional(),
+  platform: z.string().trim().max(40).optional(),
+  itemId: z.string().trim().max(160).optional(),
+  context: z.string().max(2000).optional(),
+  contentHash: z.string().regex(/^[a-f0-9]{8,64}$/i).optional(),
+  terminologyVersion: z.string().trim().max(128).optional(),
+  idempotencyKey: id.optional(),
+  clientVersion: z.string().trim().max(40).optional(),
+};
+const base = z.strictObject({
+  requestId: id, modelId: id, sourceLanguage: source, targetLanguage: target, ...requestMetadata,
+});
 const selection = base.extend({
   text: z.string().min(1).max(20_000).refine(value => value.trim().length > 0),
   actionId: z.enum(["builtin-translate", "builtin-dictionary"]).default("builtin-translate"),
@@ -107,7 +125,12 @@ const selection = base.extend({
   useGlossary: flag.default(false),
 }).refine(input => !input.contextText || input.actionId === "builtin-dictionary");
 const batch = base.extend({
-  segments: z.array(z.strictObject({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/), text: text(4000) })).min(1).max(8),
+  segments: z.array(z.strictObject({
+    id: z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/), text: text(4000),
+    itemId: z.string().trim().max(160).optional(),
+    contentHash: z.string().regex(/^[a-f0-9]{8,64}$/i).optional(),
+    context: z.string().max(2000).optional(),
+  })).min(1).max(8),
   useGlossary: flag.default(false),
 }).refine(({ segments }) => new Set(segments.map(segment => segment.id)).size === segments.length &&
   segments.reduce((size, segment) => size + [...segment.text].length, 0) <= 2000);
@@ -115,15 +138,22 @@ const batch = base.extend({
 extension.post("/translate", async c => {
   const device = await currentDevice(c);
   const input = await json(c, selection);
+  if (input.idempotencyKey && input.idempotencyKey !== input.requestId) throw new Fault(400, "invalid_input");
   return translate(c, { ...input, saveHistory: false, domainId: "general" },
     { deviceId: device.device_id, useGlossary: input.useGlossary, validate: async () => { await currentDevice(c); } });
 });
 extension.post("/batch", async c => {
   const device = await currentDevice(c);
   const { segments, ...input } = await json(c, batch, 16 * 1024);
+  if (input.idempotencyKey && input.idempotencyKey !== input.requestId) throw new Fault(400, "invalid_input");
   return translate(c, { ...input, text: segments.map(segment => segment.text).join("\n"), saveHistory: false,
     actionId: "builtin-translate", domainId: "general" },
   { deviceId: device.device_id, segments, useGlossary: input.useGlossary, validate: async () => { await currentDevice(c); } });
+});
+extension.post("/ocr", async c => {
+  const device = await currentDevice(c);
+  await limit(c, [[`extension-ocr:${device.device_id}`, 30]]);
+  return extensionOcr(c);
 });
 extension.post("/cancel", async c => {
   const device = await currentDevice(c, false);

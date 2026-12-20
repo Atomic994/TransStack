@@ -79,6 +79,21 @@ test("Worker outbound policy rejects unapproved origins and IP literals before f
   const withoutBuiltins = workerEgress("https://unsplash.example", [], { includeBuiltins: false });
   assert.doesNotThrow(() => withoutBuiltins(new URL("https://unsplash.example/v1")));
   assert.throws(() => withoutBuiltins(new URL("https://api.openai.com/v1")));
+  assert.throws(() => builtin(new URL("https://westus2.cognitiveservices.azure.com/speechtotext/transcriptions:transcribe")));
+  assert.throws(() => builtin(new URL("https://api.deepgram.com/v1/listen")));
+  const speech = workerEgress("", [], { includeSpeechBuiltins: true, includeSpeechDynamic: true });
+  assert.doesNotThrow(() => speech(new URL("https://api.deepgram.com/v1/listen")));
+  assert.doesNotThrow(() => speech(new URL("https://api.assemblyai.com/v2/upload")));
+  for (const origin of [
+    "https://westus2.cognitiveservices.azure.com",
+    "https://workspace.cn-beijing.maas.aliyuncs.com",
+    "https://us-west2-speech.googleapis.com",
+    "https://transcribestreaming.eu-west-1.amazonaws.com",
+    "https://eu2.asr.api.speechmatics.com",
+  ]) {
+    assert.doesNotThrow(() => speech(new URL(origin + "/speech")), origin);
+  }
+  assert.throws(() => speech(new URL("https://dynamic.example/speech")));
 });
 test("Argon2id hashes are salted and share the reviewed work factors", async () => {
   const started = performance.now();

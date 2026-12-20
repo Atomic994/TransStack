@@ -100,3 +100,33 @@ test("speech is opt-in, same-origin, session-only, bound to the active revision 
   assert.equal((await sampleTest.json()).mime, "audio/wav");
   assert.deepEqual(await (await call("/speech/status")).json(), { service: null });
 });
+
+test("regional speech endpoints use the speech-only Worker allowlist without widening other providers", async t => {
+  const { db, connection } = sqlite(":memory:");
+  t.after(() => connection.close());
+  await bootstrap(db, "owner", password);
+  const regional = "https://westus2.cognitiveservices.azure.com";
+  const runtime = {
+    db, origin, masterKey, clientIp: () => "speech-regional-fixture",
+    validateUpstream() { throw new Fault(400, "upstream_origin_denied"); },
+    validateSpeechUpstream(url: URL) { if (url.origin !== regional) throw new Fault(400, "upstream_origin_denied"); },
+    upstream: async () => { throw new Error("no upstream request expected while saving"); },
+  };
+  const call = (path: string, body?: unknown, cookie = "") => api.fetch(new Request(origin + "/api" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { Origin: origin, Cookie: cookie, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }), runtime);
+  const login = await call("/auth/login", { username: "owner", password });
+  const cookie = login.headers.get("set-cookie")!.split(";")[0];
+  const response = await call("/admin/speech", {
+    name: "Regional speech", provider: "azure",
+    endpoint: regional + "/speechtotext/transcriptions:transcribe?api-version=2025-10-15",
+    key: "speech-only-secret",
+  }, cookie);
+  assert.equal(response.status, 201, await response.clone().text());
+  const profile = await response.json();
+  assert.equal(profile.hasKey, true);
+  assert.equal(profile.origin, regional);
+  assert.doesNotMatch(JSON.stringify(profile), /speech-only-secret/);
+});

@@ -2,6 +2,7 @@ import { browser, hostPermission, parseOrigin } from "./platform.js";
 import { read, write } from "./state.js";
 import { LANGUAGES } from "./languages.js";
 import { applySitePreferencePatch, normalizeSitePreferencePatch } from "./core.js";
+import { normalizeRule, normalizeRules, parseRuleImport, serializeRules } from "./v10.js";
 
 const base64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const endpoint = "/api/extension/v1";
@@ -94,6 +95,7 @@ function publicSettings(current, directory, error) {
     target: directory?.target, targetModel: directory?.modelId, maxInput: directory?.maxInput,
     error, glossary: Boolean(current.glossary),
     capabilities: directory?.capabilities ?? {}, sitePreferences: current.sites ?? {},
+    rules: Array.isArray(current.rules) ? current.rules : [],
   };
 }
 
@@ -196,6 +198,11 @@ function normalizeSitePreference(value = {}) {
     if (typeof value.targetLanguage !== "string") throw new Error("invalid_language");
     if (!LANGUAGES.some(item => item.code === value.targetLanguage)) throw new Error("invalid_language");
   }
+  if (Object.hasOwn(value, "sourceLanguage") && value.sourceLanguage !== "" && value.sourceLanguage !== "auto" &&
+      value.sourceLanguage !== null && value.sourceLanguage !== undefined) {
+    if (typeof value.sourceLanguage !== "string" ||
+        !LANGUAGES.some(item => item.code === value.sourceLanguage)) throw new Error("invalid_language");
+  }
   return normalizeSitePreferencePatch(value);
 }
 
@@ -224,5 +231,61 @@ export async function clearSitePreferences(origin) {
       delete sites[siteKey(origin)];
       await write({ ...current, sites });
     } else await write({ ...current, sites: {} });
+  });
+}
+
+const languageCodes = LANGUAGES.map(item => item.code);
+
+export async function rulesSnapshot() {
+  const current = await config();
+  return Array.isArray(current.rules) ? current.rules : [];
+}
+
+export async function saveRule(input) {
+  return serialize(async () => {
+    const current = await read();
+    const rules = Array.isArray(current.rules) ? current.rules : [];
+    const existing = rules.find(rule => rule.id === input?.id);
+    const rule = normalizeRule(input, {
+      languages: languageCodes, existing, idFactory: () => crypto.randomUUID(),
+    });
+    const next = existing ? rules.map(item => item.id === rule.id ? rule : item) : [...rules, rule];
+    if (next.length > 50) throw new Error("too_many_rules");
+    await write({ ...current, rules: next });
+    return rule;
+  });
+}
+
+export async function deleteRule(id) {
+  return serialize(async () => {
+    const current = await read();
+    const rules = Array.isArray(current.rules) ? current.rules : [];
+    await write({ ...current, rules: rules.filter(rule => rule.id !== id) });
+    return true;
+  });
+}
+
+export async function replaceRules(input) {
+  return serialize(async () => {
+    const current = await read();
+    const rules = normalizeRules(input, { languages: languageCodes, idFactory: () => crypto.randomUUID() });
+    await write({ ...current, rules });
+    return rules;
+  });
+}
+
+export async function importRules(payload) {
+  return serialize(async () => {
+    const current = await read();
+    const rules = parseRuleImport(payload, { languages: languageCodes, idFactory: () => crypto.randomUUID() });
+    await write({ ...current, rules });
+    return rules;
+  });
+}
+
+export async function exportRules() {
+  return serialize(async () => {
+    const current = await read();
+    return serializeRules(Array.isArray(current.rules) ? current.rules : []);
   });
 }

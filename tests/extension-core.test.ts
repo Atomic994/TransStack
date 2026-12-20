@@ -82,6 +82,8 @@ test("site preference patches clear account-language overrides and preserve unre
   assert.equal(Object.hasOwn(cleared, "targetLanguage"), false);
   const disabled = applySitePreferencePatch(cleared, normalizeSitePreferencePatch({ disableSelection: false }));
   assert.deepEqual(disabled, { displayMode: "bilingual", disableSelection: false });
+  const platformDisabled = applySitePreferencePatch(disabled, normalizeSitePreferencePatch({ disablePlatform: true }));
+  assert.deepEqual(platformDisabled, { displayMode: "bilingual", disableSelection: false, disablePlatform: true });
   assert.deepEqual(normalizeSitePreferencePatch({ targetLanguage: null }).remove, ["targetLanguage"]);
 });
 

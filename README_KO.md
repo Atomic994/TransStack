@@ -94,7 +94,7 @@ OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini 및
 
 ### 브라우저 확장 프로그램
 
-확장 프로그램 버전은 서버와 동일한 `0.7.6`입니다. 수동 번역, 컨텍스트 메뉴·단축키·탭 버튼을 통한 선택 번역, 용어 검색, 어휘 저장, 문서 이중 언어 번역, 사이트별 설정, 웹사이트 PDF 작업 공간으로의 고정 진입점을 제공합니다. 데스크톱 Chrome, Edge, Firefox를 지원합니다.
+확장 프로그램 버전은 서버와 동일한 `0.7.7`입니다. 수동 번역, 컨텍스트 메뉴·단축키·탭 버튼을 통한 선택 번역, 용어 검색, 어휘 저장, 문서 이중 언어 번역, 사이트별 설정, 웹사이트 PDF 작업 공간으로의 고정 진입점을 제공합니다. 데스크톱 Chrome, Edge, Firefox를 지원합니다.
 
 ```sh
 npm run build:extension
@@ -119,8 +119,8 @@ npm run preview:local
 
 이미지는 Linux `amd64`, `arm64` 및 포트 `8687`을 지원합니다. 릴리스는 버전 태그와 `latest`를 갱신합니다.
 
-- 서버: `ghcr.io/atomic994/transstack:0.7.6`
-- 개인용: `ghcr.io/atomic994/transstack-local:0.7.6`
+- 서버: `ghcr.io/atomic994/transstack:0.7.7`
+- 개인용: `ghcr.io/atomic994/transstack-local:0.7.7`
 
 ### 개인용 버전
 
@@ -151,7 +151,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-주요 `.env` 값: `TRANSSTACK_VERSION=latest`(고정하려면 `0.7.6`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, 선택 사항인 `ALLOWED_PRIVATE_UPSTREAMS`.
+주요 `.env` 값: `TRANSSTACK_VERSION=latest`(고정하려면 `0.7.7`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, 선택 사항인 `ALLOWED_PRIVATE_UPSTREAMS`.
 
 서비스를 시작하고 생성된 임시 관리자 비밀번호를 확인합니다.
 

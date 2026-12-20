@@ -2,9 +2,28 @@ import { useEffect, useState, type FormEvent } from "react";
 import { HelpHint } from "@/components/common/HelpHint";
 import { label as l } from "@/i18n/ui";
 import { api, humanError } from "@/lib/api";
-import { speechPresets, type SpeechAdminProfile, type SpeechAdminState, type SpeechProvider, type SpeechResult } from "../../../shared/speech";
+import {
+  speechEndpointEditable, speechPresets, speechProviderGroup,
+  type SpeechAdminProfile, type SpeechAdminState, type SpeechProvider, type SpeechResult,
+} from "../../../shared/speech";
+import { speechProviderNotes } from "./speechProviderNotes";
 
 const providers = Object.keys(speechPresets) as SpeechProvider[];
+const providerGroups = [
+  { id: "self_hosted", zh: "自建兼容接口", en: "Self-hosted compatible endpoint",
+    providers: providers.filter(provider => speechProviderGroup(provider) === "self_hosted") },
+  { id: "cloud", zh: "云端短句转写", en: "Cloud short-form transcription",
+    providers: providers.filter(provider => speechProviderGroup(provider) === "cloud") },
+  { id: "async", zh: "异步文件转写", en: "Asynchronous file transcription",
+    providers: providers.filter(provider => speechProviderGroup(provider) === "async") },
+] as const;
+const noteLabels = [
+  ["parameters", "参数要求", "Parameters"],
+  ["prerequisites", "前置条件", "Prerequisites"],
+  ["returns", "返回值", "Returns"],
+  ["errors", "异常处理", "Errors"],
+  ["cautions", "注意事项", "Cautions"],
+] as const;
 const prefix = "/admin/speech";
 const englishSample = "/voice-test.wav";
 
@@ -18,6 +37,8 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
   const [hints, setHints] = useState(profile?.languageHints ?? false);
   const [wavOnly, setWavOnly] = useState(profile?.formats.length === 1);
   const compatible = provider === "compatible";
+  const endpointEditable = compatible || speechEndpointEditable(provider);
+  const secondaryCredential = provider === "tencent" || provider === "iflytek" || provider === "amazon";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -28,7 +49,10 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
       revision: profile?.revision, name: value("name"), provider,
       ...(compatible ? { endpoint: value("endpoint"), model: value("model"), destination: value("destination"),
         processor: value("processor"), languageHints: hints, cantoneseHint: form.has("cantoneseHint"), wavOnly } : {}),
+      ...(!compatible && endpointEditable ? { endpoint: value("endpoint") } : {}),
       disableVendorLogging: form.has("disableVendorLogging"),
+      ...(provider === "iflytek" ? { appId: value("appId") } : {}),
+      ...(provider === "doubao" ? { resourceId: value("resourceId") } : {}),
       ...(key || form.has("clearKey") ? { key } : {}),
       ...(secondaryKey || form.has("clearKey") ? { secondaryKey } : {}),
     });
@@ -36,11 +60,27 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
   return <form className="surface settings-card page-stack" onSubmit={submit} autoComplete="off">
     <h2>{profile ? l("编辑语音配置", "Edit speech configuration") : l("添加语音配置", "Add speech configuration")}</h2>
     <label>{l("配置名称", "Configuration name")}<input name="name" required maxLength={80} defaultValue={profile?.name} /></label>
-    <label>{l("语音服务", "Speech provider")}<select value={provider} onChange={event => setProvider(event.target.value as SpeechProvider)}>
-      {providers.map(id => <option key={id} value={id}>{id === "compatible" ? l("自建兼容服务 / New API", "Self-hosted compatible / New API")
-        : speechPresets[id].name + " · " + speechPresets[id].model}</option>)}
+    <label>{l("语音服务", "Speech provider")}<select value={provider} aria-describedby={compatible ? "speech-provider-help" : undefined}
+      onChange={event => setProvider(event.target.value as SpeechProvider)}>
+      {providerGroups.map(group => <optgroup key={group.id} label={l(group.zh, group.en)}>
+        {group.providers.map(id => <option key={id} value={id}>{id === "compatible"
+          ? l("自建 / OpenAI 兼容转写", "Self-hosted / OpenAI-compatible transcription")
+          : speechPresets[id].name + " · " + speechPresets[id].model}</option>)}
+      </optgroup>)}
     </select></label>
+    <HelpHint summary={l("当前接口的调用限制与错误处理", "Calling constraints and error handling for this interface")}>
+      {noteLabels.map(([key, zh, en]) => <p key={key}><strong>{l(zh, en)}</strong> · {l(...speechProviderNotes[provider][key])}</p>)}
+    </HelpHint>
+    {provider === "doubao" && <label>{l("资源 ID", "Resource ID")}<input name="resourceId" required maxLength={128}
+      defaultValue={profile?.provider === "doubao" ? profile.resourceId ?? "volc.seedasr.sauc.duration" : "volc.seedasr.sauc.duration"} /></label>}
+    {!compatible && endpointEditable && <label>{l("API 地址", "API address")}<input key={provider} name="endpoint" type="url" required maxLength={500}
+      defaultValue={profile?.provider === provider ? profile.endpoint : speechPresets[provider].endpoint}
+      aria-describedby="speech-provider-endpoint-help" /></label>}
+    {!compatible && endpointEditable && <small id="speech-provider-endpoint-help">{l("填写账号所在区域提供的完整端点，并保留必需的查询参数。",
+      "Enter the full endpoint for your account's region and keep its required query parameters.")}</small>}
     {compatible && <>
+      <small id="speech-provider-help">{l("适用于 oMLX、Qwen3-ASR、Whisper、Speaches，或任何实现 /v1/audio/transcriptions（multipart）的兼容网关。",
+        "For oMLX, Qwen3-ASR, Whisper, Speaches, or any compatible gateway that implements /v1/audio/transcriptions (multipart).")}</small>
       <label>{l("API 地址", "API address")}<input name="endpoint" type="url" required maxLength={500}
         defaultValue={profile?.provider === "compatible" ? profile.endpoint : ""}
         placeholder="https://asr.example.com/v1" aria-describedby="speech-endpoint-help" /></label>
@@ -64,10 +104,13 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
       {hints && <label className="switch-line"><input name="cantoneseHint" type="checkbox" defaultChecked={profile?.cantoneseHint} />
         {l("路由接受粤语代码 yue，识别效果需实测", "Route accepts Cantonese code yue; recognition requires testing")}</label>}
     </>}
-    <label>{provider === "tencent" ? "SecretId" : l("服务密钥（自建可留空）", "Service key (optional for self-hosted)")}
+    {provider === "iflytek" && <label>AppID<input name="appId" required maxLength={128} defaultValue={profile?.appId} autoComplete="off" /></label>}
+    <label>{provider === "tencent" ? "SecretId" : provider === "iflytek" ? "APIKey" : provider === "amazon" ? "Access Key ID"
+      : l("服务密钥（自建可留空）", "Service key (optional for self-hosted)")}
       <input key={provider} type="password" name="key" autoComplete="new-password" maxLength={2048}
         placeholder={profile?.hasKey ? l("已配置，留空保留", "Configured. Leave blank to retain.") : ""} /></label>
-    {provider === "tencent" && <label>SecretKey<input type="password" name="secondaryKey" maxLength={2048} autoComplete="new-password"
+    {secondaryCredential && <label>{provider === "tencent" ? "SecretKey" : provider === "iflytek" ? "APISecret" : "Secret Access Key"}
+      <input type="password" name="secondaryKey" maxLength={2048} autoComplete="new-password"
       placeholder={profile?.hasSecondaryKey ? l("已配置，留空保留", "Configured. Leave blank to retain.") : ""} /></label>}
     {profile?.hasKey && <label className="switch-line"><input name="clearKey" type="checkbox" />
       {l("清除存储的密钥（填写新密钥时改为替换）", "Clear stored credentials unless a replacement is entered")}</label>}

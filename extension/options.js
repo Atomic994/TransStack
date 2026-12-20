@@ -1,6 +1,7 @@
 import { browser, hostPermission, l, parseOrigin, userMessage } from "./platform.js";
 import { app, rpc } from "./ui.js";
 import { LANGUAGES } from "./languages.js";
+import { mountV10Options } from "./v10-options.js";
 
 app.insertAdjacentHTML("beforeend", `
   <section>
@@ -37,9 +38,11 @@ app.insertAdjacentHTML("beforeend", `
     <div class="actions"><button type="button" id="shortcuts-open">${l("打开浏览器快捷键设置", "Open browser shortcut settings")}</button></div>
   </section>
   <div class="actions"><button type="button" id="open-guide">${l("使用指南", "Getting started")}</button></div>
-  <p class="muted">${l("只有主动点击翻译时，文字才会发送到所选译桌实例和该实例配置的模型。扩展翻译不会进入译桌历史。",
-    "Text is sent to the configured TransStack instance and its selected model when you request a translation. Extension translations are excluded from site history.")}</p>
+  <p class="muted">${l("只有主动点击翻译时，文字才会发送到所选译桌实例和该实例配置的模型。社交内容可能含个人信息；自定义规则请先核对预览范围。扩展翻译不会进入译桌历史。",
+    "Text is sent to the configured TransStack instance and its model provider only when you request a translation. Social content may contain personal information; review the preview before using a custom rule. Extension translations are excluded from site history.")}</p>
 `);
+
+mountV10Options({ app, rpc, l, userMessage, languages: LANGUAGES });
 
 const byId = id => document.getElementById(id);
 byId("open-guide").addEventListener("click", () => void rpc("openGuide").catch(failure => {

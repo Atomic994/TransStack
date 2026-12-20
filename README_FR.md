@@ -94,7 +94,7 @@ Les stratégies disponibles sont API OCR uniquement, API OCR avec repli IA et AP
 
 ### Extension de navigateur
 
-L’extension est en version `0.7.6`, identique au serveur. Elle propose la traduction manuelle, la traduction de sélection via le menu contextuel, des raccourcis ou un bouton par onglet, la recherche de termes, l’enregistrement au vocabulaire, la traduction bilingue d’articles, les préférences par site et un accès fixe à l’espace PDF du site. Elle prend en charge Chrome, Edge et Firefox pour ordinateur :
+L’extension est en version `0.7.7`, identique au serveur. Elle propose la traduction manuelle, la traduction de sélection via le menu contextuel, des raccourcis ou un bouton par onglet, la recherche de termes, l’enregistrement au vocabulaire, la traduction bilingue d’articles, les préférences par site et un accès fixe à l’espace PDF du site. Elle prend en charge Chrome, Edge et Firefox pour ordinateur :
 
 ```sh
 npm run build:extension
@@ -119,8 +119,8 @@ Ouvrez `http://localhost:8687/login` avec `admin` / `password`. L’aperçu util
 
 Les images prennent en charge Linux `amd64` et `arm64` sur le port `8687`. Les versions mettent à jour le tag de version et `latest` :
 
-- Serveur : `ghcr.io/atomic994/transstack:0.7.6`
-- Personnelle : `ghcr.io/atomic994/transstack-local:0.7.6`
+- Serveur : `ghcr.io/atomic994/transstack:0.7.7`
+- Personnelle : `ghcr.io/atomic994/transstack-local:0.7.7`
 
 ### Édition personnelle
 
@@ -151,7 +151,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Valeurs clés de `.env` : `TRANSSTACK_VERSION=latest` (`0.7.6` pour épingler), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` et `ALLOWED_PRIVATE_UPSTREAMS` facultatif.
+Valeurs clés de `.env` : `TRANSSTACK_VERSION=latest` (`0.7.7` pour épingler), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` et `ALLOWED_PRIVATE_UPSTREAMS` facultatif.
 
 Démarrez le service et lisez le mot de passe temporaire administrateur généré :
 

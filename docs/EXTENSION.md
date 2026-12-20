@@ -1,6 +1,6 @@
-# 译桌网页翻译扩展（0.7.6）
+# 译桌网页翻译扩展（0.7.7）
 
-译桌网页翻译扩展让已配对的译桌服务器用户在当前网页中翻译手动输入、选区和正文，并把 PDF 用户引导到网站的本地 PDF 工作台。扩展只支持已部署并启用扩展功能的 **Server 路线**（Docker+SQLite 或 Workers+D1）；Local 个人版不可配对。扩展版本 `0.7.6` 与服务器 `0.7.6` 配套使用，核心接口仍兼容较早版本的服务器，能力不足时降级并提示。
+译桌网页翻译扩展让已配对的译桌服务器用户在当前网页中翻译手动输入、选区、正文、公开帖子/评论和已显示字幕，并把 PDF 用户引导到网站的本地 PDF 工作台。扩展只支持已部署并启用扩展功能的 **Server 路线**（Docker+SQLite 或 Workers+D1）；Local 个人版不可配对。扩展版本 `0.7.7` 与服务器 `0.7.7` 配套使用，核心接口仍兼容较早版本的服务器，能力不足时降级并提示。
 
 ## 功能概览
 
@@ -13,7 +13,10 @@
 | 保存生词本 | 服务器 `0.6.6` 及以上支持把查词结果保存到账号生词本，可选择是否附带原句；旧服务器隐藏入口并提示升级，不发起不兼容请求。 |
 | 私人术语表 | 服务器在账号级术语表启用时按目标语言、源语言和原文选择性注入翻译，不把完整术语表发入扩展或页面脚本。 |
 | 正文逐段双语 | 在弹窗「当前页」开启「翻译正文」，滚动时按需加载靠近视口的段落；支持停止/继续、失败段重试、恢复原文。正文支持原文、双语、译文三种显示模式，切换只读当前结果，不发新请求。正文与选区查词/保存可并行；SPA 导航、账号或设备变化会清理旧结果。 |
-| 站点偏好 | 可按规范化 origin 保存目标语言、显示模式、禁用划词按钮；不包含路径、标题、时间或内容。站点偏好只作为默认行为，不会自动触发整页翻译。 |
+| 多平台适配器 | 在 X/Twitter、YouTube、GitHub、Reddit 和 Discord 网页版，由用户从弹窗主动翻译当前视图或全部可见内容。帖子/评论支持原文、双语、译文、复制、重译、停止、恢复和撤销；不读取私信、Cookie、token、隐藏内容或整页 HTML。 |
+| 自定义网站规则 | 通过区域选择器或 CSS selector 预览并保存域名/路径规则，支持当前段落或区域全文、双语/译文、动态内容、编辑、停用、删除、恢复默认和 JSON 导入导出。规则失效、匹配过多或命中敏感区域时暂停并要求重新选择。 |
+| YouTube 已显示字幕 | 用户打开字幕并主动点击后，读取播放器当前显示的 cue、时间戳和轨道语言/字幕状态，批量翻译并叠加原文、双语或译文；支持暂停、跳转、变速、全屏、停止、继续和恢复原字幕。不下载字幕文件，不上传视频或音频。 |
+| 站点偏好 | 可按规范化 origin 保存源/目标语言、显示模式、禁用划词按钮或平台适配；不包含路径、标题、时间或内容。站点偏好只作为默认行为，不会自动触发整页翻译。 |
 | 快捷键 | 默认 `Alt+Shift+T` 翻译选区、`Alt+Shift+A` 开关正文模式、`Alt+Shift+P` 翻译指针或焦点处正文段；纯悬停不发送。若与浏览器或其他扩展冲突未分配，可右键菜单或弹窗操作，也可在浏览器扩展快捷键页调整。 |
 | PDF 翻译入口 | 弹窗提供固定「PDF 翻译…」入口，只打开已配对实例的 `/document` 页面，由用户在网站里选择本地 PDF。扩展不读取当前 PDF、内置阅读器、链接或文件名，也不携带文件或路径。 |
 
@@ -23,10 +26,12 @@
 npm ci
 npm run build:extension
 npm run build:extension -- --dev
+npm run build:store
 ```
 
-- 正式候选包输出到 `dist-extensions/`：Chromium 与 Firefox 的 `0.7.6` ZIP、解压目录、`checksums.json`、`manifest-checks.json`、`version-compatibility.json`、`RELEASE_NOTES.md`，以及 `candidates/chrome-web-store/`、`candidates/microsoft-edge/`、`candidates/firefox-amo/` 三商店候选目录。候选目录包含 `submission.json`（状态为 `candidate-only-not-submitted`）、发布说明、`STORE_SUBMISSION.md` 提交材料、ZIP 与解压扩展目录。
+- 正式候选包输出到 `dist-extensions/`：Chromium 与 Firefox 的 `0.7.7` ZIP、解压目录、`checksums.json`、`manifest-checks.json`、`version-compatibility.json`、`RELEASE_NOTES.md`，以及 `candidates/chrome-web-store/`、`candidates/microsoft-edge/`、`candidates/firefox-amo/` 三商店候选目录。候选目录包含 `submission.json`（状态为 `candidate-only-not-submitted`）、发布说明、`STORE_SUBMISSION.md` 提交材料、ZIP 与解压扩展目录。
 - 开发测试包输出到 `dist-extensions/dev/`，允许 `http://localhost` 和 `http://127.0.0.1`。正式候选包只允许 HTTPS 实例。
+- `npm run build:store` 重新构建三店上传包，并把图标、1280×800 截图、宣传图、文案、隐私政策草稿、审核备注和校验清单输出到 `dist/store-release/0.7.7/`。
 - Chrome/Edge 共用同一 Chromium manifest；Firefox 使用同一业务源码派生 manifest，并保留稳定 Gecko ID `web-translation@transstack.local`。三商店不共享提交状态，Chrome、Edge、Firefox 均未由本项目自动提交或发布。
 
 本地加载方式：
@@ -50,6 +55,13 @@ npm run build:extension -- --dev
 4. 正文翻译每批最多 8 片和 2,000 字符，每轮最多 40 片和 12,000 字符，并受模型、站点和账号额度限制；超长段先按句子及 Unicode 安全边界拆分聚合。页面会话上限为 160 个采样文本、240 个节点，与单轮额度分开显示且不会自动提高；继续可显式处理尚未完成的已采样段。滚动时只处理靠近视口的段落，重试只提交失败段；恢复原文或 `Esc` 清除扩展插入的节点与本次缓存，页面或账号切换、撤销设备、后台重启时也清空。
 5. 如需撤销，在译桌「网页」页的已配对设备列表中撤销，或在扩展设置中解除配对。撤销后设备凭据失效，后续请求被拒绝。
 
+## 平台、规则与字幕
+
+- **平台翻译**：打开受支持的 X/Twitter、YouTube、GitHub、Reddit 或 Discord 网页版，从弹窗选择「翻译当前视图」「翻译全部可见内容」或 YouTube 的「翻译已显示字幕」。开始前显示预计条数和字符数并确认；每个条目提供原文/双语/译文、复制、重译、停止、继续、重试、撤销和恢复原文。平台设置可配置启用、源/目标语言、显示模式、确认、最大条目/字符数、回复开关、代码块跳过、Reddit 引用块跳过和图片 OCR（默认关闭），也可清除缓存或恢复所有页面原文。详见 [多平台适配器](SOCIAL_ADAPTERS.md)。
+- **自定义网站规则**：在目标网页打开弹窗，选择「在当前页新建规则…」，进入设置后点击「在目标页选择正文区域」，或在编辑器中填写 CSS selector。预览匹配数量、文本块和字符数后保存。规则只保存域名、路径、语言和 selector，不保存页面内容；代码、表单、密码和支付区域默认排除。详见 [自定义网站规则](CUSTOM_SITE_RULES.md)。
+- **YouTube 字幕**：只有用户打开字幕并主动开始后才读取播放器当前已显示的 cue。播放器当前轨道语言和字幕开关状态会显示在工具栏；跳转、暂停、变速、全屏和恢复原文时同步更新。P0 不下载字幕文件、不读取未显示的未来 cue、不上传音频；无字幕 ASR 不在本轮范围。详见 [YouTube 字幕](YOUTUBE_CAPTIONS.md)。
+- **任务类型**：扩展为 selection、paragraph、article、social_post、custom_region、caption_batch 分别发送任务类型。服务器 `0.7.7` 通过 `taskTypes` capability 和迁移 `0018_translation_task_types.sql` 分别计量每日请求/字符额度；旧服务器没有该 capability 时扩展不发送该字段，保持基础翻译兼容。
+
 ## 权限与版本兼容
 
 两套正式候选 manifest 均为 Manifest V3：
@@ -64,9 +76,9 @@ npm run build:extension -- --dev
 
 | 组件 | 能力 |
 | --- | --- |
-| 扩展 0.7.6 + 服务器 0.7.6 | 全部功能，包括查词上下文、保存生词本和术语表选择性注入 |
-| 扩展 0.7.6 + 0.6.6 及更早服务器 | 手动输入、选区翻译、右键、正文逐段翻译等基础能力可用；扩展读取服务器 capabilities，缺少的能力不显示或明确提示更新服务器，不发起不兼容请求 |
-| 扩展 0.7.6 + Local 个人版 | 不可配对；提示该部署模式不支持扩展 |
+| 扩展 0.7.7 + 服务器 0.7.7 | 全部功能，包括查词上下文、保存生词本、术语表选择性注入和按任务类型限额；需要迁移 `0018_translation_task_types.sql` |
+| 扩展 0.7.7 + 0.6.6 及更早服务器 | 手动输入、选区翻译、右键、正文逐段翻译等基础能力可用；扩展读取服务器 capabilities，缺少的能力不显示或明确提示更新服务器，不发起不兼容请求 |
+| 扩展 0.7.7 + Local 个人版 | 不可配对；提示该部署模式不支持扩展 |
 
 可通过 `GET /api/extension/v1/models` 返回的 capabilities 检测服务端能力；完整协议版本见 `dist-extensions/version-compatibility.json`。
 
@@ -76,8 +88,10 @@ npm run build:extension -- --dev
 
 - 页面加载、切换显示模式或保存站点偏好不会发起翻译。正文模式开启前滚动不会发起请求。用户显式开启正文模式后，滚动可将视口附近符合内容范围的段落分批发送到已配对服务器。
 - 页面正文过滤导航、页眉页脚、隐藏元素、表单、代码块等非正文区域；复杂页面的正文语义仍取决于页面结构，结果应人工复核。
+- 平台适配器只处理当前页面中匹配适配器选择器且可见的公开帖子/评论、描述和已显示字幕；私信、登录/设置/历史页面、隐藏内容、表单、代码块和整页 HTML 不会进入请求。自定义规则只保存域名、路径、选择器和开关，不保存页面内容。
+- 图片 OCR 仅在平台设置中显式开启，发送可见图片的压缩图像数据到已配对服务器；服务器按全站 OCR 配置选择专用 OCR、AI OCR 或协同策略。默认关闭，不读取不可见图片。
 - 选区翻译默认不附原句；只有用户在面板勾选「附带所在原句」并点击「结合原句重查」时才把上下文原句发出。保存生词本附带原句同样需要显式勾选。
-- 设备授权、实例 origin、模型/语言选择和站点偏好保存在扩展来源的 IndexedDB；站点偏好只含规范化 origin 与 `targetLanguage` / `displayMode` / `disableSelection`，不含页面路径、标题、内容或时间。
+- 设备授权、实例 origin、模型/语言选择、站点偏好和自定义规则保存在扩展来源的 IndexedDB；站点偏好只含规范化 origin 与源/目标语言、`displayMode`、`disableSelection`、`disablePlatform`，不含页面路径、标题、内容或时间。
 - 原文、译文、手动任务与文章会话缓存只在后台内存中保留；不写入站点历史、扩展持久存储、URL 或日志。后台重启、切换账号/实例/模型/语言或点击恢复原文后清理相应缓存。
 - 点击停止会取消当前批次；已发送请求的用量按服务器规则结算。结果未知时不会自动重放，只有用户再次确认才提交。划词/查词的停止与正文停止相互独立。
 - Firefox 商店数据声明当前为 `websiteContent` 与 `authenticationInfo`（配对/设备凭据）；提交前需由维护者按最终上架文案再次核对。
@@ -96,11 +110,11 @@ npm run build:extension -- --dev
 
 1. 管理员在「站点管理」关闭网页扩展后，设备翻译 API 拒绝新请求；网页登录和网页端翻译仍可使用（取决于其他设置）。
 2. 需要彻底切断时，在译桌「网页」页撤销已配对设备，并让用户在浏览器禁用或卸载扩展。
-3. 回退服务端时，恢复上一版应用镜像或 Worker 构建；保留扩展相关迁移表（`0006_extensions.sql`、`0007_extension_cancellation.sql`、`0010_ocr_services.sql`、`0011_dedicated_ocr.sql`、`0012_unified_ocr.sql`）。旧版应用可继续使用原有字段。操作前按 [部署手册](DEPLOYMENT.md) 和 [迁移手册](MIGRATION.md) 核对数据库与供应商主密钥。
+3. 回退服务端时，恢复上一版应用镜像或 Worker 构建；保留扩展相关迁移表（`0006_extensions.sql`、`0007_extension_cancellation.sql`、`0010_ocr_services.sql`、`0011_dedicated_ocr.sql`、`0012_unified_ocr.sql`、`0018_translation_task_types.sql`）。旧版应用可继续使用原有字段。操作前按 [部署手册](DEPLOYMENT.md) 和 [迁移手册](MIGRATION.md) 核对数据库与供应商主密钥。
 4. 商店如需撤回，应在各自商店后台下架/停用候选版本并停止投放；当前交付没有执行任何商店提交、签名发布或生产部署。
 
 ## 测试与提交
 
-扩展构建会输出 `checksums.json`、`manifest-checks.json` 和 `version-compatibility.json`。构建与回归测试覆盖扩展包结构、协议兼容和桌面 Chrome、Edge、Firefox；本轮 dev 与正式 HTTPS 实机结果、性能对比和未验证项见 [V8 验收记录](EXTENSION_V8_ACCEPTANCE.md)，商店上架材料与仍缺项见 [商店提交材料](STORE_SUBMISSION.md)。
+扩展构建会输出 `checksums.json`、`manifest-checks.json` 和 `version-compatibility.json`。构建与回归测试覆盖扩展包结构、协议兼容和桌面 Chrome、Edge、Firefox；平台、规则、字幕、六语言和 OCR 回退验收见 [扩展验收记录](EXTENSION_ACCEPTANCE.md)，较早版本的能力和性能记录见 [V8 验收记录](EXTENSION_V8_ACCEPTANCE.md)，商店上架材料与仍缺项见 [商店提交材料](STORE_SUBMISSION.md)。
 
 删除首装分支或回退到前一个扩展包可停止自动开欢迎页。沿用原扩展身份与存储，原有配对、模型和站点偏好可继续读取。服务器回退后，扩展会提示在普通网页手动尝试。

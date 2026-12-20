@@ -94,7 +94,7 @@ Beschikbare strategieën zijn alleen OCR-API, OCR-API met AI-fallback en OCR-API
 
 ### Browserextensie
 
-De extensie heeft versie `0.7.6`, gelijk aan de server. Ze biedt handmatig vertalen, selectievertaling via contextmenu, sneltoetsen of een knop per tabblad, termen zoeken, opslaan in woordenschat, tweetalige artikelvertaling, sitevoorkeuren en een vaste ingang naar de PDF-werkruimte van de website. Ondersteunt desktop-Chrome, Edge en Firefox:
+De extensie heeft versie `0.7.7`, gelijk aan de server. Ze biedt handmatig vertalen, selectievertaling via contextmenu, sneltoetsen of een knop per tabblad, termen zoeken, opslaan in woordenschat, tweetalige artikelvertaling, sitevoorkeuren en een vaste ingang naar de PDF-werkruimte van de website. Ondersteunt desktop-Chrome, Edge en Firefox:
 
 ```sh
 npm run build:extension
@@ -119,8 +119,8 @@ Open `http://localhost:8687/login` met `admin` / `password`. De voorbeeldweergav
 
 De images ondersteunen Linux `amd64` en `arm64` op poort `8687`. Releases werken de versietag en `latest` bij:
 
-- Server: `ghcr.io/atomic994/transstack:0.7.6`
-- Persoonlijk: `ghcr.io/atomic994/transstack-local:0.7.6`
+- Server: `ghcr.io/atomic994/transstack:0.7.7`
+- Persoonlijk: `ghcr.io/atomic994/transstack-local:0.7.7`
 
 ### Persoonlijke editie
 
@@ -151,7 +151,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.7.6` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
+Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.7.7` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start de dienst en lees het gegenereerde tijdelijke beheerderswachtwoord:
 

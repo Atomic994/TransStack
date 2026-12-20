@@ -70,7 +70,7 @@ Supports OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google G
 
 Custom prompt templates are managed in **Settings → Translation preferences**; administrators manage domain templates on the same page. A template model is optional: leave it unfixed to follow the current translation model, or select a model to pin it. See [API and model configuration](docs/API.md).
 
-Server administrators can enable voice input and connect a self-hosted transcription service directly or through New API. Cloud transcription is off by default. Review or edit the transcript before choosing Translate. Local users can use system keyboard dictation. [Voice input guide](docs/VOICE_INPUT.md)
+Server administrators can enable voice input when needed. The self-hosted OpenAI-compatible entry works with oMLX, Qwen3-ASR, Whisper and other `/v1/audio/transcriptions` services without being tied to New API. The admin page also groups native adapters for OpenAI, Mistral, ElevenLabs, Tencent Cloud, Doubao Voice, Deepgram, Alibaba Cloud Model Studio, Baidu Cloud, Azure AI Speech, iFlytek, Google Cloud Speech-to-Text, Amazon Transcribe and four optional asynchronous file services. Each preset includes notes on parameters, prerequisites, returns, errors and cautions. Cloud transcription is off by default, keys stay on the server, and failures never retry or switch providers automatically. Stop a recording to receive an editable transcript, then choose Translate. Local users can keep using system keyboard dictation. [Voice input and deployment guide](docs/VOICE_INPUT.md)
 
 ### Images, PDF and shared OCR
 
@@ -96,7 +96,7 @@ Available strategies are OCR API only, OCR API with AI fallback and OCR API plus
 
 ### Browser extension
 
-The desktop Chrome, Edge and Firefox extension is version `0.7.6`, matching the server. It opens a skippable guide on first installation. Try the offline bilingual example, pair a Server instance, then start your first webpage translation. The popup and settings can reopen the guide. The extension also supports selection translation, term lookup, vocabulary, site preferences and the website’s PDF workbench.
+The desktop Chrome, Edge and Firefox extension is version `0.7.7`, matching the server. It opens a skippable guide on first installation. Try the offline bilingual example, pair a Server instance, then start your first webpage translation. The popup and settings can reopen the guide. The extension also supports selection translation, term lookup, vocabulary, site preferences and the website’s PDF workbench.
 
 ```sh
 npm run build:extension
@@ -120,8 +120,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.7.6`
-- Personal: `ghcr.io/atomic994/transstack-local:0.7.6`
+- Server: `ghcr.io/atomic994/transstack:0.7.7`
+- Personal: `ghcr.io/atomic994/transstack-local:0.7.7`
 
 ### Personal edition
 
@@ -152,7 +152,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.7.6` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.7.7` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 

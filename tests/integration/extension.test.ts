@@ -58,34 +58,54 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   const catalog = await (await call(prefix + "/models", "GET", undefined, bearer)).json();
   assert.equal(catalog.target, "zh-CN");
   assert.equal(catalog.modelId, modelId);
+  assert.equal(catalog.capabilities.taskTypes, true);
+  assert.match(catalog.terminologyVersion, /^[A-Za-z0-9_-]{43}$/);
   assert.doesNotMatch(JSON.stringify(catalog), /fixture-key|token_hash/);
   assert.equal((await call("/history", "GET", undefined, bearer)).status, 401);
   assert.equal((await call("/admin/settings", "GET", undefined, bearer)).status, 401);
 
-  const translation = { requestId: crypto.randomUUID(), modelId, sourceLanguage: "de", targetLanguage: "zh-CN",
-    text: "Guten Tag, dies ist ein Test." };
+  const requestId = crypto.randomUUID();
+  const translation = {
+    requestId, modelId, sourceLanguage: "de", targetLanguage: "zh-CN",
+    text: "Guten Tag, dies ist ein Test.",
+    taskType: "selection", site: "example.com", platform: "", itemId: "selection-1",
+    context: "public fixture", contentHash: "0123456789abcdef", terminologyVersion: catalog.terminologyVersion,
+    idempotencyKey: requestId, clientVersion: "0.7.7",
+  };
   const body = await (await call(prefix + "/translate", "POST", translation, bearer)).text();
   assert.match(body, /event: done/);
   assert.match(body, /你好，世界/);
   assert.equal((await call(prefix + "/translate", "POST", translation, bearer)).status, 409);
   assert.equal(upstreamRequests, 1);
+  assert.equal((await call(prefix + "/translate", "POST", { ...translation, idempotencyKey: crypto.randomUUID() }, bearer)).status, 400);
   assert.equal((await call(prefix + "/translate", "POST", { ...translation, saveHistory: true }, bearer)).status, 400);
   assert.equal((await call(prefix + "/translate", "POST", { ...translation, url: "https://fixture.example", title: "Fixture" }, bearer)).status, 400);
   const { text: _selection, ...batch } = translation;
   assert.ok(_selection);
   batch.requestId = crypto.randomUUID();
+  batch.idempotencyKey = batch.requestId;
   for (const segments of [[{ id: "too-large", text: "x".repeat(2001) }],
     Array.from({ length: 9 }, (_, index) => ({ id: `p${index}`, text: "x" })),
     [{ id: "same", text: "x" }, { id: "same", text: "y" }]]) {
     assert.equal((await call(prefix + "/batch", "POST", { ...batch, segments }, bearer)).status, 400);
   }
-  const segments = [{ id: "missing", text: "ab" }, { id: "duplicate", text: "cde" }, { id: "ok", text: "🙂f" }];
+  const segments = [
+    { id: "missing", text: "ab", itemId: "post-1", contentHash: "0123456789abcdef", context: "public fixture" },
+    { id: "duplicate", text: "cde" },
+    { id: "ok", text: "🙂f" },
+  ];
   const batchStream = await (await call(prefix + "/batch", "POST", { ...batch, segments }, bearer)).text();
   const done = JSON.parse(/^event: done\ndata: (.+)$/m.exec(batchStream)![1]);
   assert.deepEqual(done.segments, [{ id: "missing", text: null }, { id: "duplicate", text: null },
     { id: "ok", text: "<b>纯文本</b>" }]);
   assert.equal((await call(prefix + "/batch", "POST", { ...batch, segments }, bearer)).status, 409);
   assert.equal(upstreamRequests, 2);
+  await call("/glossary", "POST", {
+    sourceLanguage: "de", targetLanguage: "zh-CN", sourceTerm: "Bestellung", targetTerm: "订单",
+    caseSensitive: false,
+  }, website);
+  const changedCatalog = await (await call(prefix + "/models", "GET", undefined, bearer)).json();
+  assert.notEqual(changedCatalog.terminologyVersion, catalog.terminologyVersion);
   const saveVocabulary = (fields: Record<string, unknown>) => call(prefix + "/vocabulary", "POST", {
     word: "Bestellung", sourceLanguage: "de", meaningLanguage: "zh-CN", ...fields,
   }, bearer);
@@ -126,7 +146,10 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   const unavailable = await (await call(prefix + "/models", "GET", undefined, bearer)).json();
   assert.deepEqual(unavailable.models, []);
   assert.equal(unavailable.modelId, modelId);
-  assert.equal((await call(prefix + "/translate", "POST", { ...translation, requestId: crypto.randomUUID() }, bearer)).status, 404);
+  const unavailableId = crypto.randomUUID();
+  assert.equal((await call(prefix + "/translate", "POST", {
+    ...translation, requestId: unavailableId, idempotencyKey: unavailableId,
+  }, bearer)).status, 404);
   await db.run("UPDATE models SET enabled=1 WHERE id=?", modelId);
 
   const settings = await (await call("/admin/settings", "GET", undefined, website)).json();

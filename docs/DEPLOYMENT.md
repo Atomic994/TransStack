@@ -48,7 +48,9 @@ SQLite 在启动时执行版本化迁移，持久卷挂载到 `/data`。空库�
 
 Docker 默认仅允许标准端口 HTTPS 公网出站。私有 New API 可以通过 `ALLOWED_PRIVATE_UPSTREAMS` 配置精确 origin，例如 `http://gateway.lan:3000`。API 在连接前解析并固定已检查的地址，保持原始主机用于 TLS 校验。不要将允许的 origin 指向开放正向代理。
 
-文字语音输入默认关闭。升级后在「站点管理 → 语音识别」设定上游地址、模型 ID 和密钥，提交合成样例验证，再手动启用。HTTPS 反代给语音路由放行 5 MiB，关闭请求体缓存、日志及临时文件缓冲。Workers 先对目标 D1 应用 `0017_speech.sql`，再配置可访问的受信任 HTTPS 上游。 [语音配置、反代与回滚](VOICE_INPUT.md)
+文字语音输入默认关闭。升级后在「站点管理 → 语音识别」选择「自建 / OpenAI 兼容转写」或具体云端预设，设定端点、模型或资源 ID 与凭据，提交合成样例验证，再手动启用。自建入口不绑定 New API；New API 只是可选的兼容网关。HTTPS 反代给 `/api/speech/` 与 `/api/admin/speech/` 放行 5 MiB，关闭请求体缓存、请求日志及临时文件缓冲，并保留至少 70 秒的请求预算。Node 支持受信自建 HTTPS 和经 `ALLOWED_PRIVATE_UPSTREAMS` 精确放行的内网入口；豆包、讯飞和 Amazon 使用经 DNS 固定或 Cloudflare 出站 WebSocket 的原生会话。
+
+Workers 先对目标 D1 应用 `0017_speech.sql`，再保存配置。自建兼容服务仍需位于可从 Worker 到达的 HTTPS origin，并加入可信域名或 `UPSTREAM_ORIGINS`；语音专用固定域名及标准 Azure、阿里云工作空间、Google、Amazon、Speechmatics 区域端点只由语音专用验证器放行，不会扩大文字模型或 OCR 的通用出站范围。正式部署后需用真实凭据核对各厂商的区域、权限、出站 WebSocket 与留存政策，具体限制见 [语音配置、反代与回滚](VOICE_INPUT.md)。
 
 ### 并排测试和模式切换
 
@@ -281,7 +283,7 @@ Server 版由管理员统一配置并加密保存密钥，普通用户只看到�
 Google Cloud Vision、百度 OCR、腾讯云 OCR、阿里云 OCR、TextIn、Mathpix、OCR.Space 与 Mistral OCR 的官方地址已内置到可信域名列表，始终可用且只读；PaddleOCR、自建服务与 Azure 的自定义地址必须按部署环境放行，且服务端固定为受控 POST/轮询请求、不跟随重定向：
 
 - **Docker / Node 服务器**：公网 HTTPS 的 Azure 资源域名通常可直接访问；自建 PaddleOCR、自建 OpenAI 兼容服务或私网/HTTP 服务在 `.env` 或 Compose 环境设置 `ALLOWED_PRIVATE_UPSTREAMS`，值为逗号分隔的精确 origin，例如 `http://host.docker.internal:9000` 或 `http://host.docker.internal:1234`。容器访问宿主机服务时确认实际可达地址（Linux 上按需使用宿主网关或 Compose 服务名）。只把受信任地址加入名单；该变量会允许对应来源绕过私网/HTTP限制，不能填公共域名通配。
-- **Cloudflare Workers**：在 **站点管理 → 可信域名** 新增对应 HTTPS origin，下一次请求立即生效；也可在 Wrangler 配置或变量中设置 `UPSTREAM_ORIGINS`，逗号分隔精确的 `https://` origin（只填协议 + 域名，不带 `/v1` 等路径、端口，不得是本地/私网主机）。Workers 无法直接访问部署者局域网内的 `localhost` 或私有 IP；Azure 资源域名、自建 PaddleOCR、自建 OpenAI 兼容服务与自定义 AI 中转站必须加入可信域名或 `UPSTREAM_ORIGINS`，并暴露为可达的 HTTPS 公共主机。
+- **Cloudflare Workers**：在 **站点管理 → 可信域名** 新增对应 HTTPS origin，下一次请求立即生效；也可在 Wrangler 配置或变量中设置 `UPSTREAM_ORIGINS`，逗号分隔精确的 `https://` origin（只填协议 + 域名，不带 `/v1` 等路径、端口，不得是本地/私网主机）。Workers 无法直接访问部署者局域网内的 `localhost` 或私有 IP；自建 PaddleOCR、自建 OpenAI 兼容服务与自定义 AI 中转站必须加入可信域名或 `UPSTREAM_ORIGINS`，并暴露为可达的 HTTPS 公共主机。OCR 使用 Azure 资源域名时也必须这样配置；只有语音适配器的标准区域 Azure、阿里云工作空间、Google、Amazon 和 Speechmatics 端点由语音专用规则放行，该规则不适用于文字或 OCR。
 - **Local 个人版**：浏览器直接连接所选服务商，不经译桌服务器。除 PaddleOCR 与自建服务允许 HTTPS 或回环/私网 HTTP 外，其他服务商均要求 HTTPS；所有直连都要求服务商返回允许译桌页面 origin 的 CORS 头（含 `POST` 与所需的 `Authorization`/`Content-Type` 预检）。若商业服务商不允许浏览器跨域直连，请改用 Server 版转发，或使用可自行配置 CORS 的 PaddleOCR / 自建服务。Local 的配置与凭据保存在 IndexedDB，不上传译桌服务器、不进入个人资料导出，可测试连接、清除密钥或删除配置。
 
 修改出站名单或主密钥前先核对现有模型供应商、自建 OCR 和 Azure 所需的全部合法 origin。撤销服务时先在管理后台停用对应 OCR 并清除密钥，再视需要轮换第三方 API Key。删除自定义可信域名后，后续请求会立即拒绝该域名；内置官方域名不可移除。

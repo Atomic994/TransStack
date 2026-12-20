@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TransStack V10 X fixture</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { max-width: 760px; margin: 24px auto; padding: 0 18px; font: 16px/1.5 system-ui,sans-serif; }
+    article { display: block; min-height: 100px; margin: 18px 0; padding: 14px; border: 1px solid #d9e3f1; border-radius: 10px; }
+    [data-testid="tweetText"] { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <section aria-label="Timeline">
+      <article data-testid="tweet" id="tweet-one">
+        <div data-testid="tweetText">This English post explains the lamp installation and the E27 socket.</div>
+        <img id="ocr-image" alt="Product diagram" width="320" height="180" src="/__fixtures/v10-ocr.png">
+      </article>
+      <article data-testid="tweet" id="tweet-two">
+        <div data-testid="tweetText">Deliberate slow fixture: Another public post says the 220–240 V driver is ready for testing.</div>
+      </article>
+      <article data-testid="tweet" data-reply="true" id="reply-one">
+        <div data-testid="tweetText">This is a public reply that should be optional when replies are enabled.</div>
+      </article>
+    </section>
+    <div hidden>HIDDEN CONTENT NOT FOR TRANSLATION</div>
+    <form><textarea>FORM CONTENT NOT FOR TRANSLATION</textarea></form>
+    <pre><code>const code = "NOT FOR TRANSLATION";</code></pre>
+    <div id="direct-message" style="display:none">PRIVATE MESSAGE NOT FOR TRANSLATION</div>
+  </main>
+  <script>
+    if (new URLSearchParams(location.search).get("batch") === "limits") {
+      const main = document.querySelector("main");
+      const longText = "The long fixture paragraph explains the lamp installation, wiring checks and safe testing steps. ".repeat(7).trim();
+      main.innerHTML = `
+        <section aria-label="Timeline">
+          <article data-testid="tweet" id="limit-long"><div data-testid="tweetText"></div></article>
+          <article data-testid="tweet" id="limit-two"><div data-testid="tweetText">The second short fixture post belongs to the next batch.</div></article>
+          <article data-testid="tweet" id="limit-three"><div data-testid="tweetText">The third short fixture post also belongs to the next batch.</div></article>
+        </section>`;
+      main.querySelector("#limit-long [data-testid=tweetText]").textContent = longText;
+    }
+  </script>
+</body>
+</html>

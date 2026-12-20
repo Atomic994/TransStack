@@ -137,6 +137,13 @@ export function normalizeSitePreferencePatch(value = {}) {
   }
   if (["original", "bilingual", "translation"].includes(value.displayMode)) set.displayMode = value.displayMode;
   if (typeof value.disableSelection === "boolean") set.disableSelection = value.disableSelection;
+  if (typeof value.disablePlatform === "boolean") set.disablePlatform = value.disablePlatform;
+  if (Object.hasOwn(value, "sourceLanguage")) {
+    if (value.sourceLanguage === "" || value.sourceLanguage === "auto" ||
+        value.sourceLanguage === null || value.sourceLanguage === undefined) {
+      remove.push("sourceLanguage");
+    } else if (typeof value.sourceLanguage === "string") set.sourceLanguage = value.sourceLanguage;
+  }
   return { set, remove };
 }
 

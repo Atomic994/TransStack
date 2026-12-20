@@ -69,7 +69,7 @@ Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、
 
 自定义提示词模板位于「设置 → 翻译偏好」，可从翻译页直接选择；管理员也在同一页维护领域模板。模板模型不是必填项：不固定时跟随翻译页当前模型，只有选中具体模型时才固定。界面提供九套主题，语言列表包含中文（简体）、中文（繁体，台湾用字习惯）、中文（粤语，地道书面粤语语法）、近代/现代白话文等选项；阿拉伯语按现代标准阿拉伯语（MSA）翻译。详细配置见 [API 与模型说明](docs/API.md)。
 
-Server 管理员可为文字翻译启用语音输入，直连自建转写服务或通过 New API 转发。云端转写默认关闭，自建转写失败时会显示错误。录音先生成可编辑原文，再由你点「翻译」。Local 个人版可用系统键盘听写。 [语音输入说明](docs/VOICE_INPUT.md)
+Server 管理员可按需为文字翻译启用语音输入。「自建 / OpenAI 兼容转写」可接 oMLX、Qwen3-ASR、Whisper 等 `/v1/audio/transcriptions` 服务，不绑定 New API。管理页还按各自原生协议分组提供 OpenAI、Mistral、ElevenLabs、腾讯云、豆包、Deepgram、阿里云百炼、百度智能云、Azure、讯飞、Google、Amazon，以及四家可选的异步文件转写服务；每个接口都附有参数、前置条件、返回值和错误处理备注。云端转写默认关闭，密钥只在服务端保存，失败时不会自动重试或切换厂商。录音停止后会先生成可编辑原文，再由你点「翻译」；Local 个人版仍可使用系统键盘听写。 [语音输入与部署说明](docs/VOICE_INPUT.md)
 
 ### 图片、PDF 与统一 OCR
 
@@ -97,7 +97,7 @@ Server 管理员可为文字翻译启用语音输入，直连自建转写服务�
 
 ### 浏览器扩展
 
-浏览器扩展当前版本为 `0.7.6`，与服务器版本一致。支持手动输入翻译、划词/右键/快捷键、按标签页开启的划词按钮、查词和保存生词本、正文逐段双语、站点偏好，以及打开网站 PDF 工作台的固定入口。扩展翻译不写入云端历史，仅支持 Server 版配对。
+浏览器扩展当前版本为 `0.7.7`，与服务器版本一致。支持手动输入翻译、划词/右键/快捷键、按标签页开启的划词按钮、查词和保存生词本、正文逐段双语、站点偏好，以及打开网站 PDF 工作台的固定入口。扩展翻译不写入云端历史，仅支持 Server 版配对。
 
 桌面 Chrome、Edge 和 Firefox 扩展首装会打开可跳过的使用指南。离线双语示例无需登录，配对后可主动尝试网页翻译。弹窗和扩展设置都可重开指南。
 
@@ -132,8 +132,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.7.6`
-- 个人版：`ghcr.io/atomic994/transstack-local:0.7.6`
+- 服务器版：`ghcr.io/atomic994/transstack:0.7.7`
+- 个人版：`ghcr.io/atomic994/transstack-local:0.7.7`
 
 ### 个人版
 
@@ -178,7 +178,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.7.6` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.7.7` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |

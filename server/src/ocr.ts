@@ -341,20 +341,126 @@ async function callVision(c: Ctx, model: Resolved, decoded: ReturnType<typeof de
   return parseVision(output);
 }
 
-ocr.post("/ai", async c => {
-  const input = await json(c, ocrRequest.extend({ modelId: id }), REQUEST_LIMIT);
+async function visionModel(c: Ctx, preferredId?: string) {
+  if (preferredId) {
+    const model = await first<Resolved>(c.env.db, `SELECT m.*,p.secret,p.protocol,p.base_url,p.timeout_ms
+      FROM models m JOIN providers p ON p.id=m.provider_id WHERE m.id=? AND m.enabled=1 AND m.is_public=1
+      AND p.enabled=1 AND p.secret IS NOT NULL`, preferredId);
+    if (!model) throw new Fault(404, "model_unavailable");
+    if (!publicModel(model).capabilities.vision) throw new Fault(400, "vision_model_required");
+    return model;
+  }
+  const model = await first<Resolved>(c.env.db, `SELECT m.*,p.secret,p.protocol,p.base_url,p.timeout_ms
+    FROM models m JOIN providers p ON p.id=m.provider_id WHERE m.enabled=1 AND m.is_public=1
+    AND p.enabled=1 AND p.secret IS NOT NULL
+    ORDER BY CASE WHEN json_extract(m.capabilities,'$.vision')=1 THEN 0 ELSE 1 END,m.sort_order,m.display_name,m.id
+    LIMIT 1`);
+  return model && publicModel(model).capabilities.vision ? model : null;
+}
+
+async function processAi(c: Ctx, input: z.output<typeof ocrRequest> & { modelId: string }) {
   const row = await service(c.env.db, "baidu");
   if (input.images.length > row.ai_batch_pages) throw new Fault(413, "ocr_batch_limit");
-  const model = await first<Resolved>(c.env.db, `SELECT m.*,p.secret,p.protocol,p.base_url,p.timeout_ms
-    FROM models m JOIN providers p ON p.id=m.provider_id WHERE m.id=? AND m.enabled=1 AND m.is_public=1
-    AND p.enabled=1 AND p.secret IS NOT NULL`, input.modelId);
+  const model = await visionModel(c, input.modelId);
   if (!model) throw new Fault(404, "model_unavailable");
-  if (!publicModel(model).capabilities.vision) throw new Fault(400, "vision_model_required");
   const images = validateImages(input.images);
   await reserve(c, input, "ai", model.id, row.ai_daily_pages);
-  const output = await processImages(c, input.requestId, images, (item, signal) => callVision(c, model, item.decoded, signal));
-  return c.json(output);
+  return processImages(c, input.requestId, images, (item, signal) => callVision(c, model, item.decoded, signal));
+}
+
+ocr.post("/ai", async c => {
+  const input = await json(c, ocrRequest.extend({ modelId: id }), REQUEST_LIMIT);
+  return c.json(await processAi(c, input));
 });
+
+function ocrComparison(paragraphs: OcrParagraph[]) {
+  return paragraphs.map(item => item.text).join("\n").normalize("NFKC").replace(/\s+/gu, " ").trim();
+}
+
+function mergedStatus(results: unknown[], errors: unknown[]) {
+  return errors.length === 0 ? "done" : results.length ? "partial" : "error";
+}
+
+// Extension OCR uses the same active service, quotas and AI fallback rules as
+// document OCR. The first provider call reserves the outer requestId so a
+// client retry with the same id cannot be billed twice.
+export async function extensionOcr(c: Ctx) {
+  const input = await json(c, activeOcrRequest.extend({ modelId: id.optional() }), REQUEST_LIMIT);
+  const active = await activeService(c.env.db);
+  let model: Resolved | null = null;
+  try { model = await visionModel(c, input.modelId); }
+  catch (error) {
+    if (!(error instanceof Fault) || input.modelId) throw error;
+  }
+  validateImages(input.images);
+  const request = { requestId: input.requestId, language: input.language, images: input.images };
+  if (!active) {
+    if (!model) throw new Fault(403, "ocr_not_configured");
+    const output = await processAi(c, { ...request, modelId: model.id });
+    return c.json({ ...output, strategy: "api_only", usedAi: true, fallback: true, warning: "ocr_ai_only" });
+  }
+  let primary: Awaited<ReturnType<typeof processProvider>> | null = null;
+  let primaryError: unknown;
+  try { primary = await processProvider(c, active, request); }
+  catch (error) {
+    if (error instanceof Fault && error.code === "duplicate_request") throw error;
+    primaryError = error;
+  }
+  const strategy = active.strategy;
+  if (primary && strategy === "collab" && model) {
+    let ai: Awaited<ReturnType<typeof processAi>> | null = null;
+    try { ai = await processAi(c, { ...request, requestId: crypto.randomUUID(), modelId: model.id }); }
+    catch { ai = null; }
+    if (!ai) {
+      return c.json({ ...primary, strategy, usedAi: false, fallback: false, warning: "ocr_ai_verification_failed" });
+    }
+    const aiByPage = new Map(ai.results.map(item => [item.pageNumber, item]));
+    let mismatched = false;
+    const results = primary.results.map(item => {
+      const check = aiByPage.get(item.pageNumber);
+      if (!check) return item;
+      if (ocrComparison(item.paragraphs) === ocrComparison(check.paragraphs)) return item;
+      mismatched = true;
+      return { ...item, paragraphs: item.paragraphs.map(paragraph => ({ ...paragraph, uncertain: true })) };
+    });
+    return c.json({
+      ...primary, results, status: mergedStatus(results, primary.errors), strategy,
+      usedAi: true, fallback: false, warning: mismatched ? "ocr_collab_mismatch" : "ocr_collab_matched",
+    });
+  }
+  if (primary && (strategy === "api_only" || !model)) {
+    return c.json({ ...primary, strategy, usedAi: false, fallback: false, warning: "" });
+  }
+  if (!primary && strategy === "api_only") throw primaryError ?? new Fault(403, "ocr_not_configured");
+  if (!model) throw primaryError ?? new Fault(403, "ocr_not_configured");
+  const failedPages = new Set(primary?.errors.map(item => item.pageNumber) ?? input.images.map(item => item.pageNumber));
+  const aiImages = input.images.filter(image => failedPages.has(image.pageNumber));
+  let ai: Awaited<ReturnType<typeof processAi>> | null = null;
+  let aiError: unknown;
+  if (aiImages.length) {
+    try {
+      ai = await processAi(c, {
+        ...request, requestId: crypto.randomUUID(), modelId: model.id, images: aiImages,
+      });
+    } catch (error) { aiError = error; }
+  }
+  if (!ai) {
+    if (primary && primary.results.length) {
+      return c.json({ ...primary, strategy, usedAi: false, fallback: false, warning: "ocr_ai_fallback_failed" });
+    }
+    throw aiError ?? primaryError ?? new Fault(403, "ocr_not_configured");
+  }
+  const results = [...(primary?.results ?? []), ...ai.results].sort((left, right) => left.pageNumber - right.pageNumber);
+  const errors = [
+    ...(primary?.errors ?? []).filter(item => !ai.results.some(result => result.pageNumber === item.pageNumber)),
+    ...ai.errors,
+  ];
+  return c.json({
+    ...(primary ?? {}), status: mergedStatus(results, errors), results, errors,
+    providerId: primary?.providerId, provider: primary?.provider,
+    strategy, usedAi: true, fallback: true, warning: "ocr_ai_fallback",
+  });
+}
 
 ocr.post("/:provider", async c => {
   const provider = providerParam(c.req.param("provider"));

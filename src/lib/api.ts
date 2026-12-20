@@ -86,6 +86,7 @@ const messages: Record<string, [string, string]> = {
   speech_upstream_failed: ["语音服务未能识别录音。请稍后重试或联系管理员。", "The speech service could not transcribe the recording. Try again later or contact the administrator."],
   speech_key_missing: ["语音服务缺少所需密钥。", "The speech service is missing required credentials."],
   speech_key_unavailable: ["无法读取语音服务密钥。", "The speech service credentials could not be read."],
+  speech_transport_unavailable: ["当前部署不支持此语音接口的传输方式。", "This deployment does not support the speech provider's transport."],
   speech_model_missing: ["请填写实际上游模型 ID。", "Enter the actual upstream model ID."],
   speech_missing: ["语音配置已变更或不存在，请刷新。", "The speech configuration changed or no longer exists. Refresh and try again."],
   speech_disable_to_edit: ["请切换或关闭当前服务后编辑。配置已变更时请刷新。", "Switch or turn off the active service before editing. Refresh if the configuration changed."],

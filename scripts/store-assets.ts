@@ -267,21 +267,21 @@ function syntheticArticleHtml(mode: "article" | "selection"): string {
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; }
-    body { background: #fbf8f3; color: #202b38; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
-    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #ece7df; border-bottom: 1px solid #d8d0c4; color: #5d6672; font-size: 12.5px; }
+    body { background: linear-gradient(180deg, #f9fcff 0%, #f1f7ff 100%); color: #172942; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #e7f0fb; border-bottom: 1px solid #cbdcef; color: #52677f; font-size: 12.5px; }
     .window-dots { display: flex; gap: 7px; }
-    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #c6bfb4; }
-    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #dcd5cb; border-radius: 8px; background: #faf8f4; color: #5f6975; font-size: 12.5px; }
-    .address b { color: #8b6c54; font-weight: 600; }
-    .site-header { display: flex; justify-content: space-between; padding: 26px 104px 0 105px; color: #8b6c54; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #b3c8e1; }
+    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cbdcef; border-radius: 8px; background: #f9fcff; color: #5a7089; font-size: 12.5px; }
+    .address b { color: #2f6feb; font-weight: 600; }
+    .site-header { display: flex; justify-content: space-between; padding: 26px 104px 0 105px; color: #3f6eae; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
     article.reader { width: 680px; margin: 22px 0 0 104px; font-family: Georgia, "Times New Roman", serif; }
-    .kicker { margin: 0 0 10px; color: #9b5a38; font: 700 11px/1.2 "Segoe UI", sans-serif; letter-spacing: .15em; text-transform: uppercase; }
-    article.reader h1 { margin: 0 0 12px; color: #1d2732; font-size: 46px; line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
-    .deck { margin: 0 0 20px; color: #5d6874; font-size: 19px; line-height: 1.5; }
-    article.reader > p:not(.kicker):not(.deck) { margin: 0 0 10px; color: #202b38; font-size: 19px; line-height: 1.55; }
-    article.reader .translation { color: #244779; background: #eef4fc; border-inline-start: 2px solid #5480c4; margin: 2px 0 11px; padding: 4px 10px; font: 17px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; }
-    #target-word { border-radius: 2px; background: #bcd4f6; box-shadow: 0 0 0 1px #bcd4f6; }
-    ::selection { background: #bcd4f6; color: #172131; }
+    .kicker { margin: 0 0 10px; color: #2f6feb; font: 700 11px/1.2 "Segoe UI", sans-serif; letter-spacing: .15em; text-transform: uppercase; }
+    article.reader h1 { margin: 0 0 12px; color: #10233d; font-size: 46px; line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
+    .deck { margin: 0 0 20px; color: #52677f; font-size: 19px; line-height: 1.5; }
+    article.reader > p:not(.kicker):not(.deck) { margin: 0 0 10px; color: #172942; font-size: 19px; line-height: 1.55; }
+    article.reader .translation { color: #174f9c; background: #e8f2ff; border-inline-start: 2px solid #5b93e8; margin: 2px 0 11px; padding: 4px 10px; font: 17px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; }
+    #target-word { border-radius: 2px; background: #bcd5ff; box-shadow: 0 0 0 1px #bcd5ff; }
+    ::selection { background: #bcd5ff; color: #10233d; }
   </style>
 </head>
 <body>
@@ -312,13 +312,13 @@ function browserFrame(inner: string, address: string): string {
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; }
-    body { background: #fbf8f3; color: #202b38; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
-    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #ece7df; border-bottom: 1px solid #d8d0c4; color: #5d6672; font-size: 12.5px; }
+    body { background: #f4f9ff; color: #172942; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    .synthetic-chrome { height: 46px; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 0 18px; background: #e7f0fb; border-bottom: 1px solid #cbdcef; color: #52677f; font-size: 12.5px; }
     .window-dots { display: flex; gap: 7px; }
-    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #c6bfb4; }
-    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #dcd5cb; border-radius: 8px; background: #faf8f4; color: #5f6975; font-size: 12.5px; }
-    .address b { color: #8b6c54; font-weight: 600; }
-    .page { position: relative; width: 1280px; height: 754px; overflow: hidden; background: #fbf8f3; }
+    .window-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #b3c8e1; }
+    .address { justify-self: center; width: 620px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cbdcef; border-radius: 8px; background: #f9fcff; color: #5a7089; font-size: 12.5px; }
+    .address b { color: #2f6feb; font-weight: 600; }
+    .page { position: relative; width: 1280px; height: 754px; overflow: hidden; background: linear-gradient(180deg, #f9fcff 0%, #f1f7ff 100%); }
     ${inner}
   </style>
 </head>
@@ -334,18 +334,18 @@ function browserFrame(inner: string, address: string): string {
 }
 
 const inputCompositionCss = `
-  .site-header { display:flex; justify-content:space-between; padding:26px 104px 0 74px; color:#8b6c54; font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+  .site-header { display:flex; justify-content:space-between; padding:26px 104px 0 74px; color:#3f6eae; font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
   .reader { position:absolute; left:74px; top:76px; width:650px; font-family:Georgia,"Times New Roman",serif; }
-  .kicker { margin:0 0 12px; color:#9b5a38; font:700 11px/1.2 "Segoe UI",sans-serif; letter-spacing:.15em; text-transform:uppercase; }
-  .reader h1 { margin:0 0 14px; color:#1d2732; font-size:50px; line-height:1.06; letter-spacing:-.028em; }
-  .deck { margin:0 0 24px; color:#5d6874; font-size:21px; line-height:1.5; }
-  .reader p { margin:0 0 18px; font-size:20px; line-height:1.62; color:#2c3743; }
-  .reader .source { margin-top:26px; display:inline-flex; align-items:center; gap:9px; padding:7px 11px; border-radius:999px; background:#f1ebe2; color:#705b4a; font:600 12px/1 "Segoe UI",sans-serif; letter-spacing:.01em; }
-  .popup-card { position:absolute; z-index:2; right:28px; border-radius:15px; overflow:hidden; background:#f6f8fc; box-shadow:0 22px 56px rgba(27,35,53,.24), 0 0 0 1px rgba(36,48,73,.14); }
+  .kicker { margin:0 0 12px; color:#2f6feb; font:700 11px/1.2 "Segoe UI",sans-serif; letter-spacing:.15em; text-transform:uppercase; }
+  .reader h1 { margin:0 0 14px; color:#10233d; font-size:50px; line-height:1.06; letter-spacing:-.028em; }
+  .deck { margin:0 0 24px; color:#52677f; font-size:21px; line-height:1.5; }
+  .reader p { margin:0 0 18px; font-size:20px; line-height:1.62; color:#253a56; }
+  .reader .source { margin-top:26px; display:inline-flex; align-items:center; gap:9px; padding:7px 11px; border-radius:999px; background:#e8f2ff; color:#285a9d; font:600 12px/1 "Segoe UI",sans-serif; letter-spacing:.01em; }
+  .popup-card { position:absolute; z-index:2; right:28px; border-radius:15px; overflow:hidden; background:#ffffff; box-shadow:0 22px 56px rgba(38,80,140,.2), 0 0 0 1px rgba(66,133,244,.18); }
   .popup-card img { display:block; }
-  .note-card { position:absolute; left:74px; bottom:48px; width:520px; display:flex; align-items:flex-start; gap:14px; padding:16px 18px; border:1px solid #dfd5c8; border-radius:13px; background:rgba(255,252,247,.9); box-shadow:0 8px 28px rgba(59,43,30,.08); color:#4c4138; }
-  .note-card .num { flex:0 0 auto; width:29px; height:29px; display:grid; place-items:center; border-radius:8px; background:#7e4029; color:#fff8f0; font:700 13px/1 "Segoe UI",sans-serif; }
-  .note-card strong { display:block; margin-bottom:4px; color:#2d251f; font-size:15px; }
+  .note-card { position:absolute; left:74px; bottom:48px; width:520px; display:flex; align-items:flex-start; gap:14px; padding:16px 18px; border:1px solid #c9dcf5; border-radius:13px; background:rgba(255,255,255,.92); box-shadow:0 10px 30px rgba(38,80,140,.12); color:#425a75; }
+  .note-card .num { flex:0 0 auto; width:29px; height:29px; display:grid; place-items:center; border-radius:8px; background:#2f6feb; color:#ffffff; font:700 13px/1 "Segoe UI",sans-serif; }
+  .note-card strong { display:block; margin-bottom:4px; color:#12243e; font-size:15px; }
   .note-card span { display:block; font-size:13px; line-height:1.45; }
 `;
 
@@ -428,10 +428,10 @@ async function captureRawAssets(browser: Browser, extensionDir: string, rawDir: 
   await welcomePage.click("#show-demo");
   await welcomePage.click("#word");
   await welcomePage.waitForSelector("#definition:not([hidden])");
-  const welcomeHeight = await welcomePage.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
-  await welcomePage.setViewportSize({ width: 1280, height: Math.min(1600, Math.max(754, welcomeHeight)) });
+  await welcomePage.setViewportSize({ width: 1280, height: 754 });
+  await welcomePage.evaluate(() => window.scrollTo(0, 0));
   await welcomePage.evaluate(() => document.fonts.ready);
-  const welcomeBuffer = await welcomePage.screenshot({ fullPage: true, type: "png" });
+  const welcomeBuffer = await welcomePage.screenshot({ fullPage: false, type: "png" });
   await writeFile(join(rawDir, "welcome.png"), welcomeBuffer);
   await welcomeContext.context.close();
 
@@ -582,7 +582,7 @@ async function composeWelcomeScreenshot(
   const width = Math.round(size.width * scale);
   const height = Math.round(size.height * scale);
   const inner = `
-    .extension-page { width:1280px; height:754px; display:flex; align-items:flex-start; justify-content:center; background:#f6f8fc; }
+    .extension-page { width:1280px; height:754px; display:flex; align-items:flex-start; justify-content:center; background:#f4f9ff; }
     .extension-page img { display:block; width:${width}px; height:${height}px; }
   `;
   const html = browserFrame(inner, "<b>TransStack</b> / Getting started").replace(
@@ -614,34 +614,41 @@ async function renderPromoTiles(
 <html lang="en"><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
-  body { position: relative; color: #fff8ef; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; background: #1d2a41; }
+  body { position: relative; color: #10233e; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; background: #f5faff; }
   .bg-a { position:absolute; inset:0; background:
-    radial-gradient(circle at 90% 12%, rgba(190,111,72,.62) 0, rgba(190,111,72,0) 40%),
-    radial-gradient(circle at 75% 96%, rgba(51,79,113,.9) 0, rgba(51,79,113,0) 48%),
-    linear-gradient(138deg, #162238 0%, #263955 52%, #5a3427 100%); }
-  .bg-b { position:absolute; inset:0; opacity:.12; background-image: radial-gradient(#fff 0.7px, transparent 0.7px); background-size: 11px 11px; }
-  .sheet { position:absolute; right:-24px; top:42px; width:150px; height:222px; padding:20px 18px; border-radius:12px; background:#fbf5ec; color:#624736; transform:rotate(8deg); box-shadow:0 18px 40px rgba(8,13,22,.32); }
-  .sheet.back { right:-2px; top:58px; transform:rotate(13deg); background:#eadfce; opacity:.82; }
-  .sheet-line { height:6px; margin-bottom:11px; border-radius:6px; background:#d7c5b2; }
-  .sheet-line.short { width:64%; }
-  .sheet-line.accent { width:42%; height:8px; background:#9d5d3d; }
+    radial-gradient(circle at 88% 8%, rgba(66,133,244,.24) 0, rgba(66,133,244,0) 38%),
+    radial-gradient(circle at 72% 100%, rgba(83,190,255,.22) 0, rgba(83,190,255,0) 42%),
+    linear-gradient(135deg, #fbfdff 0%, #edf6ff 52%, #d9ebff 100%); }
+  .bg-b { position:absolute; inset:0; opacity:.38; background-image: radial-gradient(rgba(66,133,244,.22) 0.7px, transparent 0.7px); background-size: 11px 11px; }
+  .sheet { position:absolute; right:-22px; top:43px; width:152px; height:218px; padding:18px 16px; border:1px solid rgba(66,133,244,.18); border-radius:14px; background:rgba(255,255,255,.94); color:#36506f; transform:rotate(7deg); box-shadow:0 20px 46px rgba(45,96,170,.22); }
+  .sheet.back { right:-2px; top:58px; transform:rotate(13deg); background:#dcecff; opacity:.82; }
+  .sheet-label { margin-bottom:8px; color:#2f6feb; font-size:7px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+  .sheet-line { height:6px; margin-bottom:9px; border-radius:6px; background:#d3e3f7; }
+  .sheet-line.short { width:62%; }
+  .sheet-translation { margin-top:15px; padding:10px 9px; border-radius:9px; background:#e8f2ff; }
+  .sheet-translation span { display:block; margin-bottom:8px; color:#2f6feb; font-size:9px; font-weight:700; }
+  .sheet-translation .sheet-line { background:#a9c8f5; }
   .brand-row { position:absolute; left:30px; top:25px; display:flex; align-items:center; gap:11px; z-index:2; }
   .brand-row img { width:40px; height:40px; border-radius:11px; display:block; }
   .brand-row strong { font-size:18px; letter-spacing:.01em; }
-  .eyebrow { position:absolute; left:31px; top:91px; z-index:2; color:#e5b99d; font-size:10px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
-  h1 { position:absolute; left:29px; top:111px; z-index:2; width:250px; margin:0; font-size:34px; line-height:1.03; letter-spacing:-.035em; font-weight:700; }
-  .sub { position:absolute; left:31px; top:193px; z-index:2; width:280px; margin:0; color:rgba(255,246,235,.8); font-size:13.5px; line-height:1.42; }
-  .foot { position:absolute; left:31px; bottom:20px; z-index:2; display:flex; align-items:center; gap:7px; color:#e8c8b3; font-size:10.5px; font-weight:600; letter-spacing:.02em; }
-  .foot i { width:5px; height:5px; border-radius:50%; background:#d9976d; }
+  .eyebrow { position:absolute; left:31px; top:89px; z-index:2; color:#2f6feb; font-size:9px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+  h1 { position:absolute; left:29px; top:110px; z-index:2; width:250px; margin:0; color:#10233e; font-size:33px; line-height:1.04; letter-spacing:-.035em; font-weight:750; }
+  .sub { position:absolute; left:31px; top:192px; z-index:2; width:270px; margin:0; color:#48617e; font-size:13px; line-height:1.43; }
+  .foot { position:absolute; left:31px; bottom:19px; z-index:2; display:flex; align-items:center; gap:7px; color:#2f5f9f; font-size:10px; font-weight:700; letter-spacing:.02em; }
+  .foot i { width:5px; height:5px; border-radius:50%; background:#4285f4; }
 </style></head><body>
   <div class="bg-a"></div><div class="bg-b"></div>
   <div class="sheet back"></div>
-  <div class="sheet"><div class="sheet-line accent"></div><div class="sheet-line"></div><div class="sheet-line"></div><div class="sheet-line short"></div><div class="sheet-line"></div><div class="sheet-line short"></div></div>
+  <div class="sheet">
+    <div class="sheet-label">Original</div>
+    <div class="sheet-line"></div><div class="sheet-line"></div><div class="sheet-line short"></div>
+    <div class="sheet-translation"><span>译文</span><div class="sheet-line"></div><div class="sheet-line short"></div></div>
+  </div>
   <div class="brand-row"><img src="${icon}" alt=""><strong>TransStack</strong></div>
-  <div class="eyebrow">Web translation</div>
-  <h1>Read in two voices.</h1>
-  <p class="sub">Bilingual articles and selection lookup with your own TransStack server.</p>
-  <div class="foot"><i></i>Selection · Articles · PDF entry</div>
+  <div class="eyebrow">Bilingual web translation</div>
+  <h1>Your page,<br>two voices.</h1>
+  <p class="sub">Read articles side by side and translate only what you choose.</p>
+  <div class="foot"><i></i>Selection · Articles · Captions</div>
 </body></html>`;
   const smallOut = join(promoDir, "promo-small-440x280.png");
   await renderHtml(browser, small, { width: 440, height: 280 }, smallOut);
@@ -650,35 +657,35 @@ async function renderPromoTiles(
 <html lang="en"><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1400px; height: 560px; overflow: hidden; }
-  body { position:relative; color:#fff8ef; font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif; background:#172238; }
+  body { position:relative; color:#10233e; font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif; background:#f5faff; }
   .bg { position:absolute; inset:0; background:
-    radial-gradient(circle at 10% 5%, rgba(129,74,50,.7) 0, rgba(129,74,50,0) 34%),
-    radial-gradient(circle at 92% 28%, rgba(183,104,66,.46) 0, rgba(183,104,66,0) 40%),
-    linear-gradient(128deg, #142033 0%, #223652 48%, #573124 100%); }
-  .dots { position:absolute; inset:0; opacity:.13; background-image: radial-gradient(#fff 0.9px, transparent 0.9px); background-size: 14px 14px; }
-  .halo { position:absolute; width:680px; height:680px; right:-170px; top:-100px; border:1px solid rgba(255,232,212,.2); border-radius:50%; }
+    radial-gradient(circle at 8% 4%, rgba(66,133,244,.2) 0, rgba(66,133,244,0) 34%),
+    radial-gradient(circle at 92% 24%, rgba(76,184,255,.26) 0, rgba(76,184,255,0) 38%),
+    linear-gradient(128deg, #fbfdff 0%, #eef7ff 48%, #d8eaff 100%); }
+  .dots { position:absolute; inset:0; opacity:.38; background-image: radial-gradient(rgba(66,133,244,.22) 0.9px, transparent 0.9px); background-size: 14px 14px; }
+  .halo { position:absolute; width:680px; height:680px; right:-170px; top:-100px; border:1px solid rgba(66,133,244,.16); border-radius:50%; }
   .halo.two { width:490px; height:490px; right:-72px; top:-8px; }
   .brand-row { position:absolute; left:76px; top:57px; display:flex; align-items:center; gap:15px; z-index:3; }
   .brand-row img { width:62px; height:62px; border-radius:15px; display:block; }
   .brand-row strong { font-size:27px; letter-spacing:.01em; }
-  .eyebrow { position:absolute; left:79px; top:145px; z-index:3; color:#e8b99d; font-size:13px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; }
-  h1 { position:absolute; left:76px; top:171px; z-index:3; width:650px; margin:0; font-size:67px; line-height:1.02; letter-spacing:-.045em; font-weight:700; }
-  .sub { position:absolute; left:79px; top:335px; z-index:3; width:575px; margin:0; color:rgba(255,245,234,.82); font-size:21px; line-height:1.48; }
-  .chips { position:absolute; left:79px; top:438px; z-index:3; display:flex; gap:10px; }
-  .chip { padding:9px 14px; border:1px solid rgba(255,224,202,.25); border-radius:999px; background:rgba(17,27,43,.28); color:#f2d6c2; font-size:14px; font-weight:600; }
-  .window { position:absolute; right:68px; top:67px; width:585px; height:430px; z-index:2; overflow:hidden; border-radius:17px; border:1px solid rgba(255,255,255,.2); background:#fff; box-shadow:0 36px 84px rgba(6,12,22,.46); transform:rotate(-1.5deg); }
-  .window-bar { height:35px; display:flex; align-items:center; padding:0 13px; gap:6px; background:#ece7df; border-bottom:1px solid #d8d0c4; }
-  .window-bar i { width:9px; height:9px; border-radius:50%; background:#bdb4a7; }
+  .eyebrow { position:absolute; left:79px; top:145px; z-index:3; color:#2f6feb; font-size:13px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
+  h1 { position:absolute; left:76px; top:173px; z-index:3; width:650px; margin:0; color:#10233e; font-size:66px; line-height:1.02; letter-spacing:-.045em; font-weight:750; }
+  .sub { position:absolute; left:79px; top:333px; z-index:3; width:580px; margin:0; color:#435b78; font-size:20px; line-height:1.48; }
+  .chips { position:absolute; left:79px; top:438px; z-index:3; display:flex; gap:9px; }
+  .chip { padding:8px 12px; border:1px solid rgba(66,133,244,.24); border-radius:999px; background:rgba(255,255,255,.68); color:#24538f; font-size:13px; font-weight:700; box-shadow:0 4px 14px rgba(50,106,180,.08); }
+  .window { position:absolute; right:68px; top:67px; width:585px; height:430px; z-index:2; overflow:hidden; border-radius:17px; border:1px solid rgba(66,133,244,.2); background:#fff; box-shadow:0 36px 84px rgba(45,96,170,.24); transform:rotate(-1.5deg); }
+  .window-bar { height:35px; display:flex; align-items:center; padding:0 13px; gap:6px; background:#e7f0fb; border-bottom:1px solid #cbdcef; }
+  .window-bar i { width:9px; height:9px; border-radius:50%; background:#9bb7dc; }
   .window img { display:block; width:585px; height:394px; object-fit:cover; object-position:left top; }
-  .popup { position:absolute; right:22px; top:211px; z-index:4; width:288px; height:326px; overflow:hidden; border-radius:14px; background:#f6f8fc; box-shadow:0 24px 62px rgba(6,12,22,.42), 0 0 0 1px rgba(255,255,255,.36); transform:rotate(1deg); }
+  .popup { position:absolute; right:22px; top:211px; z-index:4; width:288px; height:326px; overflow:hidden; border-radius:14px; background:#ffffff; box-shadow:0 24px 62px rgba(36,80,145,.3), 0 0 0 1px rgba(66,133,244,.18); transform:rotate(1deg); }
   .popup img { display:block; width:288px; height:auto; }
 </style></head><body>
   <div class="bg"></div><div class="dots"></div><div class="halo"></div><div class="halo two"></div>
   <div class="brand-row"><img src="${icon}" alt=""><strong>TransStack</strong></div>
-  <div class="eyebrow">Web translation</div>
-  <h1>Read the page<br>in two voices.</h1>
-  <p class="sub">Translate a selection, look up a word, and keep the original beside your bilingual article — with your own TransStack server.</p>
-  <div class="chips"><span class="chip">Bilingual articles</span><span class="chip">Selection lookup</span><span class="chip">PDF entry</span></div>
+  <div class="eyebrow">Bilingual web translation</div>
+  <h1>Your page.<br>Two voices.</h1>
+  <p class="sub">Translate a selection, read articles side by side, and follow displayed captions — through your own TransStack server.</p>
+  <div class="chips"><span class="chip">Bilingual pages</span><span class="chip">Selection lookup</span><span class="chip">Displayed captions</span><span class="chip">Custom rules</span></div>
   <div class="window"><div class="window-bar"><i></i><i></i><i></i></div><img src="${articleUri}" alt=""></div>
   <div class="popup"><img src="${popupUri}" alt=""></div>
 </body></html>`;
@@ -715,13 +722,13 @@ export async function generateStoreAssets(options: StoreAssetsOptions): Promise<
       browser,
       join(screenshotsDir, "01-input-translation.png"),
       raw.popupInput,
-      `<div class="note-card"><div class="num">1</div><div><strong>Send only when you choose.</strong><span>Type or paste text, then press Translate or Ctrl/⌘ + Enter. Nothing is sent while you type.</span></div></div>`,
+      `<div class="note-card"><div class="num">1</div><div><strong>Nothing leaves the page until you ask.</strong><span>Type or paste text, then press Translate or Ctrl/⌘ + Enter. Nothing is sent while you type.</span></div></div>`,
     );
     await composePopupScreenshot(
       browser,
       join(screenshotsDir, "04-current-page-pdf-entry.png"),
       raw.popupPage,
-      `<div class="note-card"><div class="num">PDF</div><div><strong>An explicit document-workbench entry.</strong><span>PDF translation opens the paired server's fixed /document page. You choose the local file there.</span></div></div>`,
+      `<div class="note-card"><div class="num">PDF</div><div><strong>PDFs stay on your server.</strong><span>The PDF entry opens your paired server's fixed /document workbench. You choose the file there.</span></div></div>`,
     );
     await composeWelcomeScreenshot(
       browser,

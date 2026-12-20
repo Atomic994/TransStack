@@ -8,10 +8,15 @@ import { authenticate } from "./auth.ts";
 import { audit, Fault, id, json, source, text, withTimeout, type App, type Ctx } from "./common.ts";
 import { first } from "./db/index.ts";
 import { decryptSecret, encryptSecret } from "./security.ts";
-import { compatibleEndpoint, speechProviderCapabilities, transcribeSpeech } from "./speech-adapters.ts";
+import {
+  compatibleEndpoint, speechNetworkUrl, speechProviderCapabilities, speechProviderEndpoint, transcribeSpeech,
+} from "./speech-adapters.ts";
 import { inspectSpeech, readSpeechBytes } from "./speech-audio.ts";
 
-type Options = { languageHints: boolean; cantoneseHint: boolean; disableVendorLogging: boolean; wavOnly?: boolean };
+type Options = {
+  languageHints: boolean; cantoneseHint: boolean; disableVendorLogging: boolean; wavOnly?: boolean;
+  appId?: string; resourceId?: string;
+};
 type Row = {
   id: string; revision: string; name: string; provider: SpeechProvider; endpoint: string; model: string;
   destination: SpeechDestination; processor: string; options: string; secret: string | null;
@@ -19,11 +24,16 @@ type Row = {
 };
 const credential = z.string().trim().max(2048).regex(/^[!-~]*$/);
 const profileInput = z.strictObject({
-  revision: id.optional(), name: text(80), provider: z.enum(["compatible", "openai", "mistral", "elevenlabs", "tencent"]),
+  revision: id.optional(), name: text(80), provider: z.enum([
+    "compatible", "openai", "mistral", "elevenlabs", "tencent", "doubao", "deepgram", "alibaba", "baidu", "azure",
+    "iflytek", "google", "amazon", "assemblyai", "speechmatics", "soniox", "revai",
+  ]),
   endpoint: z.string().trim().max(500).default(""), model: z.string().trim().max(160).default(""),
   destination: z.enum(["self_hosted", "gateway", "cloud"]).default("self_hosted"), processor: z.string().trim().max(120).default(""),
   languageHints: z.boolean().default(false), cantoneseHint: z.boolean().default(false),
   wavOnly: z.boolean().optional(),
+  appId: z.string().trim().max(128).optional(),
+  resourceId: z.string().trim().max(128).optional(),
   disableVendorLogging: z.boolean().default(false), key: credential.optional(), secondaryKey: credential.optional(),
 });
 
@@ -43,9 +53,12 @@ function publicProfile(row: Row): SpeechProfile {
 }
 
 function adminProfile(row: Row): SpeechAdminProfile {
+  const options = JSON.parse(row.options) as Options;
   return {
     ...publicProfile(row), endpoint: row.endpoint, hasKey: !!row.secret, hasSecondaryKey: !!row.secret_secondary,
-    disableVendorLogging: (JSON.parse(row.options) as Options).disableVendorLogging, testedAt: row.tested_at,
+    disableVendorLogging: options.disableVendorLogging, testedAt: row.tested_at,
+    ...(options.appId ? { appId: options.appId } : {}),
+    ...(options.resourceId ? { resourceId: options.resourceId } : {}),
   };
 }
 
@@ -58,9 +71,16 @@ function savedRow(c: Ctx, serviceId: string) {
 }
 
 function requireCredentials(row: Row) {
-  if ((row.provider !== "compatible" && !row.secret) || (row.provider === "tencent" && !row.secret_secondary)) {
+  const options = JSON.parse(row.options) as Options;
+  if ((row.provider !== "compatible" && !row.secret) ||
+      ((row.provider === "tencent" || row.provider === "iflytek" || row.provider === "amazon") && !row.secret_secondary) ||
+      (row.provider === "iflytek" && !options.appId)) {
     throw new Fault(503, "speech_key_missing");
   }
+}
+
+function validateSpeechUpstream(c: Ctx, url: URL) {
+  (c.env.validateSpeechUpstream ?? c.env.validateUpstream)(url);
 }
 
 async function saveProfile(c: Ctx, serviceId?: string) {
@@ -72,18 +92,31 @@ async function saveProfile(c: Ctx, serviceId?: string) {
   const revision = crypto.randomUUID();
   const compatible = input.provider === "compatible";
   const preset = speechPresets[input.provider];
-  const endpoint = compatible ? compatibleEndpoint(input.endpoint) : new URL(preset.endpoint);
-  c.env.validateUpstream(endpoint);
+  const endpoint = compatible ? compatibleEndpoint(input.endpoint) : speechProviderEndpoint(input.provider, input.endpoint);
+  validateSpeechUpstream(c, speechNetworkUrl(endpoint));
   if (compatible && !input.model) throw new Fault(400, "speech_model_missing");
   const model = compatible ? input.model : preset.model;
   const destination = compatible ? input.destination : "cloud";
   const processor = compatible ? input.processor : preset.name;
   const languageHints = compatible ? input.languageHints : true;
+  const previousOptions = previous ? JSON.parse(previous.options) as Options : undefined;
+  const appId = input.provider === "iflytek" ? input.appId || previousOptions?.appId : undefined;
+  if (input.provider === "iflytek" && !appId) throw new Fault(400, "invalid_input");
+  const resourceId = input.provider === "doubao"
+    ? input.resourceId || previousOptions?.resourceId || "volc.seedasr.sauc.duration" : undefined;
+  if (resourceId && !/^volc\.(?:seedasr|bigasr)\.sauc\.(?:duration|concurrent)$/.test(resourceId)) {
+    throw new Fault(400, "invalid_input");
+  }
   const options: Options = {
     languageHints,
-    cantoneseHint: input.provider === "tencent" || input.provider === "elevenlabs" || (compatible && languageHints && input.cantoneseHint),
+    cantoneseHint: input.provider === "tencent" || input.provider === "elevenlabs" || input.provider === "doubao" ||
+      input.provider === "google" || input.provider === "amazon" ||
+      input.provider === "assemblyai" || input.provider === "speechmatics" || input.provider === "soniox" || input.provider === "revai" ||
+      (compatible && languageHints && input.cantoneseHint),
     disableVendorLogging: input.provider === "elevenlabs" && input.disableVendorLogging,
     wavOnly: compatible && (input.wavOnly ?? destination === "gateway"),
+    ...(appId ? { appId } : {}),
+    ...(resourceId ? { resourceId } : {}),
   };
 
   const sameCredentialsScope = previous?.provider === input.provider && previous.endpoint === endpoint.href;
@@ -93,7 +126,8 @@ async function saveProfile(c: Ctx, serviceId?: string) {
   if (input.provider === "tencent" && input.key && !/^[A-Za-z0-9]+$/.test(input.key)) throw new Fault(400, "invalid_key");
   const protect = (key: string, secondary = false) => encryptSecret(c.env.masterKey, "speech:" + profileId + (secondary ? ":secondary" : ""), key);
   const secret = input.key ? await protect(input.key) : input.key === "" ? null : previous?.secret ?? null;
-  const secondary = input.provider !== "tencent" ? null : input.secondaryKey ? await protect(input.secondaryKey)
+  const requiresSecondary = input.provider === "tencent" || input.provider === "iflytek" || input.provider === "amazon";
+  const secondary = !requiresSecondary ? null : input.secondaryKey ? await protect(input.secondaryKey)
     : input.secondaryKey === "" || !sameCredentialsScope ? null : previous?.secret_secondary ?? null;
   const values = [revision, input.name, input.provider, endpoint.href, model, destination, processor, JSON.stringify(options), secret, secondary] as const;
   if (previous) {
@@ -190,7 +224,7 @@ adminSpeech.put("/active", async c => {
     if (!row) throw new Fault(404, "speech_missing");
     if (revision !== row.revision) throw new Fault(409, "speech_changed");
     requireCredentials(row);
-    c.env.validateUpstream(new URL(row.endpoint));
+    validateSpeechUpstream(c, speechNetworkUrl(new URL(row.endpoint)));
     const updated = await c.env.db.run(`UPDATE speech_settings SET active_id=?,activation=? WHERE id=1
       AND EXISTS (SELECT 1 FROM speech_services WHERE id=? AND revision=?)`, row.id, activation, row.id, row.revision);
     if (!updated) throw new Fault(409, "speech_changed");

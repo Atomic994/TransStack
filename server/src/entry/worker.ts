@@ -1,8 +1,9 @@
 import { api } from "../app.ts";
-import { cleanup } from "../common.ts";
+import { cleanup, type UpstreamSocket } from "../common.ts";
 import { d1, type D1Binding } from "../db/index.ts";
 import { workerEgress } from "../providers.ts";
 import { loadEnabledTrustedOrigins } from "../trusted-origins.ts";
+import { SocketMessageQueue, UpstreamSocketError } from "../upstream-socket.ts";
 
 interface Env {
   DB: D1Binding;
@@ -13,6 +14,38 @@ interface Env {
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
 }
+
+async function openSpeechSocket(url: URL, headers: Record<string, string>, signal: AbortSignal): Promise<UpstreamSocket> {
+  const endpoint = new URL(url);
+  endpoint.protocol = endpoint.protocol === "wss:" ? "https:" : endpoint.protocol === "ws:" ? "http:" : endpoint.protocol;
+  const response = await fetch(endpoint, { headers: { ...headers, Upgrade: "websocket" }, signal });
+  const webSocket = (response as Response & { webSocket?: WebSocket }).webSocket;
+  if (response.status !== 101 || !webSocket) {
+    throw new UpstreamSocketError("speech websocket handshake failed", response.status);
+  }
+  (webSocket as WebSocket & { accept(): void }).accept();
+  const queue = new SocketMessageQueue();
+  const abort = () => webSocket.close(1000, "cancelled");
+  signal.addEventListener("abort", abort, { once: true });
+  webSocket.addEventListener("message", event => {
+    const data: unknown = event.data;
+    if (typeof data === "string") queue.push(data);
+    else if (data instanceof ArrayBuffer) queue.push(new Uint8Array(data));
+    else if (ArrayBuffer.isView(data)) queue.push(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    else queue.fail(new UpstreamSocketError("unsupported speech websocket message"));
+  });
+  webSocket.addEventListener("error", () => queue.fail(new UpstreamSocketError("speech websocket failed")));
+  webSocket.addEventListener("close", () => {
+    signal.removeEventListener("abort", abort);
+    if (!signal.aborted) queue.fail(new UpstreamSocketError("speech websocket closed"));
+  });
+  return {
+    send: data => webSocket.send(data),
+    close: () => webSocket.close(1000),
+    next: nextSignal => queue.next(nextSignal),
+  };
+}
+
 export default {
   async fetch(request: Request, env: Env, context: { waitUntil(promise: Promise<unknown>): void }) {
     const url = new URL(request.url);
@@ -34,6 +67,10 @@ export default {
       initialAdmin: env.ADMIN_PASSWORD === undefined ? undefined : { username: env.ADMIN_USERNAME ?? "admin", password: env.ADMIN_PASSWORD },
       upstream: (input, init) => fetch(input, init),
       validateUpstream: workerEgress(env.UPSTREAM_ORIGINS, trustedOrigins),
+      validateSpeechUpstream: workerEgress(env.UPSTREAM_ORIGINS, trustedOrigins,
+        { includeSpeechBuiltins: true, includeSpeechDynamic: true }),
+      openSpeechSocket,
+      speechFrameDelayMs: 40,
       validateLoginPhotoUpstream: workerEgress("https://api.unsplash.com,https://images.unsplash.com", [], { includeBuiltins: false }),
       clientIp: () => request.headers.get("CF-Connecting-IP") ?? "local",
       waitUntil: promise => context.waitUntil(promise),

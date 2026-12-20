@@ -321,6 +321,8 @@ admin.patch("/settings", async c => {
   const input = await json(c, siteSchema);
   const config = await settings(c.env.db);
   input.extensionEnabled ??= config.extensionEnabled;
+  input.taskRequestLimit ??= config.taskRequestLimit;
+  input.taskCharLimit ??= config.taskCharLimit;
   await c.env.db.batch([
     ["INSERT INTO site_settings VALUES ('site',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify(input)],
     audit(actor(c), "settings_updated", "site"),

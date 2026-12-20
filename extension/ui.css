@@ -47,6 +47,25 @@ button:disabled { opacity: .55; cursor: default; }
 .shortcut-list { display:grid; gap:6px; }
 .shortcut-list > div { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; }
 kbd { font:inherit; font-weight:600; color:var(--blue); }
+.platform-settings, .rules-list { display:grid; gap:10px; }
+.platform-setting-row, .rule-card, .rule-editor { display:grid; gap:9px; padding:10px; border:1px solid var(--line); border-radius:9px; background:#f9fbff; }
+.rule-editor[hidden], #rule-wizard[hidden] { display:none !important; }
+.field-grid .wide { grid-column:1 / -1; }
+details { padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+summary { cursor:pointer; font-weight:600; }
+details textarea { margin-top:8px; }
+.rule-card p { margin:0; }
+.section-heading { position:relative; display:flex; align-items:center; gap:7px; }
+.v10-help { position:relative; padding:0; border:0; background:transparent; }
+.v10-help summary { display:grid; place-items:center; width:22px; height:22px; padding:0; list-style:none;
+  border:1px solid var(--line); border-radius:50%; color:var(--blue); background:#fff; cursor:pointer; }
+.v10-help summary::-webkit-details-marker { display:none; }
+.v10-help[open] p { position:absolute; inset-inline-start:0; top:29px; z-index:5; width:min(360px,72vw);
+  padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:#fff;
+  box-shadow:0 5px 18px #16274424; }
+.v10-rule-list { display:grid; gap:6px; }
+.v10-rule-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.v10-rule-row span { min-width:0; overflow-wrap:anywhere; }
 @media (prefers-color-scheme:dark) {
   :root { background:#111827; color:#e5edf9; --line:#3a4962; --blue:#9bbdff; }
   section, .result-card, .page-card, .session-card, .shortcut-list > div { background:#1a2538; }
@@ -56,6 +75,8 @@ kbd { font:inherit; font-weight:600; color:var(--blue); }
   button.primary { color:#0f1b2e; background:#a9c6ff; border-color:#a9c6ff; }
   .result-card pre { background:#202e46; }
   .field-label, .muted, .notice-line { color:#aebed6; }
+  .platform-setting-row, .rule-card, .rule-editor, details { background:#1a2538; }
+  .v10-help summary, .v10-help[open] p { background:#1a2538; }
 }
 @media (max-width:420px) {
   .field-grid { grid-template-columns:1fr; }

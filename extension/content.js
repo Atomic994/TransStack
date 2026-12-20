@@ -10,6 +10,11 @@
     return reply.value;
   };
   const blocked = "input,textarea,select,button,form,[contenteditable]:not([contenteditable=false]),[role=textbox]";
+  const interactiveClick = [
+    "a[href]", "button", "input", "textarea", "select", "option", "label", "summary",
+    "[contenteditable]:not([contenteditable=false])", "[role=button]", "[role=link]",
+    "[role=checkbox]", "[role=radio]", "[role=switch]", "[role=textbox]",
+  ].join(",");
   const roots = "main,article,[role=main]";
   const blocks = "h1,h2,h3,h4,h5,h6,p,li,blockquote";
   const excluded = [
@@ -84,6 +89,7 @@
   let picker;
   let lastPointer;
   let selectionTimer;
+  let modifierClick = "ctrlOrMeta";
   const paragraphIds = new WeakMap();
   let paragraphSequence = 0;
   const speechSupported = Boolean(window.speechSynthesis && typeof window.speechSynthesis.speak === "function" &&
@@ -267,6 +273,15 @@
     if ([...text].length > 10_000) return { error: "input_too_large" };
     return { node: candidate, text, key: paragraphKey(candidate) };
   }
+  function paragraphAtPoint(x, y) {
+    const under = document.elementsFromPoint?.(x, y) ?? [];
+    for (const element of under) {
+      if (element.closest?.("[data-transstack-overlay]")) continue;
+      const target = safeParagraph(element);
+      if (target) return target;
+    }
+    return { error: "no_paragraph" };
+  }
   function paragraphAtPointer() {
     if (lastPointer) {
       const under = document.elementsFromPoint?.(lastPointer.x, lastPointer.y) ?? [];
@@ -283,6 +298,20 @@
     }
     const focused = safeParagraph(document.activeElement);
     return focused ?? { error: "no_paragraph" };
+  }
+  function modifierMatches(event) {
+    if (modifierClick === "off" || event.button !== 0 || event.defaultPrevented) return false;
+    const ctrl = Boolean(event.ctrlKey), meta = Boolean(event.metaKey);
+    const alt = Boolean(event.altKey), shift = Boolean(event.shiftKey);
+    if (modifierClick === "alt") return alt && !ctrl && !meta && !shift;
+    if (modifierClick === "altShift") return alt && shift && !ctrl && !meta;
+    if (modifierClick === "ctrlOrMetaShift") {
+      return ((ctrl && !meta) || (meta && !ctrl)) && shift && !alt;
+    }
+    if (modifierClick === "ctrlOrMeta") {
+      return ((ctrl && !meta) || (meta && !ctrl)) && !alt && !shift;
+    }
+    return false;
   }
 
   const regionExcluded = [
@@ -859,6 +888,22 @@
   window.addEventListener("pointerdown", event => {
     if (event.isTrusted) lastPointer = { x: event.clientX, y: event.clientY };
   }, { passive: true, capture: true });
+  window.addEventListener("click", event => {
+    if (!event.isTrusted || !modifierMatches(event)) return;
+    if (event.target?.closest?.("[data-transstack-overlay]")) return;
+    if (event.target?.closest?.(interactiveClick)) return;
+    const selection = getSelection();
+    if (selection && !selection.isCollapsed) return;
+    const target = paragraphAtPoint(event.clientX, event.clientY);
+    if (!target || target.error) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (panel?.targetKey === target.key) {
+      close();
+      return;
+    }
+    void send({ type: "paragraphClick", text: target.text, key: target.key });
+  }, true);
   window.addEventListener("selectionchange", scheduleMini, true);
   window.addEventListener("mouseup", scheduleMini, { passive: true, capture: true });
   window.addEventListener("keyup", event => {
@@ -880,8 +925,16 @@
     }
   }, true);
   window.addEventListener("pagehide", () => { close(); closePicker(); });
+  void browser.runtime.sendMessage({ type: "pageBoot" }).then(reply => {
+    if (reply?.ok && typeof reply.value?.modifierClick === "string") modifierClick = reply.value.modifierClick;
+  }).catch(() => {});
   browser.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== browser.runtime.id || message?.from !== "transstack") return false;
+    if (message.type === "modifierConfig") {
+      modifierClick = typeof message.modifierClick === "string" ? message.modifierClick : "ctrlOrMeta";
+      respond(true);
+      return false;
+    }
     if (message.type === "regionPick") {
       startRegionPicker();
       respond(true);

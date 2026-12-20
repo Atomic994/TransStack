@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { protocols, type Protocol, type ProviderTestResult, type PublicModel } from "../../shared/contracts.ts";
 import { readSSE } from "../../shared/sse.ts";
-import { BUILTIN_UPSTREAM_ORIGINS, normalizeOriginList } from "../../shared/upstreamOrigins.ts";
+import {
+  BUILTIN_UPSTREAM_ORIGINS, GENERIC_BUILTIN_UPSTREAM_ORIGINS, isBuiltinSpeechOrigin, normalizeOriginList,
+} from "../../shared/upstreamOrigins.ts";
 import { Fault, type Runtime } from "./common.ts";
 import { decryptSecret } from "./security.ts";
 
@@ -40,14 +42,17 @@ export function endpoint(base: string, protocol: Protocol, suffix: string) {
   return url;
 }
 export function workerEgress(origins = "", trustedOrigins: readonly string[] = [],
-  options: { includeBuiltins?: boolean } = {}) {
-  const builtins = options.includeBuiltins === false ? [] : BUILTIN_UPSTREAM_ORIGINS.map(item => item.origin);
+  options: { includeBuiltins?: boolean; includeSpeechBuiltins?: boolean; includeSpeechDynamic?: boolean } = {}) {
+  const builtinDefinitions = options.includeSpeechBuiltins === true ? BUILTIN_UPSTREAM_ORIGINS : GENERIC_BUILTIN_UPSTREAM_ORIGINS;
+  const builtins = options.includeBuiltins === false ? [] : builtinDefinitions.map(item => item.origin);
   const allowed = new Set([...builtins, ...normalizeOriginList(origins),
     ...trustedOrigins.flatMap(value => normalizeOriginList(value))]);
   return (url: URL) => {
     if (url.protocol !== "https:" || url.port || !url.hostname.includes(".") || /^[\d.]+$/.test(url.hostname)
         || url.hostname.includes(":") || /(?:^|\.)(localhost|local|internal|lan|home|arpa)$/.test(url.hostname)
-        || !allowed.has(url.origin)) throw new Fault(400, "upstream_origin_denied");
+        || !(allowed.has(url.origin) || (options.includeSpeechDynamic === true && isBuiltinSpeechOrigin(url)))) {
+      throw new Fault(400, "upstream_origin_denied");
+    }
   };
 }
 async function checkedFetch(rt: Runtime, url: URL, headers: Headers, signal: AbortSignal, payload?: object) {

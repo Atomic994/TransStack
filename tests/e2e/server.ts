@@ -74,9 +74,24 @@ function textFixture(text: string) {
 
 async function handleRequest(request: Request, origin: string) {
   const path = new URL(request.url).pathname;
-  if (/^\/__fixtures\/(?:help|v8|flow|region|stress)\.(?:html|js)$/.test(path)) {
+  if (/^\/__fixtures\/(?:help|v8|flow|region|stress|v10-[\w-]+)\.(?:html|js)$/.test(path)) {
     return new Response(readFileSync(`tests/extension/${path.split("/").pop()}`), {
       headers: { "Content-Type": types[extname(path)], "X-Content-Type-Options": "nosniff" },
+    });
+  }
+  if (path === "/__fixtures/v10-youtube.webm") {
+    const body = readFileSync("tests/fixtures/speech/english.webm");
+    return new Response(body, {
+      headers: {
+        "Content-Type": "video/webm", "Content-Length": String(body.length),
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+  if (path === "/__fixtures/v10-ocr.png") {
+    const ocrFixturePng = readFileSync("tests/fixtures/v10-ocr.png");
+    return new Response(ocrFixturePng, {
+      headers: { "Content-Type": "image/png", "Content-Length": String(ocrFixturePng.length), "Cache-Control": "no-store" },
     });
   }
   if (path === "/__fixtures/batch-requests" && preview) return Response.json(batchRequests);
@@ -86,6 +101,13 @@ async function handleRequest(request: Request, origin: string) {
       return new Response(null, { status: 204 });
     }
     return Response.json(extensionRequests);
+  }
+  if (preview && request.method === "POST" && path === "/api/extension/v1/ocr") {
+    return Response.json({
+      status: "done", strategy: "api_only", usedAi: true, fallback: true, warning: "ocr_ai_only",
+      results: [{ pageNumber: 1, paragraphs: [{ text: "OCR fixture text from the product diagram.", uncertain: false }] }],
+      errors: [],
+    });
   }
   let previewTrace: { path: string; body: unknown; status?: number } | undefined;
   if (preview && request.method === "POST" &&

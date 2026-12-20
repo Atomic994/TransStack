@@ -9,7 +9,7 @@ This policy describes how the browser extension **译桌网页翻译 · TransSta
 
 ## Short version
 
-- The extension sends text to your configured TransStack server only when you explicitly request translation, lookup, or vocabulary saving.
+- The extension sends selected or visible text to your configured TransStack server only when you explicitly request translation, lookup, or vocabulary saving.
 - We do not sell data, show ads, build browsing profiles, or use data for credit, lending, insurance, or advertising.
 - The extension does not store translated text or page content in site history, and it does not bundle any model-provider API key.
 
@@ -23,7 +23,12 @@ When you press Translate, Translate selection, Look up, or Save to vocabulary, t
 - selected page text and the target/source language and model selection;
 - a short surrounding sentence, only if you separately tick the context option for lookup or vocabulary saving;
 - eligible article paragraphs in the active tab after you explicitly turn on article translation, sent in batches as you scroll;
+- visible public posts or comments on X/Twitter, YouTube, GitHub, Reddit and Discord web after you start platform translation;
+- text inside a custom page region that you selected and explicitly asked to translate;
+- currently displayed YouTube caption cues, timestamps and caption language state after you open captions and start caption translation;
 - lookup definitions and optional context when you choose to save a vocabulary entry.
+
+The extension does not read direct messages, cookies, page login tokens, hidden content or the full page HTML. It does not download subtitle files or upload video or audio.
 
 The server processes the request and forwards it to the model or translation provider enabled by that server’s operator. The extension itself does not connect directly to third-party model providers and does not retain submitted text or translations in persistent storage.
 
@@ -34,13 +39,14 @@ To connect to your server, the extension stores the following in browser-local e
 - the TransStack server origin;
 - a device pairing identifier, device token, and expiration time;
 - optional model, target-language, and private-glossary choices;
-- site-scoped preferences: normalized origin, target language, display mode, and whether selection buttons are disabled.
+- site-scoped preferences: normalized origin, source/target language, display mode, and whether selection or platform-adapter controls are disabled;
+- custom site rules: domain, path prefix, CSS selector, language, display mode, scope and enabled/dynamic switches.
 
 The device token is used as an authorization credential for requests to the paired server. It is kept in the extension-origin background context and is not exposed to web pages or content scripts. Passwords and model-provider API keys are not stored by the extension.
 
 ### 3. Page processing
 
-After you enable a function on a page, the extension reads the relevant page content locally so it can send only the selected passage, an eligible article paragraph, or a user-requested vocabulary entry. The page URL is used locally to check whether the page is eligible and to match origin-scoped preferences. The extension does not include the page URL, path, title, cookies, or browsing history in translation request bodies, and it does not build a browsing history.
+After you enable a function on a page, the extension reads the relevant page content locally so it can send only the selected passage, visible article paragraphs, visible public posts/comments, the chosen custom region, or currently displayed caption cues. Platform and custom-rule translation never starts on hover or automatically. Code, form, password and payment areas are excluded by default. The page URL is used locally to check eligibility and match origin-scoped preferences or custom rules. The extension does not include the page URL, path, title, cookies, page tokens or browsing history in translation request bodies, does not read hidden content or the full page HTML, and does not build a browsing history.
 
 ## How information is used
 
@@ -61,7 +67,7 @@ We do not sell personal information. We do not share extension data with adverti
 
 ## Retention and deletion
 
-- **Extension-local settings and device token:** kept until you change the server, disconnect the device, revoke the device on the TransStack website, clear extension data, or uninstall the extension.
+- **Extension-local settings, custom rules and device token:** kept until you edit or delete them, change the server, disconnect the device, revoke the device on the TransStack website, clear extension data, or uninstall the extension.
 - **Page and translation content:** held only in background memory while a task or page session is active. It is cleared when the browser restarts, the task ends, the original page is restored, or the instance, device, or account changes. Extension translations are not written to site history.
 - **Server-side records:** controlled by the operator of the TransStack instance you use. Contact that operator to request access, correction, or deletion of server records.
 

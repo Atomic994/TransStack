@@ -5,12 +5,24 @@ import { defaultPreferences, type Identity, type Preferences } from "../../share
 import { brand } from "../../shared/brand.ts";
 import { first, type Database, type Query } from "./db/index.ts";
 
+export type UpstreamSocketMessage = string | Uint8Array;
+
+export interface UpstreamSocket {
+  send(data: UpstreamSocketMessage): void;
+  close(): void;
+  next(signal: AbortSignal): Promise<UpstreamSocketMessage>;
+}
+
 export interface Runtime {
   db: Database;
   origin: string;
   masterKey: string;
   upstream: typeof fetch;
   validateUpstream: (url: URL) => void;
+  validateSpeechUpstream?: (url: URL) => void;
+  openSpeechSocket?: (url: URL, headers: Record<string, string>, signal: AbortSignal) => Promise<UpstreamSocket>;
+  speechPollIntervalMs?: number;
+  speechFrameDelayMs?: number;
   validateLoginPhotoUpstream?: (url: URL) => void;
   clientIp: (request: Request) => string;
   waitUntil?: (promise: Promise<unknown>) => void;
@@ -88,6 +100,7 @@ export const siteSchema = z.strictObject({
   history: flag, requestLimit: int(1, 100_000), charLimit: int(1, 100_000_000),
   concurrentLimit: int(1, 50), globalRequests: int(1, 10_000_000),
   globalChars: int(1, 2_000_000_000), globalConcurrent: int(1, 1000),
+  taskRequestLimit: int(1, 100_000).optional(), taskCharLimit: int(1, 100_000_000).optional(),
   maxInput: int(1, 10_000), firstTimeout: int(1000, 60_000),
   absoluteHours: int(1, 720), idleHours: int(1, 168),
   loginFailureLimit: int(2, 50), loginFailureWindowMinutes: int(1, 1440), loginBlockMinutes: int(1, 10080),
@@ -97,6 +110,7 @@ export const defaults = {
   name: brand.chinese, registration: true, defaultModel: "", sourceLanguage: "auto", targetLanguage: "en",
   autoTranslate: true, retentionDays: 90, history: true, requestLimit: 100, charLimit: 100_000,
   concurrentLimit: 2, globalRequests: 10_000, globalChars: 10_000_000, globalConcurrent: 25,
+  taskRequestLimit: 100, taskCharLimit: 100_000,
   maxInput: 10_000, firstTimeout: 60_000, absoluteHours: 168, idleHours: 24,
   loginFailureLimit: 5, loginFailureWindowMinutes: 15, loginBlockMinutes: 15,
   extensionEnabled: true,

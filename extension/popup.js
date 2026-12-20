@@ -1,6 +1,7 @@
 import { browser, l, userMessage } from "./platform.js";
 import { app, rpc } from "./ui.js";
 import { LANGUAGES } from "./languages.js";
+import { mountV10Popup } from "./v10-popup.js";
 
 app.insertAdjacentHTML("beforeend", `
   <header class="popup-head">
@@ -67,6 +68,7 @@ app.insertAdjacentHTML("beforeend", `
     <div class="result-card">
       <span class="field-label">${l("当前站点偏好（不会自动翻译）", "Preferences for this site (never auto-translate)")}</span>
       <div class="field-grid">
+        <label>${l("源语言", "Source language")}<select id="site-source"></select></label>
         <label>${l("目标语言", "Target language")}<select id="site-language"></select></label>
         <label>${l("显示模式", "Display mode")}<select id="site-display">
           <option value="original">${l("只看原文", "Original only")}</option>
@@ -75,6 +77,7 @@ app.insertAdjacentHTML("beforeend", `
         </select></label>
       </div>
       <label class="check"><input id="site-disable-tools" type="checkbox">${l("在此站禁用划选按钮", "Disable selection buttons on this site")}</label>
+      <label class="check"><input id="site-disable-platform" type="checkbox">${l("在此站禁用平台适配翻译", "Disable platform adapters on this site")}</label>
       <div class="actions">
         <button type="button" id="site-save">${l("保存站点偏好", "Save site preferences")}</button>
         <button type="button" id="site-clear">${l("清除当前站点", "Clear this site")}</button>
@@ -102,7 +105,9 @@ const quickClear = $("quick-clear"), quickCopy = $("quick-copy"), quickOutputWra
 const quickSecondWrap = $("quick-second-wrap"), quickSecondLabel = $("quick-second-label");
 const quickSecondOutput = $("quick-second-output"), quickCopySecond = $("quick-copy-second");
 const quickNotice = $("quick-notice"), globalNotice = $("global-notice");
-const siteLanguage = $("site-language"), siteDisplay = $("site-display"), siteDisable = $("site-disable-tools");
+const siteSource = $("site-source"), siteLanguage = $("site-language"), siteDisplay = $("site-display");
+const siteDisable = $("site-disable-tools"), siteDisablePlatform = $("site-disable-platform");
+const v10Popup = mountV10Popup({ rpc, l, userMessage, browser });
 let state, quick, tab, initialized = false, lastQuickKey = "", quickPollGeneration = 0;
 let quickMessage = "";
 const RECENT_KEY = "transstack.recent-language-pairs.v1";
@@ -151,6 +156,8 @@ function populateState(force = false) {
     options(quickSource, [["auto", l("自动检测", "Detect automatically")], ...languageOptions], "auto");
     options(quickTarget, languageOptions, target);
     options(quickTargetSecond, [["", l("不使用第二目标语", "No second target")], ...languageOptions], "");
+    options(siteSource, [["auto", l("自动检测", "Detect automatically")], ...languageOptions],
+      tab?.sitePreference?.sourceLanguage || "auto");
     options(siteLanguage, [["", l("使用账户目标语言", "Use account target language")], ...languageOptions], tab?.sitePreference?.targetLanguage ?? "");
   }
   quickSwap.disabled = quickRecent.disabled = quick?.running;
@@ -216,8 +223,10 @@ function renderPage() {
       tab?.sitePreference?.targetLanguage ?? "");
   }
   if (document.activeElement !== siteLanguage) siteLanguage.value = tab?.sitePreference?.targetLanguage ?? "";
+  if (document.activeElement !== siteSource) siteSource.value = tab?.sitePreference?.sourceLanguage || "auto";
   if (document.activeElement !== siteDisplay) siteDisplay.value = tab?.sitePreference?.displayMode ?? "bilingual";
   siteDisable.checked = Boolean(tab?.sitePreference?.disableSelection);
+  siteDisablePlatform.checked = Boolean(tab?.sitePreference?.disablePlatform);
   $("page-origin").textContent = reachable ? tab.pageOrigin : l("不可访问的浏览器页面", "Restricted browser page");
   $("page-selection").disabled = !paired || !reachable;
   $("page-paragraph").disabled = !paired || !reachable;
@@ -258,6 +267,7 @@ function render() {
   populateState(false);
   renderQuick();
   renderPage();
+  v10Popup.render(tab, state);
   renderGlobal();
 }
 async function refresh(force = false) {
@@ -463,7 +473,8 @@ $("page-tools").addEventListener("click", async () => {
 $("site-save").addEventListener("click", async () => {
   try {
     await rpc("saveSitePreference", { origin: tab.pageOrigin, preference: {
-      targetLanguage: siteLanguage.value, displayMode: siteDisplay.value, disableSelection: siteDisable.checked,
+      sourceLanguage: siteSource.value, targetLanguage: siteLanguage.value, displayMode: siteDisplay.value,
+      disableSelection: siteDisable.checked, disablePlatform: siteDisablePlatform.checked,
     } });
     await refresh();
     globalNotice.textContent = l("已保存此站偏好。下一次仍需手动开始翻译。", "Site preferences saved. Translation still starts only when you ask.");

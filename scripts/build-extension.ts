@@ -98,7 +98,7 @@ for (const target of ["chromium", "firefox"]) {
     manifest_version: 3,
     name: "译桌网页翻译 · TransStack",
     version,
-    description: "Translate selected text and articles, with an explicit PDF workbench entry for a paired TransStack server.",
+    description: "Translate selected text, articles, social posts, custom regions and displayed captions; PDF workbench needs a paired server.",
     icons: iconFiles,
     permissions: ["activeTab", "scripting", "contextMenus"],
     host_permissions: [],

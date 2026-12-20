@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { Fault, flag, id, int, json, page, target, text, type App, type Ctx } from "./common.ts";
 import { first, type Database, type Query } from "./db/index.ts";
+import { digest } from "./security.ts";
 import { builtinActions, builtinPrompt, csvCell, parseCsv, type UserAction } from "../../shared/learning.ts";
 import type { Preferences } from "../../shared/contracts.ts";
 
@@ -161,4 +162,12 @@ export function glossary(
     WHERE user_id=? AND source_lang=? AND target_lang=?
     AND instr(CASE case_sensitive WHEN 1 THEN ? ELSE ? END,normalized_term)>0
     ORDER BY length(source_term) DESC,case_sensitive DESC,id LIMIT 20`, user, from, to, source, source.toLowerCase());
+}
+
+export async function glossaryVersion(db: Database, user: string) {
+  const rows = await db.all<{
+    source_lang: string; target_lang: string; source_term: string; target_term: string; case_sensitive: number;
+  }>(`SELECT source_lang,target_lang,source_term,target_term,case_sensitive FROM glossary
+    WHERE user_id=? ORDER BY source_lang,target_lang,normalized_term,case_sensitive,id`, user);
+  return digest(JSON.stringify(rows));
 }

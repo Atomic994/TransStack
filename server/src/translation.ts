@@ -6,6 +6,7 @@ import { generate, publicModel, type Model, type Resolved } from "./providers.ts
 import { detectLanguage } from "../../shared/language.ts";
 import { languageGuidance } from "../../shared/translationGuidance.ts";
 import { glossary, resolveAction } from "./learning.ts";
+import { translationTaskTypes } from "../../shared/contracts.ts";
 
 const available = `FROM models m JOIN providers p ON p.id=m.provider_id WHERE m.enabled=1 AND m.is_public=1
   AND p.enabled=1 AND p.secret IS NOT NULL`;
@@ -16,6 +17,7 @@ const request = z.strictObject({
   actionId: text(80).default("builtin-translate"), domainId: text(80).default("general"),
   contextText: z.string().max(2000).optional(),
   saveHistory: flag.default(true),
+  taskType: z.enum(translationTaskTypes).optional(),
 }).refine(input => !input.contextText || input.actionId === "builtin-dictionary");
 const charCount = (value: string) => [...value].length;
 const encoder = new TextEncoder();
@@ -53,18 +55,25 @@ translation.post("/detect", async c => {
 function reserve(db: Database, input: z.output<typeof request>, user: string, model: Resolved, now: number,
   size: number, limits: Awaited<ReturnType<typeof userLimits>>, site: Awaited<ReturnType<typeof settings>>, deviceId: string | null) {
   const day = Math.floor(now / DAY);
-  return db.run(`INSERT INTO translation_requests(user_id,request_id,model_id,started_at,lease_until,day,status,input_chars,extension_device_id)
-    SELECT ?,?,?,?,?,?,'running',?,?
+  const taskType = input.taskType ?? "selection";
+  const taskRequests = Math.min(limits.requests, site.taskRequestLimit);
+  const taskChars = Math.min(limits.chars, site.taskCharLimit);
+  return db.run(`INSERT INTO translation_requests
+    (user_id,request_id,model_id,started_at,lease_until,day,status,input_chars,extension_device_id,task_type)
+    SELECT ?,?,?,?,?,?,'running',?,?,?
     WHERE COALESCE((SELECT requests FROM usage_daily WHERE scope=? AND day=?),0)<?
     AND COALESCE((SELECT chars FROM usage_daily WHERE scope=? AND day=?),0)+?<=?
     AND COALESCE((SELECT requests FROM usage_daily WHERE scope='site' AND day=?),0)<?
     AND COALESCE((SELECT chars FROM usage_daily WHERE scope='site' AND day=?),0)+?<=?
     AND (SELECT count(*) FROM translation_requests WHERE status='running' AND lease_until>? AND user_id=?)<?
     AND (SELECT count(*) FROM translation_requests WHERE status='running' AND lease_until>?)<?
+    AND COALESCE((SELECT count(*) FROM translation_requests WHERE user_id=? AND day=? AND task_type=?),0)<?
+    AND COALESCE((SELECT sum(input_chars) FROM translation_requests WHERE user_id=? AND day=? AND task_type=?),0)+?<=?
     ON CONFLICT(user_id,request_id) DO NOTHING`,
-  user, input.requestId, model.id, now, now + model.timeout_ms + 15_000, day, size, deviceId,
+  user, input.requestId, model.id, now, now + model.timeout_ms + 15_000, day, size, deviceId, taskType,
   user, day, limits.requests, user, day, size, limits.chars,
-  day, site.globalRequests, day, size, site.globalChars, now, user, limits.concurrent, now, site.globalConcurrent);
+  day, site.globalRequests, day, size, site.globalChars, now, user, limits.concurrent, now, site.globalConcurrent,
+  user, day, taskType, taskRequests, user, day, taskType, size, taskChars);
 }
 
 type TranslationSegment = { id: string; text: string };
@@ -254,9 +263,14 @@ export async function translate(c: Ctx, input: z.output<typeof request>, extensi
         }
         if (!closed) {
           if (inputTokens !== null || outputTokens !== null) send("usage", { inputTokens, outputTokens, estimated: false });
-          send(outcome, outcome === "done" ? { finishReason: "stop", historyId, ttftMs: firstAt === null ? null : firstAt - now,
-            ...(extension ? extension.segments ? { segments: readSegments(output, extension.segments) } : { text: output } : {}) }
-            : { code: outcome === "truncated" ? "output_truncated" : code, retryable: outcome === "error" && !output });
+          send(outcome, outcome === "done" ? {
+            finishReason: "stop", historyId, ttftMs: firstAt === null ? null : firstAt - now,
+            warnings: [], cacheHit: false, usage: { inputTokens, outputTokens },
+            ...(extension ? extension.segments ? { segments: readSegments(output, extension.segments) } : { text: output } : {})
+          } : {
+            code: outcome === "truncated" ? "output_truncated" : code, retryable: outcome === "error" && !output,
+            warnings: [], cacheHit: false, usage: { inputTokens, outputTokens },
+          });
           closed = true;
           controller.close();
         }

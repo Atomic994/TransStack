@@ -20,6 +20,7 @@ import ssl
 import time
 import traceback
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any, Callable
 
@@ -157,6 +158,17 @@ def click_text(driver: webdriver.Remote, names: list[str]) -> None:
     element.click()
 
 
+def press_chord(driver: webdriver.Remote, chord: tuple[str, ...]) -> None:
+    special = {"ctrl": Keys.CONTROL, "alt": Keys.ALT, "shift": Keys.SHIFT}
+    actions = ActionChains(driver)
+    for part in chord[:-1]:
+        actions.key_down(special[part])
+    actions.send_keys(chord[-1])
+    for part in reversed(chord[:-1]):
+        actions.key_up(special[part])
+    actions.perform()
+
+
 def async_script(driver: webdriver.Remote, script: str, *args: Any) -> Any:
     return driver.execute_async_script(
         "const done = arguments[arguments.length - 1];"
@@ -240,6 +252,7 @@ def launch(browser: str) -> tuple[webdriver.Remote, str, str]:
         options.add_argument("--lang=en-US")
         options.add_argument("--ignore-certificate-errors")
         options.set_capability("acceptInsecureCerts", True)
+        options.set_capability("unhandledPromptBehavior", "ignore")
         driver = webdriver.Edge(options=options) if edge else webdriver.Chrome(options=options)
         try:
             extension_id = driver.webextension.install(path=str(extension))["extension"]
@@ -264,6 +277,7 @@ def launch(browser: str) -> tuple[webdriver.Remote, str, str]:
         options.set_preference("intl.accept_languages", "en-US,en")
         options.set_preference("network.stricttransportsecurity.preloadlist", False)
         options.set_capability("acceptInsecureCerts", True)
+        options.set_capability("unhandledPromptBehavior", "ignore")
         service = FirefoxService(str(GECKODRIVER), service_args=["--allow-system-access"]) if GECKODRIVER.exists() \
             else FirefoxService(service_args=["--allow-system-access"])
         driver = webdriver.Firefox(options=options, service=service)
@@ -356,23 +370,48 @@ def assign_edge_shortcut(driver: webdriver.Remote, extension_id: str, command_na
         raise AssertionError(result["error"])
 
 
+def grant_runtime_host(driver: webdriver.Remote, base: str, browser: str) -> None:
+    if browser == "firefox":
+        driver.set_context("chrome")
+        driver.execute_script("Services.prefs.setBoolPref('extensions.webextOptionalPermissionPrompts', false);")
+        driver.set_context("content")
+        return
+    extension_id = base.rsplit("/", 1)[-1]
+    scheme = urlsplit(ORIGIN).scheme
+    original = driver.current_window_handle
+    driver.switch_to.new_window("tab")
+    driver.get("edge://extensions/" if browser == "edge" else "chrome://extensions/")
+    wait_until(lambda: driver.execute_script("return typeof chrome !== 'undefined' && Boolean(chrome.developerPrivate)"),
+               label="developerPrivate page")
+    result = async_script(
+        driver,
+        """
+        const call = (method, ...values) => new Promise((resolve, reject) => {
+          try {
+            const maybe = chrome.developerPrivate[method](...values, value => {
+              if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+              else resolve(value);
+            });
+            if (maybe && maybe.then) maybe.then(resolve, reject);
+          } catch (error) { reject(error); }
+        });
+        await call("addHostPermission", args[0], args[1]);
+        return true;
+        """,
+        extension_id, f"{scheme}://localhost/*",
+    )
+    if not result["ok"]:
+        raise AssertionError(f"Could not grant runtime host: {result['error']}")
+    driver.close()
+    driver.switch_to.window(original)
+
+
 def open_options(driver: webdriver.Remote, base: str, browser: str) -> None:
+    grant_runtime_host(driver, base, browser)
     driver.get(base + "/options.html")
     origin = wait_until(lambda: driver.find_element(By.ID, "origin") if driver.find_elements(By.ID, "origin") else None)
     origin.send_keys(ORIGIN)
     driver.find_element(By.ID, "save").click()
-    permission_prompt(browser)
-    try:
-        wait_until(
-            lambda: driver.find_element(By.ID, "note").text or driver.find_element(By.ID, "error").text,
-            timeout=4, label="host permission result",
-        )
-    except AssertionError:
-        # Chrome focuses Deny by default. Moving backward selects Allow even if
-        # a different window position made the coordinate fallback miss.
-        if browser in ("chrome", "edge"):
-            pyautogui.hotkey("shift", "tab")
-            pyautogui.press("enter")
     wait_until(
         lambda: driver.find_element(By.ID, "note").text or driver.find_element(By.ID, "error").text,
         label="host permission result",
@@ -393,10 +432,15 @@ def pair(driver: webdriver.Remote, origin_handle: str) -> str:
         return None
     pairing = wait_until(pending, label="pending pairing challenge")
     approval_url = ORIGIN + "/extensions#pair=" + pairing["id"]
-    handles = wait_until(lambda: driver.window_handles if len(driver.window_handles) > 1 else None, label="approval tab")
-    site = next(handle for handle in handles if handle != origin_handle)
-    driver.switch_to.window(site)
-    wait_until(lambda: driver.current_url.startswith(ORIGIN), label="approval origin")
+    def approval_origin() -> str | None:
+        for handle in driver.window_handles:
+            if handle == origin_handle:
+                continue
+            driver.switch_to.window(handle)
+            if driver.current_url.startswith(ORIGIN):
+                return handle
+        return None
+    site = wait_until(approval_origin, label="approval origin")
     login = async_script(
         driver,
         """
@@ -1274,14 +1318,14 @@ def accept(browser: str, screenshots: bool) -> dict[str, Any]:
         time.sleep(0.25)
         before_paragraph = len(trace())
         paragraph_chord = ("ctrl", "shift", "5") if browser == "edge" else ("alt", "shift", "p")
-        pyautogui.hotkey(*paragraph_chord)
+        press_chord(driver, paragraph_chord)
         wait_until(lambda: len(trace()) > before_paragraph, timeout=10, label="paragraph shortcut request")
         paragraph_body = trace()[before_paragraph]["body"]
         checks["paragraph_shortcut_translates_pointer_paragraph_only"] = \
             paragraph_body.get("actionId") == "builtin-translate" \
             and paragraph_body.get("text") == "Die erste Bestellung wird im Konto angezeigt. Die zweite Bestellung braucht eine Bestätigung."
         wait_selection_state(driver, "result")
-        pyautogui.hotkey(*paragraph_chord)
+        press_chord(driver, paragraph_chord)
         wait_until(lambda: not driver.find_elements(By.CSS_SELECTOR, '[data-transstack-overlay="selection"]'),
                    timeout=8, label="repeated paragraph shortcut collapses")
         time.sleep(0.25)

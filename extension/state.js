@@ -43,3 +43,23 @@ export async function updateGuide(key, value) {
     transaction.onabort = () => reject(transaction.error);
   });
 }
+
+export async function readGeneral() {
+  const db = await database;
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("configuration").objectStore("configuration").get("general");
+    request.onsuccess = () => resolve(request.result ?? {});
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function writeGeneral(value) {
+  const db = await database;
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("configuration", "readwrite");
+    transaction.objectStore("configuration").put(value, "general");
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error);
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
