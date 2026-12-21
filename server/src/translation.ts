@@ -263,10 +263,17 @@ export async function translate(c: Ctx, input: z.output<typeof request>, extensi
         }
         if (!closed) {
           if (inputTokens !== null || outputTokens !== null) send("usage", { inputTokens, outputTokens, estimated: false });
+          const translatedSegments = extension?.segments && outcome === "done"
+            ? readSegments(output, extension.segments) : null;
+          const translation = translatedSegments
+            ? translatedSegments.map(segment => segment.text).filter(Boolean).join("\n")
+            : output;
           send(outcome, outcome === "done" ? {
             finishReason: "stop", historyId, ttftMs: firstAt === null ? null : firstAt - now,
             warnings: [], cacheHit: false, usage: { inputTokens, outputTokens },
-            ...(extension ? extension.segments ? { segments: readSegments(output, extension.segments) } : { text: output } : {})
+            translation, detectedLanguage: detected,
+            segments: translatedSegments ?? [{ id: "text", text: output }],
+            ...(extension && !translatedSegments ? { text: output } : {}),
           } : {
             code: outcome === "truncated" ? "output_truncated" : code, retryable: outcome === "error" && !output,
             warnings: [], cacheHit: false, usage: { inputTokens, outputTokens },

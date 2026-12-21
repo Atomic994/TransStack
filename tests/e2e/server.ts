@@ -101,6 +101,23 @@ async function handleRequest(request: Request, origin: string) {
       }
       const body = JSON.parse(String(options?.body ?? "{}"));
       const serialized = JSON.stringify(body);
+      if (serialized.includes("Output only a JSON array of objects with the exact same id")) {
+        const input = JSON.parse(body.messages.at(-1).content) as { id: string; text: string }[];
+        const source = input.map(entry => entry.text).join("\n");
+        if (/Deliberate slow fixture|Platform stop fixture/.test(source)) {
+          await new Promise<void>((resolve, reject) => {
+            const signal = options?.signal;
+            const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, 1800);
+            function abort() {
+              clearTimeout(timer);
+              reject(signal?.reason);
+            }
+            if (signal?.aborted) abort();
+            else signal?.addEventListener("abort", abort, { once: true });
+          });
+        }
+        return textFixture(JSON.stringify(input.map(entry => ({ id: entry.id, text: `测试译文 ${entry.id}` })).reverse()));
+      }
       if (serialized.includes("Markdown rendering fixture")) {
         const text = "# Preview\n\n<img src=\"https://unapproved.example/image.png\" />\n\n![Blocked](https://unapproved.example/image.png)\n\n[Unsafe](javascript:void(0))\n\n```js\nconst answer = 42;\n```";
         return textFixture(text);
@@ -110,7 +127,8 @@ async function handleRequest(request: Request, origin: string) {
         return textFixture("## Sample practice story\n\nA translator kept a notebook of new words. Every morning, they practiced a sentence before work.");
       }
       if (body.model === "fixture-alt") return textFixture("您好，世界！");
-      const delay = serialized.includes("Slow fixture") ? 400 : 100;
+      const delay = serialized.includes("Extension hold fixture") ? 3500
+        : serialized.includes("Slow fixture") ? 400 : 100;
       return fixtureResponse(new URL(String(input)).pathname, options?.signal ?? undefined, delay);
       },
     });

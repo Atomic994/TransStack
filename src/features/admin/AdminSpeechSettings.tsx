@@ -37,6 +37,7 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
   const [hints, setHints] = useState(profile?.languageHints ?? false);
   const [wavOnly, setWavOnly] = useState(profile?.formats.length === 1);
   const [selectable, setSelectable] = useState(profile?.selectable ?? false);
+  const [keyShown, setKeyShown] = useState(false);
   const compatible = provider === "compatible";
   const endpointEditable = compatible || speechEndpointEditable(provider);
   const secondaryCredential = provider === "tencent" || provider === "iflytek" || provider === "amazon";
@@ -63,7 +64,7 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
     <h2>{profile ? l("编辑语音配置", "Edit speech configuration") : l("添加语音配置", "Add speech configuration")}</h2>
     <label>{l("配置名称", "Configuration name")}<input name="name" required maxLength={80} defaultValue={profile?.name} /></label>
     <label>{l("语音服务", "Speech provider")}<select value={provider} aria-describedby={compatible ? "speech-provider-help" : undefined}
-      onChange={event => setProvider(event.target.value as SpeechProvider)}>
+      onChange={event => { setProvider(event.target.value as SpeechProvider); setKeyShown(false); }}>
       {providerGroups.map(group => <optgroup key={group.id} label={l(group.zh, group.en)}>
         {group.providers.map(id => <option key={id} value={id}>{id === "compatible"
           ? l("自建 / OpenAI 兼容转写", "Self-hosted / OpenAI-compatible transcription")
@@ -107,10 +108,18 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
         {l("路由接受粤语代码 yue，识别效果需实测", "Route accepts Cantonese code yue; recognition requires testing")}</label>}
     </>}
     {provider === "iflytek" && <label>AppID<input name="appId" required maxLength={128} defaultValue={profile?.appId} autoComplete="off" /></label>}
-    <label>{provider === "tencent" ? "SecretId" : provider === "iflytek" ? "APIKey" : provider === "amazon" ? "Access Key ID"
-      : l("服务密钥（自建可留空）", "Service key (optional for self-hosted)")}
-      <input key={provider} type="password" name="key" autoComplete="new-password" maxLength={2048}
-        placeholder={profile?.hasKey ? l("已配置，留空保留", "Configured. Leave blank to retain.") : ""} /></label>
+    <div className="field-block">
+      <label htmlFor="speech-service-key">{provider === "tencent" ? "SecretId" : provider === "iflytek" ? "APIKey" : provider === "amazon" ? "Access Key ID"
+        : l("服务密钥（自建可留空）", "Service key (optional for self-hosted)")}</label>
+      <div className="password-field secret-field">
+        <input id="speech-service-key" key={provider} type={keyShown ? "text" : "password"} name="key" autoComplete="new-password" maxLength={2048}
+          placeholder={profile?.hasKey ? l("已配置，留空保留", "Configured. Leave blank to retain.") : ""} />
+        <button type="button" className="quiet" aria-label={l(keyShown ? "隐藏服务密钥" : "显示服务密钥", keyShown ? "Hide service key" : "Show service key")}
+          aria-pressed={keyShown} onClick={() => setKeyShown(value => !value)}>
+          {l(keyShown ? "隐藏" : "显示", keyShown ? "Hide" : "Show")}
+        </button>
+      </div>
+    </div>
     {secondaryCredential && <label>{provider === "tencent" ? "SecretKey" : provider === "iflytek" ? "APISecret" : "Secret Access Key"}
       <input type="password" name="secondaryKey" maxLength={2048} autoComplete="new-password"
       placeholder={profile?.hasSecondaryKey ? l("已配置，留空保留", "Configured. Leave blank to retain.") : ""} /></label>}

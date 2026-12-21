@@ -26,7 +26,7 @@ async function exportPersonal(db: Database, owner: string, now: number) {
       LEFT JOIN actions a ON a.user_id=h.user_id AND a.id=h.action_id
       WHERE h.user_id=? AND (h.favorite=1 OR h.expires_at>?) ORDER BY h.created_at,h.id`, owner, now),
     db.all<Vocabulary>(`SELECT word,source_lang,meaning_lang,definition,phonetic,examples,context,review_count,created_at,updated_at
-      FROM vocabulary WHERE user_id=? ORDER BY created_at,id`, owner),
+      FROM vocabulary WHERE user_id=? AND deleted_at IS NULL ORDER BY created_at,id`, owner),
     db.all<Glossary>(`SELECT source_lang,target_lang,source_term,target_term,case_sensitive
       FROM glossary WHERE user_id=? ORDER BY id`, owner),
     preferences(db, owner),

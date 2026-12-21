@@ -35,6 +35,8 @@
 .password-field { position: relative; }
 .password-field input { padding-inline-end: 48px; }
 .password-field button { position: absolute; inset-inline-end: 4px; inset-block: 4px; min-height: 0; inline-size: 36px; padding: 4px; }
+.password-field.secret-field input { padding-inline-end: 68px; }
+.password-field.secret-field button { inline-size: auto; min-inline-size: 56px; padding-inline: 10px; white-space: nowrap; }
 .photo-credit { overflow-wrap: anywhere; font-size: .8rem; }
 .photo-credit a { text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 768px) {

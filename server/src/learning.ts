@@ -65,14 +65,14 @@ function csv(c: Ctx, name: string, rows: CsvRow[], columns: string[]) {
 learning.get("/vocabulary", async c => {
   const { limit, offset } = page(c);
   const q = (c.req.query("q") ?? "").trim().slice(0, 120).toLowerCase();
-  return c.json(await c.env.db.all(`SELECT ${vocabFields} FROM vocabulary WHERE user_id=? AND
+  return c.json(await c.env.db.all(`SELECT ${vocabFields} FROM vocabulary WHERE user_id=? AND deleted_at IS NULL AND
     (?='' OR instr(lower(word),?)>0 OR instr(lower(definition),?)>0) ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?`,
   userId(c), q, q, q, limit, offset));
 });
 learning.get("/vocabulary/random", async c => c.json(await first(c.env.db,
-  `SELECT ${vocabFields} FROM vocabulary WHERE user_id=? ORDER BY random() LIMIT 1`, userId(c)) ?? null));
+  `SELECT ${vocabFields} FROM vocabulary WHERE user_id=? AND deleted_at IS NULL ORDER BY random() LIMIT 1`, userId(c)) ?? null));
 learning.get("/vocabulary/export", async c => csv(c, "vocabulary", await c.env.db.all<CsvRow>(
-  `SELECT ${vocabFields} FROM vocabulary WHERE user_id=? ORDER BY updated_at DESC LIMIT 500`, userId(c)), vocabFields.split(",")));
+  `SELECT ${vocabFields} FROM vocabulary WHERE user_id=? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 500`, userId(c)), vocabFields.split(",")));
 learning.post("/vocabulary", async c => {
   const item = await json(c, vocab);
   const rowId = crypto.randomUUID();
@@ -82,7 +82,7 @@ learning.post("/vocabulary", async c => {
   await c.env.db.run(`INSERT INTO vocabulary(id,user_id,word_normalized,word,source_lang,meaning_lang,definition,phonetic,examples,context,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,word_normalized,source_lang) DO UPDATE SET
       definition=excluded.definition,meaning_lang=excluded.meaning_lang,phonetic=excluded.phonetic,examples=excluded.examples,
-      context=excluded.context,updated_at=excluded.updated_at`, rowId, owner, normalized, item.word, item.sourceLanguage,
+      context=excluded.context,deleted_at=NULL,revision=revision+1,updated_at=excluded.updated_at`, rowId, owner, normalized, item.word, item.sourceLanguage,
   item.meaningLanguage, item.definition, item.phonetic, item.examples, item.context, now, now);
   return c.json(await first(c.env.db, `SELECT ${vocabFields} FROM vocabulary WHERE user_id=? AND word_normalized=? AND source_lang=?`,
     owner, normalized, item.sourceLanguage), 201);
@@ -90,20 +90,21 @@ learning.post("/vocabulary", async c => {
 learning.patch("/vocabulary/:id", async c => {
   const item = await json(c, vocab);
   if (!await c.env.db.run(`UPDATE vocabulary SET word_normalized=?,word=?,source_lang=?,meaning_lang=?,definition=?,phonetic=?,
-    examples=?,context=?,updated_at=? WHERE id=? AND user_id=?`, normal(item.word).toLowerCase(), item.word, item.sourceLanguage,
+    examples=?,context=?,revision=revision+1,updated_at=? WHERE id=? AND user_id=? AND deleted_at IS NULL`, normal(item.word).toLowerCase(), item.word, item.sourceLanguage,
   item.meaningLanguage, item.definition, item.phonetic, item.examples, item.context, Date.now(), c.req.param("id"), userId(c))) {
     throw new Fault(404, "word_missing");
   }
   return c.body(null, 204);
 });
 learning.post("/vocabulary/:id/review", async c => {
-  if (!await c.env.db.run("UPDATE vocabulary SET review_count=review_count+1 WHERE id=? AND user_id=?", c.req.param("id"), userId(c))) {
+  if (!await c.env.db.run("UPDATE vocabulary SET review_count=review_count+1 WHERE id=? AND user_id=? AND deleted_at IS NULL", c.req.param("id"), userId(c))) {
     throw new Fault(404, "word_missing");
   }
   return c.body(null, 204);
 });
 learning.delete("/vocabulary/:id", async c => {
-  if (!await c.env.db.run("DELETE FROM vocabulary WHERE id=? AND user_id=?", c.req.param("id"), userId(c))) throw new Fault(404, "word_missing");
+  if (!await c.env.db.run("UPDATE vocabulary SET deleted_at=?,updated_at=?,revision=revision+1 WHERE id=? AND user_id=? AND deleted_at IS NULL",
+    Date.now(), Date.now(), c.req.param("id"), userId(c))) throw new Fault(404, "word_missing");
   return c.body(null, 204);
 });
 

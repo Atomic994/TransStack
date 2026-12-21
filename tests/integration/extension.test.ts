@@ -75,6 +75,11 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   const body = await (await call(prefix + "/translate", "POST", translation, bearer)).text();
   assert.match(body, /event: done/);
   assert.match(body, /你好，世界/);
+  const singleDone = JSON.parse(/^event: done\ndata: (.+)$/m.exec(body)![1]);
+  assert.match(singleDone.translation, /你好，世界/);
+  assert.deepEqual(singleDone.segments, [{ id: "text", text: singleDone.text }]);
+  assert.equal(singleDone.detectedLanguage, "de");
+  assert.equal(singleDone.requestId, requestId);
   assert.equal((await call(prefix + "/translate", "POST", translation, bearer)).status, 409);
   assert.equal(upstreamRequests, 1);
   assert.equal((await call(prefix + "/translate", "POST", { ...translation, idempotencyKey: crypto.randomUUID() }, bearer)).status, 400);
@@ -98,6 +103,12 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   const done = JSON.parse(/^event: done\ndata: (.+)$/m.exec(batchStream)![1]);
   assert.deepEqual(done.segments, [{ id: "missing", text: null }, { id: "duplicate", text: null },
     { id: "ok", text: "<b>纯文本</b>" }]);
+  assert.equal(done.translation, "<b>纯文本</b>");
+  assert.equal(done.detectedLanguage, "de");
+  assert.equal(done.requestId, batch.requestId);
+  assert.equal(done.cacheHit, false);
+  assert.ok(Array.isArray(done.warnings));
+  assert.equal(typeof done.usage, "object");
   assert.equal((await call(prefix + "/batch", "POST", { ...batch, segments }, bearer)).status, 409);
   assert.equal(upstreamRequests, 2);
   await call("/glossary", "POST", {

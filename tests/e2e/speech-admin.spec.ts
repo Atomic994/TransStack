@@ -89,3 +89,35 @@ test("turning off speech succeeds once and leaves no stale editor open", async (
   await expect(page.getByRole("button", { name: "Turn off speech recognition" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Edit speech configuration" })).toHaveCount(0);
 });
+
+test("service key is masked by default and toggles between show and hide", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: baseURL! }]);
+  await page.route("**/api/admin/speech", route => route.fulfill({ json: { activeId: null, services: [] } }));
+  await page.goto("/admin?tab=speech");
+  await page.getByRole("button", { name: "Add configuration" }).click();
+
+  const key = page.getByLabel("Service key (optional for self-hosted)");
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill("sk-test-secret");
+  const show = page.getByRole("button", { name: "Show service key" });
+  await expect(show).toHaveText("Show");
+  await expect(show).toHaveAttribute("aria-pressed", "false");
+
+  await show.click();
+  const hide = page.getByRole("button", { name: "Hide service key" });
+  await expect(hide).toHaveText("Hide");
+  await expect(hide).toHaveAttribute("aria-pressed", "true");
+  await expect(key).toHaveAttribute("type", "text");
+  await expect(key).toHaveValue("sk-test-secret");
+
+  await hide.click();
+  await expect(page.getByRole("button", { name: "Show service key" })).toHaveText("Show");
+  await expect(key).toHaveAttribute("type", "password");
+  await expect(key).toHaveValue("sk-test-secret");
+
+  await page.getByRole("button", { name: "Show service key" }).click();
+  await expect(key).toHaveAttribute("type", "text");
+  await page.getByLabel("Speech provider").selectOption("openai");
+  await expect(page.getByLabel("Service key (optional for self-hosted)")).toHaveAttribute("type", "password");
+  await expect(page.getByRole("button", { name: "Show service key" })).toHaveText("Show");
+});
