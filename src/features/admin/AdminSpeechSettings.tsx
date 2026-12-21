@@ -36,6 +36,7 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
   const [provider, setProvider] = useState<SpeechProvider>(profile?.provider ?? "compatible");
   const [hints, setHints] = useState(profile?.languageHints ?? false);
   const [wavOnly, setWavOnly] = useState(profile?.formats.length === 1);
+  const [selectable, setSelectable] = useState(profile?.selectable ?? false);
   const compatible = provider === "compatible";
   const endpointEditable = compatible || speechEndpointEditable(provider);
   const secondaryCredential = provider === "tencent" || provider === "iflytek" || provider === "amazon";
@@ -50,6 +51,7 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
       ...(compatible ? { endpoint: value("endpoint"), model: value("model"), destination: value("destination"),
         processor: value("processor"), languageHints: hints, cantoneseHint: form.has("cantoneseHint"), wavOnly } : {}),
       ...(!compatible && endpointEditable ? { endpoint: value("endpoint") } : {}),
+      selectable,
       disableVendorLogging: form.has("disableVendorLogging"),
       ...(provider === "iflytek" ? { appId: value("appId") } : {}),
       ...(provider === "doubao" ? { resourceId: value("resourceId") } : {}),
@@ -114,6 +116,8 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
       placeholder={profile?.hasSecondaryKey ? l("已配置，留空保留", "Configured. Leave blank to retain.") : ""} /></label>}
     {profile?.hasKey && <label className="switch-line"><input name="clearKey" type="checkbox" />
       {l("清除存储的密钥（填写新密钥时改为替换）", "Clear stored credentials unless a replacement is entered")}</label>}
+    <label className="switch-line"><input type="checkbox" checked={selectable} onChange={event => setSelectable(event.target.checked)} />
+      {l("允许用户在翻译页选择此服务", "Allow users to select this service on the translate page")}</label>
     {provider === "elevenlabs" && <label className="switch-line"><input name="disableVendorLogging" type="checkbox"
       defaultChecked={profile?.disableVendorLogging} />{l("请求 ElevenLabs 零留存模式（仅限有资格的 Enterprise 账户）",
       "Request ElevenLabs zero retention (eligible Enterprise accounts only)")}</label>}
@@ -125,6 +129,8 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
 export default function AdminSpeechSettings() {
   const [state, setState] = useState<SpeechAdminState>();
   const [edit, setEdit] = useState<SpeechAdminProfile | "new">();
+  const [renaming, setRenaming] = useState<{ id: string; name: string }>();
+  const [cloning, setCloning] = useState<{ source: SpeechAdminProfile; name: string; copyKey: boolean }>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -154,6 +160,11 @@ export default function AdminSpeechSettings() {
   }
 
   const active = state?.services.find(item => item.id === state.activeId);
+  const actionsDisabled = busy || !!edit || !!cloning || !!renaming;
+  const cloneName = (name: string) => {
+    const suffix = " " + l("副本", "copy");
+    return name.slice(0, Math.max(1, 80 - suffix.length)).trimEnd() + suffix;
+  };
   return <div className="page-stack">
     <section className="surface settings-card page-stack">
       <div className="control-row"><h2>{l("语音识别", "Speech recognition")}</h2>
@@ -162,12 +173,13 @@ export default function AdminSpeechSettings() {
         </HelpHint></div>
       {state && <p role="status">{active ? l("当前服务", "Active service") + " · " + active.name : l("语音识别已关闭", "Speech recognition is off")}</p>}
       {!state && !error && <p role="status">{l("正在加载…", "Loading…")}</p>}
-      <div className="control-row">{state && !edit && <button className="primary" type="button" disabled={busy} onClick={() => setEdit("new")}>
+      <div className="control-row">{state && !actionsDisabled && <button className="primary" type="button" disabled={busy} onClick={() => setEdit("new")}>
         {l("添加配置", "Add configuration")}</button>}
         {active && <button type="button" disabled={busy} onClick={() => void work(async () => {
           await api(prefix + "/active", { method: "PUT", body: { serviceId: null } });
           setState(current => current ? { ...current, activeId: null } : current);
-        }, l("语音识别已关闭", "Speech recognition is off"))}>{l("关闭语音识别", "Turn off speech recognition")}</button>}
+          setEdit(current => current && current !== "new" && current.id === active?.id ? undefined : current);
+        })}>{l("关闭语音识别", "Turn off speech recognition")}</button>}
         {!state && error && <button type="button" onClick={() => setRevision(value => value + 1)}>{l("重试", "Retry")}</button>}</div>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="notice error">{error}</p>}
@@ -184,9 +196,51 @@ export default function AdminSpeechSettings() {
       <p>{item.auto ? l("可自动识别", "Automatic detection available") : l("需要显式选择原文语言", "Requires an explicit source language")}
         {" · "}{item.formats.join(", ")}{item.cantoneseHint && " · " + l("粤语提示可用，效果需实测", "Cantonese hint available, recognition requires testing")}</p>
       {item.testedAt && <small>{l("合成样例返回了文字", "Synthetic sample returned text")} · {new Date(item.testedAt).toLocaleString()}</small>}
+      {item.selectable && <small>{l("允许用户在翻译页选择", "Available on the translate page")}</small>}
+      {renaming?.id === item.id && <form className="control-row" onSubmit={event => {
+        event.preventDefault();
+        const name = renaming.name.trim();
+        if (!name) return;
+        void work(async () => {
+          await api(prefix + "/" + item.id + "/name", { method: "PATCH", body: { name, revision: item.revision } });
+          setRenaming(undefined);
+        }, l("名称已更新", "Name updated"));
+      }}>
+        <label>{l("配置名称", "Configuration name")}<input value={renaming.name} maxLength={80} required
+          onChange={event => setRenaming(current => current ? { ...current, name: event.target.value } : current)} /></label>
+        <button className="primary" type="submit" disabled={busy}>{l("保存", "Save")}</button>
+        <button type="button" disabled={busy} onClick={() => setRenaming(undefined)}>{l("取消", "Cancel")}</button>
+      </form>}
+      {cloning?.source.id === item.id && <form className="page-stack" onSubmit={event => {
+        event.preventDefault();
+        const name = cloning.name.trim();
+        if (!name) return;
+        void work(async () => {
+          const clone = await api<SpeechAdminProfile>(prefix + "/" + item.id + "/clone", {
+            method: "POST", body: { name, copyKey: cloning.copyKey },
+          });
+          setCloning(undefined);
+          setEdit(clone);
+        }, l("配置已克隆", "Configuration cloned"));
+      }}>
+        <label>{l("新配置名称", "New configuration name")}<input value={cloning.name} maxLength={80} required
+          onChange={event => setCloning(current => current ? { ...current, name: event.target.value } : current)} /></label>
+        <label className="switch-line"><input type="checkbox" checked={cloning.copyKey}
+          onChange={event => setCloning(current => current ? { ...current, copyKey: event.target.checked } : current)} />
+          {l("复用当前服务已保存的密钥（不会显示）", "Reuse the saved key from this service (never shown)")}</label>
+        <small>{l("克隆会创建未启用配置，不影响当前服务。", "The clone is inactive and does not change the active service.")}</small>
+        <div className="control-row">
+          <button className="primary" type="submit" disabled={busy}>{l("创建克隆", "Create clone")}</button>
+          <button type="button" disabled={busy} onClick={() => setCloning(undefined)}>{l("取消", "Cancel")}</button>
+        </div>
+      </form>}
       <div className="control-row">
-        <button type="button" disabled={busy || item.id === state.activeId} onClick={() => setEdit(item)}>{l("编辑", "Edit")}</button>
-        <button type="button" disabled={busy} onClick={() => {
+        <button type="button" disabled={actionsDisabled || item.id === state.activeId} onClick={() => setEdit(item)}>{l("编辑", "Edit")}</button>
+        <button type="button" disabled={actionsDisabled} onClick={() => setRenaming({ id: item.id, name: item.name })}>
+          {l("重命名", "Rename")}</button>
+        <button type="button" disabled={actionsDisabled} onClick={() => setCloning({ source: item, name: cloneName(item.name), copyKey: false })}>
+          {l("克隆", "Clone")}</button>
+        <button type="button" disabled={actionsDisabled} onClick={() => {
           if (!window.confirm(l("将发送合成英语样例到 " + item.origin + "，可能产生费用。是否继续？",
             "Send a synthetic English sample to " + item.origin + "? The provider may charge for it."))) return;
           setSample(undefined);
@@ -200,7 +254,7 @@ export default function AdminSpeechSettings() {
             setSample({ ...result, name: item.name });
           });
         }}>{l("测试合成音频", "Test synthetic audio")}</button>
-        <button type="button" disabled={busy || item.id === state.activeId} onClick={() => {
+        <button type="button" disabled={actionsDisabled || item.id === state.activeId} onClick={() => {
           if (!window.confirm(l("允许此站点用户将录音发送至 " + item.origin + "？", "Allow site users to send recordings to " + item.origin + "?"))) return;
           void work(async () => {
             await api(prefix + "/active", { method: "PUT", body: { serviceId: item.id, revision: item.revision } });

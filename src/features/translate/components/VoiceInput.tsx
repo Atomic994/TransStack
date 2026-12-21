@@ -4,7 +4,7 @@ import { localEdition } from "@/deployment";
 import { label as l } from "@/i18n/ui";
 import { api, ApiError, humanError } from "@/lib/api";
 import { speechLanguage, speechMaxBytes, speechMaxSeconds, speechMime, speechPresets,
-  type SpeechProfile, type SpeechResult } from "../../../../shared/speech";
+  type SpeechOptions, type SpeechProfile, type SpeechResult } from "../../../../shared/speech";
 import { clipBlob, pcmWave, recorderOptions } from "../services/voiceRecording";
 
 export type VoiceDraft = { revision: number; text: string; caret: number; source: string };
@@ -26,6 +26,7 @@ type Attempt = {
   clip?: Blob;
   meter?: Meter;
 };
+const serviceKey = (service: SpeechProfile) => service.id + ":" + service.revision;
 
 function release(recording: Attempt) {
   window.clearInterval(recording.interval);
@@ -65,6 +66,7 @@ export default function VoiceInput(props: {
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [service, setService] = useState<SpeechProfile>();
+  const [services, setServices] = useState<SpeechProfile[]>([]);
   const [remember, setRemember] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [notice, setNotice] = useState("");
@@ -152,13 +154,14 @@ export default function VoiceInput(props: {
     const { signal } = recording.controller;
     setPhase("sending");
     try {
-      const { service: active } = await api<{ service: SpeechProfile | null }>("/speech/status", { signal });
-      if (active?.revision !== recording.service.revision) throw new ApiError(409, "speech_changed");
+      const { services: available } = await api<SpeechOptions>("/speech/options", { signal });
+      const active = available.find(item => item.id === recording.service.id);
+      if (!active || active.revision !== recording.service.revision) throw new ApiError(409, "speech_changed");
       const mime = speechMime(clip.type);
       const body = mime && active.formats.includes(mime) ? clip : await pcmWave(clip, signal);
       signal.throwIfAborted();
       const result = await api<SpeechResult>("/speech/transcribe", { method: "POST", body, signal, headers: {
-        "X-Speech-Revision": recording.service.revision, "X-Speech-Language": recording.draft.source,
+        "X-Speech-Service-Id": active.id, "X-Speech-Revision": active.revision, "X-Speech-Language": recording.draft.source,
       } });
       if (current.current !== recording || document.visibilityState === "hidden") return;
       if (typeof result.text !== "string" || !result.text.trim()) throw new ApiError(400, "speech_empty");
@@ -224,7 +227,7 @@ export default function VoiceInput(props: {
       fail(new ApiError(400, "speech_format"));
       return;
     }
-    if (remember) consent.current = selected.revision;
+    if (remember) consent.current = serviceKey(selected);
     setNotice("");
     setInserted(false);
     const recording: Attempt = { controller: new AbortController(), draft, service: selected, chunks: [], bytes: 0, started: 0 };
@@ -300,16 +303,23 @@ export default function VoiceInput(props: {
       setNotice(humanError(new ApiError(400, "speech_unsupported")));
       return;
     }
-    if (service && consent.current === service.revision) { start(service); return; }
     lookup.current?.abort();
     const controller = new AbortController();
     lookup.current = controller;
     setPhase("loading");
     try {
-      const { service: active } = await api<{ service: SpeechProfile | null }>("/speech/status", { signal: controller.signal });
+      const { defaultServiceId, services: available } = await api<SpeechOptions>("/speech/options", { signal: controller.signal });
       if (lookup.current !== controller) return;
-      if (!active) throw new ApiError(404, "speech_not_configured");
-      setService(active);
+      if (!available.length) throw new ApiError(404, "speech_not_configured");
+      const preferred = available.find(item => item.id === service?.id)
+        ?? available.find(item => item.id === defaultServiceId) ?? available[0];
+      setServices(available);
+      setService(preferred);
+      if (available.length === 1 && remember && consent.current === serviceKey(preferred)) {
+        start(preferred);
+        return;
+      }
+      consent.current = null;
       setRemember(false);
       setPhase("disclosure");
     } catch (error) {
@@ -317,6 +327,15 @@ export default function VoiceInput(props: {
     } finally {
       if (lookup.current === controller) lookup.current = null;
     }
+  }
+
+  function selectService(id: string) {
+    if (phase !== "disclosure") return;
+    const next = services.find(item => item.id === id);
+    if (!next) return;
+    setService(next);
+    setRemember(false);
+    consent.current = null;
   }
 
   const phaseLabel = {
@@ -347,7 +366,11 @@ export default function VoiceInput(props: {
     <div id={heading} ref={panel} className="voice-panel" tabIndex={-1} hidden={!expanded}>
       <p role="status">{phaseLabel}</p>
       {phase === "disclosure" && service && <>
-        <p><strong>{service.name}</strong> · {service.model} · <bdi>{service.origin}</bdi></p>
+        {services.length > 1 ? <label>{l("语音识别服务", "Speech recognition service")}
+          <select value={service.id} onChange={event => selectService(event.target.value)}>
+            {services.map(item => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
+          </select></label> : <p><strong>{service.name}</strong> · {service.model} · <bdi>{service.origin}</bdi></p>}
+        {services.length > 1 && <p><bdi>{service.origin}</bdi></p>}
         <p>{service.destination === "self_hosted" ? l("自建服务", "Self-hosted service")
           : service.destination === "gateway" ? l("转发网关", "Gateway") : l("云端服务", "Cloud service")}
           {" · "}{service.processor || (service.destination === "gateway" ? l("最终处理方未知", "Final processor unknown") : speechPresets[service.provider].name)}</p>
@@ -356,8 +379,9 @@ export default function VoiceInput(props: {
         {props.sourceLanguage === "yue" && <p>{service.cantoneseHint
           ? l("此路线可发送粤语提示，识别效果请核对。", "This route can send a Cantonese hint. Check the transcript.")
           : l("此路线未配置粤语提示，请核对并手动修改识别文字。", "This route has no Cantonese hint. Check and edit the transcript as needed.")}</p>}
-        <label><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
-          {l("本页记住此服务", "Remember this service on this page")}</label>
+        {services.length === 1 && <label><input type="checkbox" checked={remember}
+          onChange={event => setRemember(event.target.checked)} />
+          {l("本页记住此服务", "Remember this service on this page")}</label>}
       </>}
       {phase === "recording" && <div className="voice-time" aria-hidden="true"><span />{elapsed}s / {speechMaxSeconds}s</div>}
       {phase === "preview" && <p dir="auto" className="voice-preview">{preview}</p>}

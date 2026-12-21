@@ -1,0 +1,1 @@
+ALTER TABLE speech_services ADD COLUMN selectable INTEGER NOT NULL DEFAULT 0;

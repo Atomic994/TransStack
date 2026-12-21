@@ -62,8 +62,10 @@ export type SpeechAdminProfile = SpeechProfile & {
   resourceId?: string;
   disableVendorLogging: boolean;
   testedAt: number | null;
+  selectable: boolean;
 };
 export type SpeechAdminState = { activeId: string | null; services: SpeechAdminProfile[] };
+export type SpeechOptions = { defaultServiceId: string | null; services: SpeechProfile[] };
 export type SpeechResult = { text: string; language?: string };
 
 export function speechLanguage(code: string) {

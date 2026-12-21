@@ -112,8 +112,8 @@ npm run preview:local
 
 이미지는 Linux `amd64`, `arm64` 및 포트 `8687`을 지원합니다. 릴리스는 버전 태그와 `latest`를 갱신합니다.
 
-- 서버: `ghcr.io/atomic994/transstack:0.7.8`
-- 개인용: `ghcr.io/atomic994/transstack-local:0.7.8`
+- 서버: `ghcr.io/atomic994/transstack:0.7.9`
+- 개인용: `ghcr.io/atomic994/transstack-local:0.7.9`
 
 ### 개인용 버전
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-주요 `.env` 값: `TRANSSTACK_VERSION=latest`(고정하려면 `0.7.8`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, 선택 사항인 `ALLOWED_PRIVATE_UPSTREAMS`.
+주요 `.env` 값: `TRANSSTACK_VERSION=latest`(고정하려면 `0.7.9`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, 선택 사항인 `ALLOWED_PRIVATE_UPSTREAMS`.
 
 서비스를 시작하고 생성된 임시 관리자 비밀번호를 확인합니다.
 
@@ -156,7 +156,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 `http://localhost:8687`을 열고 `ADMIN_USERNAME`으로 로그인한 뒤 비밀번호를 변경하세요. 초기 비밀번호를 지정하려면 `compose.admin-password.yml`을 사용합니다. [배포 가이드](docs/DEPLOYMENT.md#docker-compose-与-sqlite)에는 Docker CLI와 리버스 프록시도 설명되어 있습니다.
 
-공개 또는 LAN 액세스에는 HTTPS를 사용하고 `PUBLIC_ORIGIN`을 브라우저 URL과 일치시키세요. 업그레이드 시 SQLite와 마스터 키를 백업하고 프로젝트 이름, 볼륨, 마스터 키를 유지한 채 버전을 갱신한 뒤 `docker compose pull && docker compose up -d --wait`를 실행합니다. SQLite 마이그레이션 `0010`–`0017`는 시작 시 실행됩니다.
+공개 또는 LAN 액세스에는 HTTPS를 사용하고 `PUBLIC_ORIGIN`을 브라우저 URL과 일치시키세요. 업그레이드 시 SQLite와 마스터 키를 백업하고 프로젝트 이름, 볼륨, 마스터 키를 유지한 채 버전을 갱신한 뒤 `docker compose pull && docker compose up -d --wait`를 실행합니다. SQLite 마이그레이션 `0010`–`0019`는 시작 시 실행됩니다.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages(개인용, 정적)

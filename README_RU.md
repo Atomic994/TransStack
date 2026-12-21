@@ -112,8 +112,8 @@ npm run preview:local
 
 Образы поддерживают Linux `amd64` и `arm64` на порту `8687`. Релизы обновляют тег версии и `latest`:
 
-- Сервер: `ghcr.io/atomic994/transstack:0.7.8`
-- Персональная: `ghcr.io/atomic994/transstack-local:0.7.8`
+- Сервер: `ghcr.io/atomic994/transstack:0.7.9`
+- Персональная: `ghcr.io/atomic994/transstack-local:0.7.9`
 
 ### Персональная редакция
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Ключевые значения `.env`: `TRANSSTACK_VERSION=latest` (`0.7.8` для фиксации), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` и необязательный `ALLOWED_PRIVATE_UPSTREAMS`.
+Ключевые значения `.env`: `TRANSSTACK_VERSION=latest` (`0.7.9` для фиксации), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` и необязательный `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Запустите сервис и прочитайте сгенерированный временный пароль администратора:
 
@@ -156,7 +156,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Откройте `http://localhost:8687`, войдите с `ADMIN_USERNAME` и смените пароль. Чтобы задать начальный пароль, используйте `compose.admin-password.yml`; в [руководстве по развёртыванию](docs/DEPLOYMENT.md#docker-compose-与-sqlite) также описаны Docker CLI и обратные прокси.
 
-Используйте HTTPS для публичного доступа или доступа из локальной сети и согласуйте `PUBLIC_ORIGIN` с адресом в браузере. При обновлении сделайте резервную копию SQLite и мастер-ключа, сохраните имя проекта, том и мастер-ключ, обновите версию и выполните `docker compose pull && docker compose up -d --wait`. Миграции SQLite `0010`–`0017` выполняются при запуске.
+Используйте HTTPS для публичного доступа или доступа из локальной сети и согласуйте `PUBLIC_ORIGIN` с адресом в браузере. При обновлении сделайте резервную копию SQLite и мастер-ключа, сохраните имя проекта, том и мастер-ключ, обновите версию и выполните `docker compose pull && docker compose up -d --wait`. Миграции SQLite `0010`–`0019` выполняются при запуске.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (персональная, статическая)

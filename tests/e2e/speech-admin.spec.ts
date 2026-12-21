@@ -1,6 +1,27 @@
 import { expect, test } from "@playwright/test";
 import { browserAdminSession } from "../unsplash-fixture.ts";
 
+const activeProfile = {
+  id: "fixture-speech",
+  revision: "fixture-revision",
+  name: "Fixture speech",
+  provider: "compatible",
+  model: "fixture-whisper",
+  origin: "https://speech-fixture.example",
+  destination: "gateway",
+  processor: "",
+  languageHints: true,
+  cantoneseHint: false,
+  formats: ["audio/webm"],
+  auto: true,
+  languages: null,
+  hasKey: true,
+  hasSecondaryKey: false,
+  disableVendorLogging: false,
+  testedAt: null,
+  selectable: false,
+};
+
 test("speech settings separate the self-hosted compatible endpoint from cloud providers", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: baseURL! }]);
   await page.route("**/api/admin/speech", route => route.fulfill({ json: { activeId: null, services: [] } }));
@@ -38,4 +59,33 @@ test("speech settings separate the self-hosted compatible endpoint from cloud pr
   await page.getByRole("button", { name: "Show details" }).nth(1).click();
   const notes = page.locator(".help-hint-content");
   await expect(notes.locator("strong")).toHaveText(["Parameters", "Prerequisites", "Returns", "Errors", "Cautions"]);
+});
+
+test("turning off speech succeeds once and leaves no stale editor open", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: baseURL! }]);
+  page.on("dialog", dialog => dialog.accept());
+  let activeId: string | null = null;
+  let activeBody: unknown;
+  await page.route("**/api/admin/speech", route => route.fulfill({
+    json: { activeId, services: [activeProfile] },
+  }));
+  await page.route("**/api/admin/speech/active", async route => {
+    activeBody = route.request().postDataJSON();
+    activeId = activeBody && typeof activeBody === "object" && "serviceId" in activeBody
+      ? (activeBody as { serviceId: string | null }).serviceId : null;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/admin?tab=speech");
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("heading", { name: "Edit speech configuration" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make active" })).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Make active" }).click();
+  await expect(page.getByText("Active service · Fixture speech", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Turn off speech recognition" }).click();
+  await expect.poll(() => activeBody).toEqual({ serviceId: null });
+  await expect(page.getByText("Speech recognition is off", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Turn off speech recognition" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Edit speech configuration" })).toHaveCount(0);
 });

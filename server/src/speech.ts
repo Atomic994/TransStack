@@ -20,7 +20,7 @@ type Options = {
 type Row = {
   id: string; revision: string; name: string; provider: SpeechProvider; endpoint: string; model: string;
   destination: SpeechDestination; processor: string; options: string; secret: string | null;
-  secret_secondary: string | null; tested_at: number | null; activation?: string;
+  secret_secondary: string | null; tested_at: number | null; selectable: number; activation?: string;
 };
 const credential = z.string().trim().max(2048).regex(/^[!-~]*$/);
 const profileInput = z.strictObject({
@@ -35,7 +35,10 @@ const profileInput = z.strictObject({
   appId: z.string().trim().max(128).optional(),
   resourceId: z.string().trim().max(128).optional(),
   disableVendorLogging: z.boolean().default(false), key: credential.optional(), secondaryKey: credential.optional(),
+  selectable: z.boolean().optional(),
 });
+const renameInput = z.strictObject({ name: text(80), revision: id.optional() });
+const cloneInput = z.strictObject({ name: text(80).optional(), copyKey: z.boolean().optional() });
 
 export const speech = new Hono<App>();
 export const adminSpeech = new Hono<App>();
@@ -59,6 +62,7 @@ function adminProfile(row: Row): SpeechAdminProfile {
     disableVendorLogging: options.disableVendorLogging, testedAt: row.tested_at,
     ...(options.appId ? { appId: options.appId } : {}),
     ...(options.resourceId ? { resourceId: options.resourceId } : {}),
+    selectable: !!row.selectable,
   };
 }
 
@@ -99,6 +103,7 @@ async function saveProfile(c: Ctx, serviceId?: string) {
   const destination = compatible ? input.destination : "cloud";
   const processor = compatible ? input.processor : preset.name;
   const languageHints = compatible ? input.languageHints : true;
+  const selectable = input.selectable ?? previous?.selectable ?? false;
   const previousOptions = previous ? JSON.parse(previous.options) as Options : undefined;
   const appId = input.provider === "iflytek" ? input.appId || previousOptions?.appId : undefined;
   if (input.provider === "iflytek" && !appId) throw new Fault(400, "invalid_input");
@@ -129,15 +134,16 @@ async function saveProfile(c: Ctx, serviceId?: string) {
   const requiresSecondary = input.provider === "tencent" || input.provider === "iflytek" || input.provider === "amazon";
   const secondary = !requiresSecondary ? null : input.secondaryKey ? await protect(input.secondaryKey)
     : input.secondaryKey === "" || !sameCredentialsScope ? null : previous?.secret_secondary ?? null;
-  const values = [revision, input.name, input.provider, endpoint.href, model, destination, processor, JSON.stringify(options), secret, secondary] as const;
+  const values = [revision, input.name, input.provider, endpoint.href, model, destination, processor, JSON.stringify(options),
+    secret, secondary, selectable ? 1 : 0] as const;
   if (previous) {
     const updated = await c.env.db.run(`UPDATE speech_services SET revision=?,name=?,provider=?,endpoint=?,model=?,destination=?,
-      processor=?,options=?,secret=?,secret_secondary=?,tested_at=NULL WHERE id=? AND revision=?
+      processor=?,options=?,secret=?,secret_secondary=?,selectable=?,tested_at=NULL WHERE id=? AND revision=?
       AND NOT EXISTS (SELECT 1 FROM speech_settings WHERE active_id=?)`, ...values, profileId, previous.revision, profileId);
     if (!updated) throw new Fault(409, "speech_disable_to_edit");
   } else {
     await c.env.db.run(`INSERT INTO speech_services
-      (id,revision,name,provider,endpoint,model,destination,processor,options,secret,secret_secondary) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      (id,revision,name,provider,endpoint,model,destination,processor,options,secret,secret_secondary,selectable) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     profileId, ...values);
   }
   return c.json(adminProfile((await savedRow(c, profileId))!), previous ? 200 : 201);
@@ -210,7 +216,48 @@ adminSpeech.get("/", async c => {
   return c.json({ activeId: active?.id ?? null, services: services.map(adminProfile) });
 });
 adminSpeech.post("/", c => saveProfile(c));
+adminSpeech.patch("/:id/name", async c => {
+  const input = await json(c, renameInput);
+  const row = await savedRow(c, c.req.param("id"));
+  if (!row) throw new Fault(404, "speech_missing");
+  if (input.revision && input.revision !== row.revision) throw new Fault(409, "speech_changed");
+  const updated = await c.env.db.run("UPDATE speech_services SET name=? WHERE id=? AND revision=?", input.name, row.id, row.revision);
+  if (!updated) throw new Fault(409, "speech_changed");
+  return c.json(adminProfile((await savedRow(c, row.id))!));
+});
 adminSpeech.patch("/:id", c => saveProfile(c, c.req.param("id")));
+adminSpeech.post("/:id/clone", async c => {
+  const input = await json(c, cloneInput);
+  const row = await savedRow(c, c.req.param("id"));
+  if (!row) throw new Fault(404, "speech_missing");
+  const profileId = crypto.randomUUID();
+  const revision = crypto.randomUUID();
+  const suffix = " copy";
+  const fallback = row.name.slice(0, 80 - suffix.length).trimEnd() + suffix;
+  const name = input.name ?? fallback;
+  let secret: string | null = null;
+  let secondary: string | null = null;
+  if (input.copyKey) {
+    try {
+      if (row.secret) {
+        const plain = await decryptSecret(c.env.masterKey, "speech:" + row.id, row.secret);
+        secret = await encryptSecret(c.env.masterKey, "speech:" + profileId, plain);
+      }
+      if (row.secret_secondary) {
+        const plain = await decryptSecret(c.env.masterKey, "speech:" + row.id + ":secondary", row.secret_secondary);
+        secondary = await encryptSecret(c.env.masterKey, "speech:" + profileId + ":secondary", plain);
+      }
+    } catch {
+      throw new Fault(503, "speech_key_unavailable");
+    }
+  }
+  await c.env.db.run(`INSERT INTO speech_services
+    (id,revision,name,provider,endpoint,model,destination,processor,options,secret,secret_secondary,selectable)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+  profileId, revision, name, row.provider, row.endpoint, row.model, row.destination, row.processor, row.options,
+  secret, secondary, 0);
+  return c.json(adminProfile((await savedRow(c, profileId))!), 201);
+});
 adminSpeech.put("/active", async c => {
   const { serviceId, revision } = await json(c, z.strictObject({ serviceId: id.nullable(), revision: id.optional() }));
   const activation = crypto.randomUUID();
@@ -252,14 +299,38 @@ speech.get("/status", async c => {
   const row = await activeRow(c);
   return c.json({ service: row ? publicProfile(row) : null });
 });
+speech.get("/options", async c => {
+  const active = await activeRow(c);
+  if (!active) return c.json({ defaultServiceId: null, services: [] });
+  const rows = await c.env.db.all<Row>(
+    "SELECT * FROM speech_services WHERE id=? OR selectable=1 ORDER BY name,id", active.id,
+  );
+  return c.json({
+    defaultServiceId: active.id,
+    services: [active, ...rows.filter(row => row.id !== active.id)].map(publicProfile),
+  });
+});
 speech.post("/transcribe", async c => {
-  const row = await activeRow(c);
-  if (!row) throw new Fault(404, "speech_not_configured");
+  const active = await activeRow(c);
+  if (!active) throw new Fault(404, "speech_not_configured");
+  const requested = c.req.header("X-Speech-Service-Id");
+  let row = active;
+  if (requested !== undefined) {
+    if (!id.safeParse(requested).success) throw new Fault(400, "invalid_input");
+    if (requested !== active.id) {
+      const selected = await savedRow(c, requested);
+      if (!selected || !selected.selectable) throw new Fault(404, "speech_missing");
+      row = selected;
+    }
+  }
   const revision = c.req.header("X-Speech-Revision");
   const verify = async () => {
     await authenticate(c);
-    const active = await activeRow(c);
-    if (!active || publicProfile(active).revision !== revision) throw new Fault(409, "speech_changed");
+    const currentActive = await activeRow(c);
+    if (!currentActive) throw new Fault(409, "speech_changed");
+    const current = row.id === currentActive.id ? currentActive : await savedRow(c, row.id);
+    if (!current || (current.id !== currentActive.id && !current.selectable) ||
+        publicProfile(current).revision !== revision) throw new Fault(409, "speech_changed");
   };
   if (publicProfile(row).revision !== revision) throw new Fault(409, "speech_changed");
   const { result } = await runSpeech(c, row, verify);

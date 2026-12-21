@@ -6,8 +6,12 @@ const routeProfile = {
   model: "fixture-whisper", origin: "https://speech-fixture.example", destination: "gateway", processor: "",
   languageHints: true, cantoneseHint: false, formats: ["audio/webm"], auto: true, languages: null,
 };
+const secondProfile = {
+  ...routeProfile, id: "fixture-service-2", revision: "fixture-revision-2", name: "Second ASR",
+  model: "fixture-qwen", origin: "https://second-speech.example",
+};
 
-async function setup(page: Page, baseURL: string, denied = false) {
+async function setup(page: Page, baseURL: string, denied = false, profiles = [routeProfile]) {
   await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: baseURL }]);
   await page.addInitScript(({ denied }) => {
     const stats = { opens: 0, closes: 0 };
@@ -40,7 +44,9 @@ async function setup(page: Page, baseURL: string, denied = false) {
     }
     Object.defineProperty(window, "MediaRecorder", { configurable: true, value: Recorder });
   }, { denied });
-  await page.route("**/api/speech/status", route => route.fulfill({ json: { service: routeProfile } }));
+  await page.route("**/api/speech/options", route => route.fulfill({
+    json: { defaultServiceId: profiles[0].id, services: profiles },
+  }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Text translation", exact: true })).toBeVisible();
 }
@@ -71,6 +77,7 @@ test("voice asks before recording, stops before uploading, and keeps auto-transl
   await page.reload();
   await page.route("**/api/speech/transcribe", route => {
     uploads++;
+    expect(route.request().headers()["x-speech-service-id"]).toBe(routeProfile.id);
     expect(route.request().headers()["x-speech-revision"]).toBe(routeProfile.revision);
     expect(route.request().headers()["x-speech-language"]).toBe("auto");
     expect(route.request().headers()["content-type"]).toBe("audio/webm");
@@ -137,4 +144,31 @@ test("voice permission denial preserves the source and uploads nothing", async (
   await expect(source).toHaveValue("Keyboard draft");
   await source.fill("Typing still works");
   expect(uploads).toBe(0);
+});
+
+test("voice confirmation can switch between administrator-approved speech services", async ({ page, baseURL }) => {
+  await setup(page, baseURL!, false, [routeProfile, secondProfile]);
+  let selected: { id: string; revision: string } | undefined;
+  await page.route("**/api/speech/transcribe", route => {
+    selected = {
+      id: route.request().headers()["x-speech-service-id"] ?? "",
+      revision: route.request().headers()["x-speech-revision"] ?? "",
+    };
+    return route.fulfill({ json: { text: "Selected service result" } });
+  });
+  await page.getByRole("button", { name: "Voice input" }).click();
+  const service = page.getByRole("combobox", { name: "Speech recognition service" });
+  await expect(service).toBeVisible();
+  await expect(service.locator("option")).toHaveText([
+    "Fixture ASR · fixture-whisper",
+    "Second ASR · fixture-qwen",
+  ]);
+  await service.selectOption(secondProfile.id);
+  await expect(page.getByText("https://second-speech.example", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Start recording" }).click();
+  await expect(page.getByRole("button", { name: "Stop and transcribe" })).toBeVisible();
+  await page.waitForTimeout(210);
+  await page.getByRole("button", { name: "Stop and transcribe" }).click();
+  await expect(page.getByRole("textbox", { name: "Source text" })).toHaveValue("Selected service result");
+  expect(selected).toEqual({ id: secondProfile.id, revision: secondProfile.revision });
 });

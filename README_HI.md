@@ -112,8 +112,8 @@ npm run preview:local
 
 इमेज Linux `amd64` और `arm64` तथा पोर्ट `8687` का समर्थन करती हैं। रिलीज़ संस्करण टैग और `latest` अपडेट करती हैं:
 
-- सर्वर: `ghcr.io/atomic994/transstack:0.7.8`
-- व्यक्तिगत: `ghcr.io/atomic994/transstack-local:0.7.8`
+- सर्वर: `ghcr.io/atomic994/transstack:0.7.9`
+- व्यक्तिगत: `ghcr.io/atomic994/transstack-local:0.7.9`
 
 ### व्यक्तिगत संस्करण
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.7.8`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
+मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.7.9`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
 
 सेवा शुरू करें और बना हुआ अस्थायी प्रशासक पासवर्ड पढ़ें:
 
@@ -156,7 +156,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 `http://localhost:8687` खोलें, `ADMIN_USERNAME` से साइन इन करें और पासवर्ड बदलें। प्रारंभिक पासवर्ड सेट करने के लिए `compose.admin-password.yml` का उपयोग करें; [परिनियोजन गाइड](docs/DEPLOYMENT.md#docker-compose-与-sqlite) में Docker CLI और रिवर्स प्रॉक्सी भी शामिल हैं।
 
-सार्वजनिक या LAN पहुँच के लिए HTTPS का उपयोग करें और `PUBLIC_ORIGIN` को ब्राउज़र URL से मेल कराएँ। अपग्रेड के लिए SQLite और मास्टर कुंजी का बैकअप लें, प्रोजेक्ट नाम, वॉल्यूम और मास्टर कुंजी बनाए रखें, संस्करण अपडेट करें और `docker compose pull && docker compose up -d --wait` चलाएँ। SQLite माइग्रेशन `0010`–`0017` स्टार्टअप पर चलते हैं।
+सार्वजनिक या LAN पहुँच के लिए HTTPS का उपयोग करें और `PUBLIC_ORIGIN` को ब्राउज़र URL से मेल कराएँ। अपग्रेड के लिए SQLite और मास्टर कुंजी का बैकअप लें, प्रोजेक्ट नाम, वॉल्यूम और मास्टर कुंजी बनाए रखें, संस्करण अपडेट करें और `docker compose pull && docker compose up -d --wait` चलाएँ। SQLite माइग्रेशन `0010`–`0019` स्टार्टअप पर चलते हैं।
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (व्यक्तिगत, स्थिर)

@@ -6,7 +6,7 @@ Local 纯前端版不调用转写 API，也不持有任何服务端密钥。点�
 
 ## 隐私与失败行为
 
-- 云端转写默认关闭，每次只启用一个管理员配置的服务。保存或测试配置不会自动启用，失败也不会改用另一家服务。
+- 云端转写默认关闭，当前服务仍是唯一默认项。管理员可把其他已测试配置标记为供用户在翻译页选择；保存或测试配置不会自动启用，失败也不会改用另一家服务。
 - 原始录音只在当前请求的内存中处理。TransStack 不把录音或未提交的转写写入 SQLite、D1、文件、浏览器持久存储、历史或日志。
 - 厂商密钥只保存在服务端，并用实例的 `PROVIDER_MASTER_KEY` 加密。管理接口只返回是否已经配置密钥，不返回密钥内容。
 - 服务器先检查容器、编码、音轨、时长和实际字节数，再按所选厂商的原生协议发起一次请求。上游失败会映射为鉴权、额度、格式、静音或超时错误，不会自动重试或跨厂商回退。
@@ -21,7 +21,7 @@ Local 纯前端版不调用转写 API，也不持有任何服务端密钥。点�
 2. 添加配置并选择下表中的服务。状态、密钥和协议细节都保存在服务器端。
 3. 填写端点、实际模型或资源 ID 以及凭据。只有自建兼容服务的密钥可留空。选定厂商的端点、模型、区域和限制不能按另一家厂商的格式猜测。
 4. 点击「测试合成音频」。管理页会先显示处理方和可能产生费用的确认，再向服务提交仓库内的公开合成英语 WAV。核对返回文字。
-5. 将已测试的配置设为当前服务。可随时切换或关闭；编辑当前配置前需要先停用。
+5. 将已测试的配置设为当前服务，或勾选「允许用户在翻译页选择此服务」。当前服务可重命名；「克隆」会创建未启用副本。完整编辑当前配置前仍需先停用。
 
 管理页在每个预设旁提供中英双语调用备注，覆盖参数、前置条件、返回值、异常处理和容易出错的限制。页面显示的是代码支持的 presets。除已有自建直连/网关实跑记录外，新增和原有闭源预设的当前状态是“协议契约模拟通过”，不能当作真实厂商账号已开通或实网通过。
 
@@ -88,8 +88,9 @@ Local 纯前端版不调用转写 API，也不持有任何服务端密钥。点�
 ## 页面与管理员 API
 
 - `GET /api/speech/status` 返回当前服务的公开能力、格式、语言限制和修订号，不返回 Key 或完整内部配置。
-- `POST /api/speech/transcribe` 要求已登录、同源、当前配置修订号一致，并携带实际 `Content-Type`、`X-Speech-Language` 和 `X-Speech-Revision`。返回 `text` 和可确认的可选 `language`。
-- 管理员在 `/api/admin/speech` 保存、编辑和停用配置；`POST /api/admin/speech/:id/test` 用合成样例测试已保存配置。配置文件修改后 `testedAt` 清空，必须先重新测试再启用。
+- `GET /api/speech/options` 返回当前服务和管理员允许选择的公开配置；不返回 Key 或完整端点。
+- `POST /api/speech/transcribe` 要求已登录、同源、配置修订号一致，并携带实际 `Content-Type`、`X-Speech-Language` 和 `X-Speech-Revision`；可选 `X-Speech-Service-Id` 指定当前服务或已允许选择的服务。返回 `text` 和可确认的可选 `language`。
+- 管理员在 `/api/admin/speech` 保存、编辑和停用配置；`PATCH /api/admin/speech/:id/name` 只改名称，`POST /api/admin/speech/:id/clone` 创建未启用副本，`POST /api/admin/speech/:id/test` 用合成样例测试已保存配置。配置文件修改后 `testedAt` 清空，必须先重新测试再启用。
 - 如果部署缺少该厂商需要的传输方式，接口返回 `speech_transport_unavailable`，不会静默改成其他服务。
 
 ## 验证边界与回滚
@@ -98,6 +99,6 @@ Local 纯前端版不调用转写 API，也不持有任何服务端密钥。点�
 
 尚未具备真实凭据或设备的项目包括：OpenAI、Mistral、ElevenLabs、腾讯云及所有新增闭源/异步厂商的实网调用；Apple Silicon 上的 oMLX + Qwen3-ASR/Whisper MLX；iPhone Safari 和 Android 真机录音；正式 Cloudflare 账户到外部厂商的 WebSocket。详细证据见 [语音输入验收记录](VOICE_INPUT_ACCEPTANCE.md)。
 
-回滚时在管理页关闭当前服务即可保留现有配置，文字翻译、OCR、PDF 与扩展配对不受影响。回退程序镜像或 Worker 时保留数据库和原加密主密钥，不要删除 `0017_speech.sql` 创建的配置。
+回滚时在管理页关闭当前服务即可保留现有配置，文字翻译、OCR、PDF 与扩展配对不受影响。回退程序镜像或 Worker 时保留数据库和原加密主密钥，不要删除 `0017_speech.sql` 创建的配置，也不要移除 `0019_speech_service_choices.sql` 增加的字段。
 
 本项目用 [Mediabunny](https://mediabunny.dev/guide/reading-media-files) 在服务端检查媒体容器和音频包，浏览器端通过 [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/isTypeSupported_static) 协商录音格式。
