@@ -22,8 +22,6 @@ jobs:
       - run: npm run build:local
       - run: TRANSSTACK_PAGES_BASE=/TransStack/ TRANSSTACK_LOCAL_OUTPUT_DIR=dist-local-pages npm run build:local
       - run: TRANSSTACK_PAGES_BASE=/ TRANSSTACK_LOCAL_OUTPUT_DIR=dist-local-pages-root npm run build:local
-      - run: npm run build:extension
-      - run: npm run build:extension -- --dev
       - run: npm test
       - run: npm run test:integration
       - run: npx wrangler d1 migrations apply DB --local

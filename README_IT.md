@@ -43,7 +43,6 @@ TransStack è uno spazio di lavoro di traduzione IA multi-modello basato sul pro
 | Cronologia, preferiti, vocabolario, glossario | IndexedDB nel browser corrente | SQLite o D1, sincronizzati tra dispositivi |
 | Statistiche di utilizzo e cronologia cloud | Nessun report lato server | Statistiche di utilizzo; la cronologia cloud può essere disattivata |
 | Testo, OCR, PDF, confronto e dizionario IA | Supportati | Supportati |
-| Estensione browser | Non disponibile | Abbinamento, strumenti di selezione, traduzione articoli e accesso PDF |
 | Distribuzione | Docker Local, Cloudflare Pages, Vercel o GitHub Pages (senza backend) | Docker Server o Cloudflare Worker + D1 (con backend) |
 
 Entrambe le edizioni esportano, visualizzano in anteprima e uniscono JSON di dati personali da **Impostazioni → Dati personali**. Vedi la [guida alla distribuzione](docs/DEPLOYMENT.md) e la [guida alla migrazione](docs/MIGRATION.md).
@@ -57,7 +56,7 @@ Entrambe le edizioni esportano, visualizzano in anteprima e uniscono JSON di dat
 | Completa (frontend + backend) | Cloudflare Worker + D1 | Sì | Il Worker serve frontend e `/api`; D1 archivia account, cronologia, quote e impostazioni |
 | Completa (frontend + backend) | Docker Server | Sì | Frontend, API e volume SQLite persistente |
 
-Cloudflare Pages è solo per l’edizione Personale statica e non ha backend. Usa Cloudflare Worker + D1 o Docker Server per accesso, inviti, cronologia cloud, quote o abbinamento dell’estensione browser.
+Cloudflare Pages è solo per l’edizione Personale statica e non ha backend. Usa Cloudflare Worker + D1 o Docker Server per accesso, inviti, cronologia cloud o quote.
 
 Puoi anche chiedere a un agente IA di seguire questi passaggi: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) di Vercel, [Cloudflare Skills](https://github.com/cloudflare/skills) e il [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) di GitHub. Controlla i comandi e i permessi proposti dall’agente prima di eseguirli.
 
@@ -94,13 +93,7 @@ Le strategie disponibili sono solo API OCR, API OCR con fallback IA e API OCR co
 
 ### Estensione browser
 
-L’estensione è alla versione `0.7.7`, allineata al server. Offre traduzione manuale, traduzione della selezione tramite menu contestuale, scorciatoie o pulsante per scheda, ricerca di termini, salvataggio nel vocabolario, traduzione bilingue di articoli, preferenze per sito e un accesso fisso all’area PDF del sito. Supporta Chrome, Edge e Firefox desktop:
-
-```sh
-npm run build:extension
-```
-
-L’output va in `dist-extensions/`. Vedi le [note per l’invio allo store](docs/STORE_SUBMISSION.md) e la [guida dell’estensione](docs/EXTENSION.md).
+TransStack dispone di un'estensione browser complementare. Scaricala da {{STORE_NAME}}: {{STORE_URL}}.
 
 ### Anteprima locale
 
@@ -119,8 +112,8 @@ Apri `http://localhost:8687/login` con `admin` / `password`. L’anteprima usa S
 
 Le immagini supportano Linux `amd64` e `arm64` sulla porta `8687`. Le release aggiornano il tag di versione e `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.7.7`
-- Personale: `ghcr.io/atomic994/transstack-local:0.7.7`
+- Server: `ghcr.io/atomic994/transstack:0.7.8`
+- Personale: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### Edizione personale
 
@@ -151,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Valori chiave di `.env`: `TRANSSTACK_VERSION=latest` (`0.7.7` per fissare), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` e `ALLOWED_PRIVATE_UPSTREAMS` facoltativo.
+Valori chiave di `.env`: `TRANSSTACK_VERSION=latest` (`0.7.8` per fissare), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` e `ALLOWED_PRIVATE_UPSTREAMS` facoltativo.
 
 Avvia il servizio e leggi la password amministratore temporanea generata:
 
@@ -168,7 +161,7 @@ Usa HTTPS per accesso pubblico o LAN e allinea `PUBLIC_ORIGIN` all’URL del bro
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Personale, statica)
 
-Cloudflare Pages ospita solo file statici. Non dispone di `/api`, D1, accesso, account, inviti, cronologia cloud, quote o abbinamento dell’estensione. Impostazioni dei modelli, cronologia, preferiti, vocabolario e glossari restano nel browser corrente.
+Cloudflare Pages ospita solo file statici. Non dispone di `/api`, D1, accesso, account, inviti, cronologia cloud o quote. Impostazioni dei modelli, cronologia, preferiti, vocabolario e glossari restano nel browser corrente.
 
 1. Fai un fork del repository sul tuo account GitHub (o usa un repository Git tuo) e apri la dashboard di Cloudflare.
 2. Vai su **Workers & Pages → Create → Pages → Connect to Git**, autorizza GitHub e seleziona TransStack.
@@ -191,7 +184,7 @@ Esegui prima `npx wrangler login` e sostituisci `--project-name` con il progetto
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1 (Edizione completa, con backend)
 
-Questa è l’unica soluzione Cloudflare con backend. Un solo Worker serve `dist/` e `/api`; D1 archivia account, inviti, cronologia, preferiti, vocabolario, glossari, quote e impostazioni e abilita l’abbinamento dell’estensione browser.
+Questa è l’unica soluzione Cloudflare con backend. Un solo Worker serve `dist/` e `/api`; D1 archivia account, inviti, cronologia, preferiti, vocabolario, glossari, quote e impostazioni.
 
 La configurazione si trova in `wrangler.jsonc`, con nome del Worker `transstack`:
 
@@ -230,7 +223,7 @@ Vercel compila solo l’edizione Personale statica. Il file `vercel.json` del re
 3. Distribuisci e apri l’URL HTTPS.
 4. Configura endpoint del modello e chiave di sessione in **Impostazioni → Preferenze di traduzione**.
 
-Ogni origine ha uno storage del browser separato. Una distribuzione Vercel non include `/api`, accesso, inviti, cronologia cloud, quote o abbinamento dell’estensione; per questi usa Cloudflare Worker + D1 o Docker Server. Per collegare un backend esterno, segui la configurazione dei rewrites Vercel nella [guida alla distribuzione](docs/DEPLOYMENT.md#vercel).
+Ogni origine ha uno storage del browser separato. Una distribuzione Vercel non include `/api`, accesso, inviti, cronologia cloud o quote; per questi usa Cloudflare Worker + D1 o Docker Server. Per collegare un backend esterno, segui la configurazione dei rewrites Vercel nella [guida alla distribuzione](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
 ## GitHub Pages (Personale, statica)
@@ -241,7 +234,7 @@ Anche GitHub Pages pubblica solo il frontend statico dell’edizione Personale:
 2. Esegui **Actions → Deploy TransStack personal demo → Run workflow** su `main`.
 3. Dopo `build` e `deploy`, apri `https://<owner>.github.io/TransStack/`.
 
-Usa solo dati sintetici nella demo pubblica. Il workflow di rilascio Docker compila sia l’immagine Server (con backend) sia l’immagine Personale, ma GitHub Pages non esegue un backend. Usa Cloudflare Worker + D1 o Docker Server per account, quote o estensione. Vedi [distribuzione GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+Usa solo dati sintetici nella demo pubblica. Il workflow di rilascio Docker compila sia l’immagine Server (con backend) sia l’immagine Personale, ma GitHub Pages non esegue un backend. Usa Cloudflare Worker + D1 o Docker Server per account o quote. Vedi [distribuzione GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## Riferimenti e licenza
 

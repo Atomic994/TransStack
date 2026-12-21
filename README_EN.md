@@ -44,7 +44,6 @@ This README is available in 16 languages; use the language bar at the top to swi
 | History, favorites, vocabulary, glossary | IndexedDB in the current browser | SQLite or D1, synced across devices |
 | Usage reporting and cloud history | No server-side reporting | Usage stats; cloud history can be disabled |
 | Text, OCR, PDF, comparison and AI dictionary | Supported | Supported |
-| Browser extension | Not available | Pairing, selection tools, article translation and PDF entry |
 | Deployment | Docker Local, Cloudflare Pages, Vercel or GitHub Pages (no backend) | Docker Server or Cloudflare Worker + D1 (with backend) |
 
 Both editions export, preview and merge personal-data JSON from **Settings → Personal data**. See the [deployment guide](docs/DEPLOYMENT.md) and [migration guide](docs/MIGRATION.md).
@@ -58,7 +57,7 @@ Both editions export, preview and merge personal-data JSON from **Settings → P
 | Full (frontend + backend) | Cloudflare Worker + D1 | Yes | Worker serves the frontend and `/api`; D1 stores accounts, history, quotas and settings |
 | Full (frontend + backend) | Docker Server | Yes | Frontend, API and persistent SQLite volume |
 
-Cloudflare Pages is for the static Personal edition only and has no backend. Use Cloudflare Worker + D1 or Docker Server for login, invitations, cloud history, quotas or browser extension pairing.
+Cloudflare Pages is for the static Personal edition only and has no backend. Use Cloudflare Worker + D1 or Docker Server for login, invitations, cloud history or quotas.
 
 You can also have an AI agent follow these steps: Vercel's [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills), [Cloudflare Skills](https://github.com/cloudflare/skills), and GitHub's [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent). Review the commands and permissions an agent proposes before running them.
 
@@ -94,15 +93,9 @@ Images and PDFs share the single active provider in **Settings → OCR service**
 
 Available strategies are OCR API only, OCR API with AI fallback and OCR API plus AI cross-check. Without an OCR API, TransStack uses a vision-capable AI model, then local Tesseract if neither cloud route is available. Server keys are encrypted and can be connection-tested; Local settings stay in browser IndexedDB.
 
-### Browser extension
+### Companion browser extension
 
-The desktop Chrome, Edge and Firefox extension is version `0.7.7`, matching the server. It opens a skippable guide on first installation. Try the offline bilingual example, pair a Server instance, then start your first webpage translation. The popup and settings can reopen the guide. The extension also supports selection translation, term lookup, vocabulary, site preferences and the website’s PDF workbench.
-
-```sh
-npm run build:extension
-```
-
-Outputs go to `dist-extensions/`. See [store submission notes](docs/STORE_SUBMISSION.md) and the [extension guide](docs/EXTENSION.md).
+TransStack has a companion browser extension. Download it from {{STORE_NAME}}: {{STORE_URL}}.
 
 ### Local preview
 
@@ -120,8 +113,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.7.7`
-- Personal: `ghcr.io/atomic994/transstack-local:0.7.7`
+- Server: `ghcr.io/atomic994/transstack:0.7.8`
+- Personal: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### Personal edition
 
@@ -152,7 +145,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.7.7` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.7.8` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 
@@ -169,7 +162,7 @@ Use HTTPS for public or LAN access and match `PUBLIC_ORIGIN` to the browser URL.
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Personal, static)
 
-Cloudflare Pages hosts static files only. It has no `/api`, D1, login, accounts, invitations, cloud history, quotas or extension pairing. Model settings, history, favorites, vocabulary and glossaries stay in the current browser.
+Cloudflare Pages hosts static files only. It has no `/api`, D1, login, accounts, invitations, cloud history or quotas. Model settings, history, favorites, vocabulary and glossaries stay in the current browser.
 
 1. Fork the repository to your GitHub account (or use your own Git repository) and open the Cloudflare Dashboard.
 2. Go to **Workers & Pages → Create → Pages → Connect to Git**, authorize GitHub and select TransStack.
@@ -192,7 +185,7 @@ Run `npx wrangler login` first and replace `--project-name` with the Pages proje
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1 (Full edition, with backend)
 
-This is the only Cloudflare route with a backend. One Worker serves `dist/` and `/api`; D1 stores accounts, invitations, history, favorites, vocabulary, glossaries, quotas and settings, and enables browser extension pairing.
+This is the only Cloudflare route with a backend. One Worker serves `dist/` and `/api`; D1 stores accounts, invitations, history, favorites, vocabulary, glossaries, quotas and settings.
 
 The configuration is in `wrangler.jsonc`, with Worker name `transstack`:
 
@@ -231,7 +224,7 @@ Vercel builds the static Personal edition only. The repository's `vercel.json` s
 3. Deploy and open the HTTPS URL.
 4. Configure a model endpoint and session key in **Settings → Translation preferences**.
 
-Each origin has separate browser storage. A Vercel deployment has no `/api`, login, invitations, cloud history, quotas or extension pairing; use Cloudflare Worker + D1 or Docker Server for those. To attach an external backend, follow the Vercel rewrites setup in the [deployment guide](docs/DEPLOYMENT.md#vercel).
+Each origin has separate browser storage. A Vercel deployment has no `/api`, login, invitations, cloud history or quotas; use Cloudflare Worker + D1 or Docker Server for those. To attach an external backend, follow the Vercel rewrites setup in the [deployment guide](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
 ## GitHub Pages (Personal, static)
@@ -242,7 +235,7 @@ GitHub Pages also publishes the static Personal frontend only:
 2. Run **Actions → Deploy TransStack personal demo → Run workflow** on `main`.
 3. After `build` and `deploy`, open `https://<owner>.github.io/TransStack/`.
 
-Use only synthetic data on the public demo. The Docker release workflow builds both the Server image (with backend) and the Personal image, but GitHub Pages itself does not run a backend. Use Cloudflare Worker + D1 or Docker Server for accounts, quotas or the extension. See [GitHub Pages deployment](docs/DEPLOYMENT.md#github-pages).
+Use only synthetic data on the public demo. The Docker release workflow builds both the Server image (with backend) and the Personal image, but GitHub Pages itself does not run a backend. Use Cloudflare Worker + D1 or Docker Server for accounts or quotas. See [GitHub Pages deployment](docs/DEPLOYMENT.md#github-pages).
 
 ## References and license
 

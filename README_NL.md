@@ -43,7 +43,6 @@ TransStack is een AI-vertaalwerkruimte voor meerdere modellen, gebaseerd op het 
 | Geschiedenis, favorieten, woordenschat, glossarium | IndexedDB in de huidige browser | SQLite of D1, gesynchroniseerd tussen apparaten |
 | Gebruiksstatistieken en cloudgeschiedenis | Geen rapportage op de server | Gebruiksstatistieken; cloudgeschiedenis kan worden uitgeschakeld |
 | Tekst, OCR, PDF, vergelijking en AI-woordenboek | Ondersteund | Ondersteund |
-| Browserextensie | Niet beschikbaar | Koppeling, selectietools, artikelvertaling en PDF-ingang |
 | Implementatie | Docker Local, Cloudflare Pages, Vercel of GitHub Pages (zonder backend) | Docker Server of Cloudflare Worker + D1 (met backend) |
 
 Beide edities exporteren, bekijken en voegen persoonlijke JSON-gegevens samen via **Instellingen → Persoonlijke gegevens**. Zie de [implementatiegids](docs/DEPLOYMENT.md) en de [migratiegids](docs/MIGRATION.md).
@@ -57,7 +56,7 @@ Beide edities exporteren, bekijken en voegen persoonlijke JSON-gegevens samen vi
 | Volledig (frontend + backend) | Cloudflare Worker + D1 | Ja | Worker levert frontend en `/api`; D1 slaat accounts, geschiedenis, quota en instellingen op |
 | Volledig (frontend + backend) | Docker Server | Ja | Frontend, API en permanente SQLite-volume |
 
-Cloudflare Pages is alleen voor de statische Persoonlijke editie en heeft geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor login, uitnodigingen, cloudgeschiedenis, quota of koppeling van de browserextensie.
+Cloudflare Pages is alleen voor de statische Persoonlijke editie en heeft geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor login, uitnodigingen, cloudgeschiedenis of quota.
 
 Je kunt ook een AI-agent deze stappen laten volgen: Vercels [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills), [Cloudflare Skills](https://github.com/cloudflare/skills) en GitHubs [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent). Controleer de voorgestelde opdrachten en machtigingen voordat je ze uitvoert.
 
@@ -94,13 +93,7 @@ Beschikbare strategieën zijn alleen OCR-API, OCR-API met AI-fallback en OCR-API
 
 ### Browserextensie
 
-De extensie heeft versie `0.7.7`, gelijk aan de server. Ze biedt handmatig vertalen, selectievertaling via contextmenu, sneltoetsen of een knop per tabblad, termen zoeken, opslaan in woordenschat, tweetalige artikelvertaling, sitevoorkeuren en een vaste ingang naar de PDF-werkruimte van de website. Ondersteunt desktop-Chrome, Edge en Firefox:
-
-```sh
-npm run build:extension
-```
-
-Uitvoer gaat naar `dist-extensions/`. Zie de [store-indieningsnotities](docs/STORE_SUBMISSION.md) en de [extensiegids](docs/EXTENSION.md).
+TransStack heeft een bijbehorende browserextensie. Download deze via {{STORE_NAME}}: {{STORE_URL}}.
 
 ### Lokale voorbeeldweergave
 
@@ -119,8 +112,8 @@ Open `http://localhost:8687/login` met `admin` / `password`. De voorbeeldweergav
 
 De images ondersteunen Linux `amd64` en `arm64` op poort `8687`. Releases werken de versietag en `latest` bij:
 
-- Server: `ghcr.io/atomic994/transstack:0.7.7`
-- Persoonlijk: `ghcr.io/atomic994/transstack-local:0.7.7`
+- Server: `ghcr.io/atomic994/transstack:0.7.8`
+- Persoonlijk: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### Persoonlijke editie
 
@@ -151,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.7.7` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
+Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.7.8` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start de dienst en lees het gegenereerde tijdelijke beheerderswachtwoord:
 
@@ -168,7 +161,7 @@ Gebruik HTTPS voor openbare of LAN-toegang en stem `PUBLIC_ORIGIN` af op de brow
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Persoonlijk, statisch)
 
-Cloudflare Pages host alleen statische bestanden. Het heeft geen `/api`, D1, login, accounts, uitnodigingen, cloudgeschiedenis, quota of extensiekoppeling. Modelinstellingen, geschiedenis, favorieten, woordenschat en glossaria blijven in de huidige browser.
+Cloudflare Pages host alleen statische bestanden. Het heeft geen `/api`, D1, login, accounts, uitnodigingen, cloudgeschiedenis of quota. Modelinstellingen, geschiedenis, favorieten, woordenschat en glossaria blijven in de huidige browser.
 
 1. Fork de repository naar je GitHub-account (of gebruik je eigen Git-repository) en open het Cloudflare-dashboard.
 2. Ga naar **Workers & Pages → Create → Pages → Connect to Git**, autoriseer GitHub en selecteer TransStack.
@@ -191,7 +184,7 @@ Voer eerst `npx wrangler login` uit en vervang `--project-name` door het Pages-p
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1 (Volledige editie, met backend)
 
-Dit is de enige Cloudflare-route met een backend. Eén Worker levert `dist/` en `/api`; D1 slaat accounts, uitnodigingen, geschiedenis, favorieten, woordenschat, glossaria, quota en instellingen op en maakt koppeling van de browserextensie mogelijk.
+Dit is de enige Cloudflare-route met een backend. Eén Worker levert `dist/` en `/api`; D1 slaat accounts, uitnodigingen, geschiedenis, favorieten, woordenschat, glossaria, quota en instellingen op.
 
 De configuratie staat in `wrangler.jsonc`, met Worker-naam `transstack`:
 
@@ -230,7 +223,7 @@ Vercel bouwt alleen de statische Persoonlijke editie. Het bestand `vercel.json` 
 3. Implementeer en open de HTTPS-URL.
 4. Configureer een model-endpoint en sessiesleutel in **Instellingen → Vertaalvoorkeuren**.
 
-Elke origin heeft aparte browseropslag. Een Vercel-implementatie heeft geen `/api`, login, uitnodigingen, cloudgeschiedenis, quota of extensiekoppeling; gebruik daarvoor Cloudflare Worker + D1 of Docker Server. Volg voor een extern backend de Vercel-rewrites-instelling in de [implementatiegids](docs/DEPLOYMENT.md#vercel).
+Elke origin heeft aparte browseropslag. Een Vercel-implementatie heeft geen `/api`, login, uitnodigingen, cloudgeschiedenis of quota; gebruik daarvoor Cloudflare Worker + D1 of Docker Server. Volg voor een extern backend de Vercel-rewrites-instelling in de [implementatiegids](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
 ## GitHub Pages (Persoonlijk, statisch)
@@ -241,7 +234,7 @@ GitHub Pages publiceert ook alleen de statische frontend van de Persoonlijke edi
 2. Voer **Actions → Deploy TransStack personal demo → Run workflow** uit op `main`.
 3. Open na `build` en `deploy` `https://<owner>.github.io/TransStack/`.
 
-Gebruik alleen synthetische gegevens in de openbare demo. De Docker-releaseworkflow bouwt zowel de Server-image (met backend) als de Persoonlijke image, maar GitHub Pages zelf draait geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor accounts, quota of de extensie. Zie [GitHub Pages-implementatie](docs/DEPLOYMENT.md#github-pages).
+Gebruik alleen synthetische gegevens in de openbare demo. De Docker-releaseworkflow bouwt zowel de Server-image (met backend) als de Persoonlijke image, maar GitHub Pages zelf draait geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor accounts of quota. Zie [GitHub Pages-implementatie](docs/DEPLOYMENT.md#github-pages).
 
 ## Referenties en licentie
 

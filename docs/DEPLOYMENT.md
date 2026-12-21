@@ -151,7 +151,7 @@ npm run dev:worker
 
 本地 Wrangler 默认同一站点提供 SPA 和 API。纯前端 Vite 开发时可另开终端执行 `npm run dev:api`，在 `.env.local` 设 `PUBLIC_ORIGIN=http://localhost:5170` 和 `PROVIDER_MASTER_KEY`，再执行 `npm run dev`。
 
-`v0.5.1` 新增 `0008_admin_setup.sql`。Workers 的 `DB` 绑定使用 D1，并以 `ASSETS` 绑定提供编译后的 `dist/`。`npx wrangler deploy --dry-run` 可校验构建产物与绑定。正式环境请设置该实例的 `PUBLIC_ORIGIN`，浏览器扩展按同一 origin 配对。扩展的安装和回滚见 [网页翻译扩展](EXTENSION.md)。
+`v0.5.1` 新增 `0008_admin_setup.sql`。Workers 的 `DB` 绑定使用 D1，并以 `ASSETS` 绑定提供编译后的 `dist/`。`npx wrangler deploy --dry-run` 可校验构建产物与绑定。正式环境请设置该实例的 `PUBLIC_ORIGIN`，配套插件按同一 origin 配对。
 
 生产默认配置可直接运行 `npm run build && npm run deploy`。`npm run deploy` 会先执行 `wrangler d1 migrations apply DB --remote`，再执行 `wrangler deploy`。使用 Cloudflare Workers Builds 时，将 Deploy command 设为 `npm run deploy`，并在构建 API Token 中授予 `Account → D1 → Edit` 权限。
 
@@ -326,7 +326,7 @@ TRANSSTACK_PAGES_BASE=/TransStack/ npm run build:local
 
 CI 执行 lint、构建、单元测试、双运行时集成、Wrangler 本地迁移、dry-run、Playwright 和 Compose 构建。
 
-发布版本时，在 `main` 同步更新 `package.json`、`package-lock.json`、`extension/version.json` 和文档中的固定版本示例，并新增 `docs/releases/vX.Y.Z.md`。Compose 与 `.env.example` 默认保持 `latest`；需要固定部署版本时，在 `.env` 设置 `TRANSSTACK_VERSION` 或 `TRANSSTACK_LOCAL_VERSION`。提交并推送后，创建与 `package.json` 一致的 `vMAJOR.MINOR.PATCH` 标签并推送；标签会触发镜像构建和烟测。镜像与烟测通过后，在同名 [GitHub Release](https://github.com/Atomic994/TransStack/releases) 使用发布说明创建版本发布。补写旧版本时选择已有标签。
+发布版本时，在 `main` 同步更新 `package.json`、`package-lock.json` 和文档中的固定版本示例，并新增 `docs/releases/vX.Y.Z.md`。Compose 与 `.env.example` 默认保持 `latest`；需要固定部署版本时，在 `.env` 设置 `TRANSSTACK_VERSION` 或 `TRANSSTACK_LOCAL_VERSION`。提交并推送后，创建与 `package.json` 一致的 `vMAJOR.MINOR.PATCH` 标签并推送；标签会触发镜像构建和烟测。镜像与烟测通过后，在同名 [GitHub Release](https://github.com/Atomic994/TransStack/releases) 使用发布说明创建版本发布。补写旧版本时选择已有标签。
 
 下一次经授权的版本标签会触发 **Publish TransStack Docker image**。服务器镜像沿用 `ghcr.io/<owner>/transstack:<version>`，个人版使用独立的 `ghcr.io/<owner>/transstack-local:<version>`。两者都检查 Linux `amd64` 与 `arm64` 清单，并在各自架构的 GitHub runner 上启动 Compose 烟测。发布使用仓库的 `GITHUB_TOKEN` 及作业的 `packages: write` 权限。GHCR 新包首次发布后由包管理员检查可见性。
 

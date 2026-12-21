@@ -43,7 +43,6 @@ TransStack es un espacio de trabajo de traducción con IA multimodelo basado en 
 | Historial, favoritos, vocabulario, glosario | IndexedDB en el navegador actual | SQLite o D1, sincronizado entre dispositivos |
 | Estadísticas de uso e historial en la nube | Sin informes del servidor | Estadísticas de uso; el historial en la nube se puede desactivar |
 | Texto, OCR, PDF, comparación y diccionario de IA | Compatible | Compatible |
-| Extensión del navegador | No disponible | Emparejamiento, herramientas de selección, traducción de artículos y entrada a PDF |
 | Despliegue | Docker Local, Cloudflare Pages, Vercel o GitHub Pages (sin backend) | Docker Server o Cloudflare Worker + D1 (con backend) |
 
 Ambas ediciones exportan, previsualizan y combinan el JSON de datos personales desde **Configuración → Datos personales**. Consulta la [guía de despliegue](docs/DEPLOYMENT.md) y la [guía de migración](docs/MIGRATION.md).
@@ -57,7 +56,7 @@ Ambas ediciones exportan, previsualizan y combinan el JSON de datos personales d
 | Completa (frontend + backend) | Cloudflare Worker + D1 | Sí | El Worker sirve el frontend y `/api`; D1 guarda cuentas, historial, cuotas y configuración |
 | Completa (frontend + backend) | Docker Server | Sí | Frontend, API y volumen SQLite persistente |
 
-Cloudflare Pages es solo para la edición Personal estática y no tiene backend. Usa Cloudflare Worker + D1 o Docker Server si necesitas inicio de sesión, invitaciones, historial en la nube, cuotas o emparejamiento de la extensión del navegador.
+Cloudflare Pages es solo para la edición Personal estática y no tiene backend. Usa Cloudflare Worker + D1 o Docker Server si necesitas inicio de sesión, invitaciones, historial en la nube o cuotas.
 
 También puedes pedirle a un agente de IA que siga estos pasos: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) de Vercel, [Cloudflare Skills](https://github.com/cloudflare/skills) y el [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) de GitHub. Revisa los comandos y permisos que proponga el agente antes de ejecutarlos.
 
@@ -92,15 +91,9 @@ Las imágenes y los PDF comparten el único proveedor activo en **Configuración
 
 Las estrategias disponibles son solo API de OCR, API de OCR con respaldo de IA y API de OCR con verificación cruzada de IA. Sin una API de OCR, TransStack utiliza un modelo de IA con capacidad de visión y, si ninguna ruta en la nube está disponible, Tesseract local. Las claves del servidor se cifran y se pueden probar las conexiones; la configuración Local permanece en IndexedDB del navegador.
 
-### Extensión del navegador
+### Extensión de navegador
 
-La extensión tiene la versión `0.7.7`, igual que el servidor. Ofrece traducción manual, traducción de selección mediante menú contextual, atajos o botón por pestaña, búsqueda de términos, guardado en vocabulario, traducción bilingüe de artículos, preferencias por sitio y acceso fijo al área de PDF del sitio. Compatible con Chrome, Edge y Firefox de escritorio:
-
-```sh
-npm run build:extension
-```
-
-La salida se genera en `dist-extensions/`. Consulta las [notas de envío a la tienda](docs/STORE_SUBMISSION.md) y la [guía de la extensión](docs/EXTENSION.md).
+TransStack dispone de una extensión de navegador complementaria. Descárgala en {{STORE_NAME}}: {{STORE_URL}}.
 
 ### Vista previa local
 
@@ -119,8 +112,8 @@ Abre `http://localhost:8687/login` con `admin` / `password`. La vista previa usa
 
 Las imágenes admiten Linux `amd64` y `arm64` en el puerto `8687`. Las versiones actualizan la etiqueta de versión y `latest`:
 
-- Servidor: `ghcr.io/atomic994/transstack:0.7.7`
-- Personal: `ghcr.io/atomic994/transstack-local:0.7.7`
+- Servidor: `ghcr.io/atomic994/transstack:0.7.8`
+- Personal: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### Edición personal
 
@@ -151,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Valores clave de `.env`: `TRANSSTACK_VERSION=latest` (`0.7.7` para fijar una versión), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` y `ALLOWED_PRIVATE_UPSTREAMS` opcional.
+Valores clave de `.env`: `TRANSSTACK_VERSION=latest` (`0.7.8` para fijar una versión), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` y `ALLOWED_PRIVATE_UPSTREAMS` opcional.
 
 Inicia el servicio y lee la contraseña temporal del administrador generada:
 
@@ -168,7 +161,7 @@ Usa HTTPS para acceso público o en LAN y haz coincidir `PUBLIC_ORIGIN` con la U
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Personal, estática)
 
-Cloudflare Pages solo aloja archivos estáticos. No tiene `/api`, D1, inicio de sesión, cuentas, invitaciones, historial en la nube, cuotas ni emparejamiento de la extensión. La configuración de modelos, el historial, los favoritos, el vocabulario y los glosarios permanecen en el navegador actual.
+Cloudflare Pages solo aloja archivos estáticos. No tiene `/api`, D1, inicio de sesión, cuentas, invitaciones, historial en la nube ni cuotas. La configuración de modelos, el historial, los favoritos, el vocabulario y los glosarios permanecen en el navegador actual.
 
 1. Haz un fork del repositorio en tu cuenta de GitHub (o usa tu propio repositorio Git) y abre el panel de Cloudflare.
 2. Ve a **Workers & Pages → Create → Pages → Connect to Git**, autoriza GitHub y selecciona TransStack.
@@ -191,7 +184,7 @@ Ejecuta primero `npx wrangler login` y sustituye `--project-name` por el proyect
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1 (Edición completa, con backend)
 
-Esta es la única ruta de Cloudflare con backend. Un solo Worker sirve `dist/` y `/api`; D1 guarda cuentas, invitaciones, historial, favoritos, vocabulario, glosarios, cuotas y configuración, y habilita el emparejamiento de la extensión del navegador.
+Esta es la única ruta de Cloudflare con backend. Un solo Worker sirve `dist/` y `/api`; D1 guarda cuentas, invitaciones, historial, favoritos, vocabulario, glosarios, cuotas y configuración.
 
 La configuración está en `wrangler.jsonc`, con el nombre de Worker `transstack`:
 
@@ -230,7 +223,7 @@ Vercel solo compila la edición Personal estática. El archivo `vercel.json` del
 3. Despliega y abre la URL HTTPS.
 4. Configura un endpoint de modelo y una clave de sesión en **Configuración → Preferencias de traducción**.
 
-Cada origen tiene almacenamiento de navegador independiente. Un despliegue en Vercel no incluye `/api`, inicio de sesión, invitaciones, historial en la nube, cuotas ni emparejamiento de la extensión; para eso usa Cloudflare Worker + D1 o Docker Server. Si quieres conectar un backend externo, sigue la configuración de rewrites de Vercel en la [guía de despliegue](docs/DEPLOYMENT.md#vercel).
+Cada origen tiene almacenamiento de navegador independiente. Un despliegue en Vercel no incluye `/api`, inicio de sesión, invitaciones, historial en la nube ni cuotas; para eso usa Cloudflare Worker + D1 o Docker Server. Si quieres conectar un backend externo, sigue la configuración de rewrites de Vercel en la [guía de despliegue](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
 ## GitHub Pages (Personal, estática)
@@ -241,7 +234,7 @@ GitHub Pages también publica solo el frontend estático de la edición Personal
 2. Ejecuta **Actions → Deploy TransStack personal demo → Run workflow** en `main`.
 3. Después de `build` y `deploy`, abre `https://<owner>.github.io/TransStack/`.
 
-Usa solo datos sintéticos en la demostración pública. El flujo de trabajo de publicación de Docker compila tanto la imagen Server (con backend) como la imagen Personal, pero GitHub Pages no ejecuta un backend. Usa Cloudflare Worker + D1 o Docker Server para cuentas, cuotas o la extensión. Consulta [despliegue en GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+Usa solo datos sintéticos en la demostración pública. El flujo de trabajo de publicación de Docker compila tanto la imagen Server (con backend) como la imagen Personal, pero GitHub Pages no ejecuta un backend. Usa Cloudflare Worker + D1 o Docker Server para cuentas o cuotas. Consulta [despliegue en GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## Referencias y licencia
 

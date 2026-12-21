@@ -43,7 +43,6 @@ TransStack एक बहु-मॉडल AI अनुवाद कार्य�
 | इतिहास, पसंदीदा, शब्दावली, शब्दकोश | वर्तमान ब्राउज़र में IndexedDB | SQLite या D1, उपकरणों के बीच सिंक |
 | उपयोग रिपोर्ट और क्लाउड इतिहास | सर्वर-साइड रिपोर्ट नहीं | उपयोग आँकड़े; क्लाउड इतिहास बंद किया जा सकता है |
 | टेक्स्ट, OCR, PDF, तुलना और AI शब्दकोश | समर्थित | समर्थित |
-| ब्राउज़र एक्सटेंशन | उपलब्ध नहीं | पेयरिंग, चयन उपकरण, लेख अनुवाद और PDF प्रवेश |
 | परिनियोजन | Docker Local, Cloudflare Pages, Vercel या GitHub Pages (कोई बैकएंड नहीं) | Docker Server या Cloudflare Worker + D1 (बैकएंड सहित) |
 
 दोनों संस्करण **सेटिंग्स → व्यक्तिगत डेटा** से व्यक्तिगत डेटा JSON निर्यात, पूर्वावलोकन और मर्ज कर सकते हैं। [परिनियोजन गाइड](docs/DEPLOYMENT.md) और [माइग्रेशन गाइड](docs/MIGRATION.md) देखें।
@@ -57,7 +56,7 @@ TransStack एक बहु-मॉडल AI अनुवाद कार्य�
 | पूर्ण (फ्रंटएंड + बैकएंड) | Cloudflare Worker + D1 | हाँ | Worker फ्रंटएंड और `/api` परोसता है; D1 खाते, इतिहास, कोटा और सेटिंग्स रखता है |
 | पूर्ण (फ्रंटएंड + बैकएंड) | Docker Server | हाँ | फ्रंटएंड, API और स्थायी SQLite वॉल्यूम |
 
-Cloudflare Pages केवल स्थिर व्यक्तिगत संस्करण के लिए है और इसका कोई बैकएंड नहीं है। लॉगिन, आमंत्रण, क्लाउड इतिहास, कोटा या ब्राउज़र एक्सटेंशन पेयरिंग के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें।
+Cloudflare Pages केवल स्थिर व्यक्तिगत संस्करण के लिए है और इसका कोई बैकएंड नहीं है। लॉगिन, आमंत्रण, क्लाउड इतिहास या कोटा के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें।
 
 आप किसी AI एजेंट से ये चरण पूरे करने के लिए भी कह सकते हैं: Vercel का [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills), [Cloudflare Skills](https://github.com/cloudflare/skills), और GitHub का [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)। चलाने से पहले एजेंट द्वारा सुझाए गए कमांड और अनुमतियों की समीक्षा करें।
 
@@ -94,13 +93,7 @@ OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini औ
 
 ### ब्राउज़र एक्सटेंशन
 
-एक्सटेंशन का संस्करण `0.7.7` है, जो सर्वर के समान है। यह मैन्युअल अनुवाद, कॉन्टेक्स्ट मेनू, शॉर्टकट या प्रति-टैब बटन से चयन अनुवाद, शब्द खोज, शब्दावली में सहेजना, द्विभाषी लेख अनुवाद, साइट प्राथमिकताएँ और वेबसाइट के PDF कार्यक्षेत्र तक स्थिर पहुँच देता है। यह डेस्कटॉप Chrome, Edge और Firefox का समर्थन करता है:
-
-```sh
-npm run build:extension
-```
-
-आउटपुट `dist-extensions/` में जाता है। [स्टोर सबमिशन नोट्स](docs/STORE_SUBMISSION.md) और [एक्सटेंशन गाइड](docs/EXTENSION.md) देखें।
+TransStack के साथ एक सहायक ब्राउज़र एक्सटेंशन है। इसे {{STORE_NAME}} से डाउनलोड करें: {{STORE_URL}}।
 
 ### स्थानीय पूर्वावलोकन
 
@@ -119,8 +112,8 @@ npm run preview:local
 
 इमेज Linux `amd64` और `arm64` तथा पोर्ट `8687` का समर्थन करती हैं। रिलीज़ संस्करण टैग और `latest` अपडेट करती हैं:
 
-- सर्वर: `ghcr.io/atomic994/transstack:0.7.7`
-- व्यक्तिगत: `ghcr.io/atomic994/transstack-local:0.7.7`
+- सर्वर: `ghcr.io/atomic994/transstack:0.7.8`
+- व्यक्तिगत: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### व्यक्तिगत संस्करण
 
@@ -151,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.7.7`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
+मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.7.8`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
 
 सेवा शुरू करें और बना हुआ अस्थायी प्रशासक पासवर्ड पढ़ें:
 
@@ -168,7 +161,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (व्यक्तिगत, स्थिर)
 
-Cloudflare Pages केवल स्थिर फ़ाइलें होस्ट करता है। इसमें `/api`, D1, लॉगिन, खाते, आमंत्रण, क्लाउड इतिहास, कोटा या एक्सटेंशन पेयरिंग नहीं होती। मॉडल सेटिंग्स, इतिहास, पसंदीदा, शब्दावली और शब्दकोश वर्तमान ब्राउज़र में ही रहते हैं।
+Cloudflare Pages केवल स्थिर फ़ाइलें होस्ट करता है। इसमें `/api`, D1, लॉगिन, खाते, आमंत्रण, क्लाउड इतिहास या कोटा नहीं होती। मॉडल सेटिंग्स, इतिहास, पसंदीदा, शब्दावली और शब्दकोश वर्तमान ब्राउज़र में ही रहते हैं।
 
 1. रिपॉज़िटरी को अपने GitHub खाते में फ़ोर्क करें (या अपनी Git रिपॉज़िटरी उपयोग करें) और Cloudflare डैशबोर्ड खोलें।
 2. **Workers & Pages → Create → Pages → Connect to Git** पर जाएँ, GitHub को अधिकृत करें और TransStack चुनें।
@@ -191,7 +184,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1 (पूर्ण संस्करण, बैकएंड सहित)
 
-Cloudflare का यह एकमात्र रास्ता है जिसमें बैकएंड है। एक Worker `dist/` और `/api` परोसता है; D1 खाते, आमंत्रण, इतिहास, पसंदीदा, शब्दावली, शब्दकोश, कोटा और सेटिंग्स रखता है और ब्राउज़र एक्सटेंशन पेयरिंग सक्षम करता है।
+Cloudflare का यह एकमात्र रास्ता है जिसमें बैकएंड है। एक Worker `dist/` और `/api` परोसता है; D1 खाते, आमंत्रण, इतिहास, पसंदीदा, शब्दावली, शब्दकोश, कोटा और सेटिंग्स रखता है।
 
 कॉन्फ़िगरेशन `wrangler.jsonc` में है, Worker नाम `transstack` है:
 
@@ -230,7 +223,7 @@ Vercel केवल स्थिर व्यक्तिगत संस्क�
 3. परिनियोजित करें और HTTPS URL खोलें।
 4. **सेटिंग्स → अनुवाद प्राथमिकताएँ** में मॉडल एंडपॉइंट और सत्र कुंजी कॉन्फ़िगर करें।
 
-हर ओरिजिन का ब्राउज़र स्टोरेज अलग होता है। Vercel परिनियोजन में `/api`, लॉगिन, आमंत्रण, क्लाउड इतिहास, कोटा या एक्सटेंशन पेयरिंग नहीं होती; इनके लिए Cloudflare Worker + D1 या Docker Server उपयोग करें। बाहरी बैकएंड जोड़ने के लिए [परिनियोजन गाइड](docs/DEPLOYMENT.md#vercel) में Vercel rewrites सेटअप का पालन करें।
+हर ओरिजिन का ब्राउज़र स्टोरेज अलग होता है। Vercel परिनियोजन में `/api`, लॉगिन, आमंत्रण, क्लाउड इतिहास या कोटा नहीं होती; इनके लिए Cloudflare Worker + D1 या Docker Server उपयोग करें। बाहरी बैकएंड जोड़ने के लिए [परिनियोजन गाइड](docs/DEPLOYMENT.md#vercel) में Vercel rewrites सेटअप का पालन करें।
 
 <a id="github-pages"></a>
 ## GitHub Pages (व्यक्तिगत, स्थिर)
@@ -241,7 +234,7 @@ GitHub Pages भी केवल व्यक्तिगत संस्कर�
 2. `main` पर **Actions → Deploy TransStack personal demo → Run workflow** चलाएँ।
 3. `build` और `deploy` के बाद `https://<owner>.github.io/TransStack/` खोलें।
 
-सार्वजनिक डेमो पर केवल कृत्रिम डेटा उपयोग करें। Docker रिलीज़ वर्कफ़्लो Server इमेज (बैकएंड सहित) और Personal इमेज दोनों बनाता है, लेकिन GitHub Pages स्वयं कोई बैकएंड नहीं चलाता। खातों, कोटा या एक्सटेंशन के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें। [GitHub Pages परिनियोजन](docs/DEPLOYMENT.md#github-pages) देखें।
+सार्वजनिक डेमो पर केवल कृत्रिम डेटा उपयोग करें। Docker रिलीज़ वर्कफ़्लो Server इमेज (बैकएंड सहित) और Personal इमेज दोनों बनाता है, लेकिन GitHub Pages स्वयं कोई बैकएंड नहीं चलाता। खातों या कोटा के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें। [GitHub Pages परिनियोजन](docs/DEPLOYMENT.md#github-pages) देखें।
 
 ## संदर्भ और लाइसेंस
 

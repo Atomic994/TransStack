@@ -43,7 +43,6 @@
 | السجل والمفضلة والمفردات والمسرد | IndexedDB في المتصفح الحالي | SQLite أو D1، مع مزامنة بين الأجهزة |
 | إحصاءات الاستخدام وسجل السحابة | لا توجد تقارير من الخادم | إحصاءات استخدام؛ يمكن تعطيل سجل السحابة |
 | النص وOCR وPDF ومقارنة النماذج والقاموس الذكي | مدعوم | مدعوم |
-| إضافة المتصفح | غير متاحة | الاقتران وأدوات التحديد وترجمة المقالات والوصول إلى PDF |
 | النشر | Docker Local أو Cloudflare Pages أو Vercel أو GitHub Pages (بلا خادم خلفي) | Docker Server أو Cloudflare Worker + D1 (مع خادم خلفي) |
 
 يستطيع كلا الإصدارين تصدير بيانات JSON الشخصية ومعاينتها ودمجها من **الإعدادات ← البيانات الشخصية**. راجع [دليل النشر](docs/DEPLOYMENT.md) و[دليل الترحيل](docs/MIGRATION.md).
@@ -57,7 +56,7 @@
 | الكاملة (واجهة أمامية + خادم خلفي) | Cloudflare Worker + D1 | يوجد | يقدّم Worker الواجهة الأمامية و`/api`، ويخزّن D1 الحسابات والسجل والحصص والإعدادات |
 | الكاملة (واجهة أمامية + خادم خلفي) | Docker Server | يوجد | واجهة أمامية وAPI وحجم SQLite دائم |
 
-‏Cloudflare Pages مخصّص للإصدار الشخصي الثابت فقط ولا يحتوي على خادم خلفي. استخدم Cloudflare Worker + D1 أو Docker Server لتسجيل الدخول والدعوات وسجل السحابة والحصص أو اقتران إضافة المتصفح.
+‏Cloudflare Pages مخصّص للإصدار الشخصي الثابت فقط ولا يحتوي على خادم خلفي. استخدم Cloudflare Worker + D1 أو Docker Server لتسجيل الدخول والدعوات وسجل السحابة والحصص.
 
 يمكنك أيضًا أن تطلب من وكيل ذكاء اصطناعي اتباع هذه الخطوات: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) من Vercel، و[Cloudflare Skills](https://github.com/cloudflare/skills)، و[Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) من GitHub. راجع الأوامر والصلاحيات التي يقترحها الوكيل قبل تنفيذها.
 
@@ -94,13 +93,7 @@
 
 ### إضافة المتصفح
 
-إصدار الإضافة هو `0.7.7`، مطابق للخادم. وتوفّر الترجمة اليدوية، وترجمة التحديد عبر قائمة السياق أو الاختصارات أو زر لكل علامة تبويب، والبحث عن المصطلحات، والحفظ في المفردات، وترجمة المقالات ثنائية اللغة، وتفضيلات كل موقع، ومدخلًا ثابتًا إلى مساحة عمل PDF في الموقع. وهي تدعم Chrome وEdge وFirefox على سطح المكتب:
-
-```sh
-npm run build:extension
-```
-
-تذهب المخرجات إلى `dist-extensions/`. راجع [ملاحظات إرسال المتجر](docs/STORE_SUBMISSION.md) و[دليل الإضافة](docs/EXTENSION.md).
+يتوفر لـ TransStack امتداد متصفح مرافق. نزّله من {{STORE_NAME}}: {{STORE_URL}}.
 
 ### المعاينة المحلية
 
@@ -119,8 +112,8 @@ npm run preview:local
 
 تدعم الصور Linux ‏`amd64` و`arm64` على المنفذ `8687`. وتحدّث الإصدارات وسم الإصدار و`latest`:
 
-- الخادم: `ghcr.io/atomic994/transstack:0.7.7`
-- الشخصي: `ghcr.io/atomic994/transstack-local:0.7.7`
+- الخادم: `ghcr.io/atomic994/transstack:0.7.8`
+- الشخصي: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### النسخة الشخصية
 
@@ -151,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.7.7` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
+أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.7.8` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
 
 شغّل الخدمة واقرأ كلمة مرور المسؤول المؤقتة المُنشأة:
 
@@ -168,7 +161,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (الشخصية، ثابتة)
 
-يستضيف Cloudflare Pages الملفات الثابتة فقط. لا يحتوي على `/api` أو D1 أو تسجيل دخول أو حسابات أو دعوات أو سجل سحابي أو حصص أو اقتران للإضافة. تبقى إعدادات النماذج والسجل والمفضلة والمفردات والمسارد في المتصفح الحالي.
+يستضيف Cloudflare Pages الملفات الثابتة فقط. لا يحتوي على `/api` أو D1 أو تسجيل دخول أو حسابات أو دعوات أو سجل سحابي أو حصص. تبقى إعدادات النماذج والسجل والمفضلة والمفردات والمسارد في المتصفح الحالي.
 
 1. انسخ المستودع إلى حساب GitHub الخاص بك (أو استخدم مستودع Git خاصًا بك) وافتح لوحة تحكم Cloudflare.
 2. انتقل إلى **Workers & Pages → Create → Pages → Connect to Git**، وامنح GitHub الصلاحية واختر TransStack.
@@ -191,7 +184,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1 (النسخة الكاملة، مع خادم خلفي)
 
-هذا هو مسار Cloudflare الوحيد الذي يتضمّن خادمًا خلفيًا. يقدّم Worker واحد `dist/` و`/api`؛ ويخزّن D1 الحسابات والدعوات والسجل والمفضلة والمفردات والمسارد والحصص والإعدادات، ويتيح اقتران إضافة المتصفح.
+هذا هو مسار Cloudflare الوحيد الذي يتضمّن خادمًا خلفيًا. يقدّم Worker واحد `dist/` و`/api`؛ ويخزّن D1 الحسابات والدعوات والسجل والمفضلة والمفردات والمسارد والحصص والإعدادات.
 
 الإعدادات موجودة في `wrangler.jsonc`، واسم Worker هو `transstack`:
 
@@ -230,7 +223,7 @@ npm run dev:worker
 3. انشر المشروع وافتح عنوان HTTPS.
 4. اضبط نقطة نهاية النموذج ومفتاح الجلسة من **الإعدادات ← تفضيلات الترجمة**.
 
-لكل أصل تخزين متصفح منفصل. لا يتضمّن النشر على Vercel واجهة `/api` ولا تسجيل الدخول ولا الدعوات ولا السجل السحابي ولا الحصص ولا اقتران الإضافة؛ استخدم Cloudflare Worker + D1 أو Docker Server لذلك. لربط خادم خلفي خارجي اتبع إعداد rewrites في Vercel ضمن [دليل النشر](docs/DEPLOYMENT.md#vercel).
+لكل أصل تخزين متصفح منفصل. لا يتضمّن النشر على Vercel واجهة `/api` ولا تسجيل الدخول ولا الدعوات ولا السجل السحابي ولا الحصص؛ استخدم Cloudflare Worker + D1 أو Docker Server لذلك. لربط خادم خلفي خارجي اتبع إعداد rewrites في Vercel ضمن [دليل النشر](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
 ## GitHub Pages (الشخصية، ثابتة)
@@ -241,7 +234,7 @@ npm run dev:worker
 2. شغّل **Actions ← Deploy TransStack personal demo ← Run workflow** على الفرع `main`.
 3. بعد اكتمال `build` و`deploy` افتح `https://<owner>.github.io/TransStack/`.
 
-استخدم بيانات اصطناعية فقط في العرض التوضيحي العام. يبني سير عمل إصدار Docker صورة Server (مع خادم خلفي) وصورة Personal، لكن GitHub Pages نفسه لا يشغّل خادمًا خلفيًا. استخدم Cloudflare Worker + D1 أو Docker Server للحسابات والحصص أو الإضافة. راجع [النشر على GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+استخدم بيانات اصطناعية فقط في العرض التوضيحي العام. يبني سير عمل إصدار Docker صورة Server (مع خادم خلفي) وصورة Personal، لكن GitHub Pages نفسه لا يشغّل خادمًا خلفيًا. استخدم Cloudflare Worker + D1 أو Docker Server للحسابات والحصص. راجع [النشر على GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## المراجع والترخيص
 

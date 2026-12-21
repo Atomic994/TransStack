@@ -50,3 +50,29 @@ artifacts/
 
 # Local project memory (never commit or push)
 .memory/
+
+# Local-only browser extension (source, build tooling, tests, packages and store assets)
+/extension/
+/dist-extensions/
+/dist/store-release/
+/scripts/build-extension.ts
+/scripts/build-store-release.ts
+/scripts/generate-extension-icons.ts
+/scripts/store-assets.ts
+/scripts/store-content/
+/tests/extension/
+/tests/browser/extension_*.py
+/tests/browser/store_package_smoke.py
+/tests/extension-core.test.ts
+/tests/v10-core.test.ts
+/tests/fixtures/v10-ocr.png
+/docs/EXTENSION*.md
+/docs/STORE_SUBMISSION.md
+/docs/SOCIAL_ADAPTERS.md
+/docs/YOUTUBE_CAPTIONS.md
+/docs/CUSTOM_SITE_RULES.md
+/docs/screenshots/v5/
+/public/extension-demo.html
+/public/extension-demo.css
+*.crx
+*.xpi

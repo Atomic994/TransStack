@@ -1,15 +1,12 @@
 {
   "name": "translate",
   "private": true,
-  "version": "0.7.7",
+  "version": "0.7.8",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5170",
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
     "build:local": "tsc -b && vite build --mode personal",
-    "generate:extension-icons": "node --experimental-transform-types scripts/generate-extension-icons.ts",
-    "build:extension": "node --experimental-transform-types scripts/build-extension.ts",
-    "build:store": "node --experimental-transform-types scripts/build-store-release.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "preview:local": "node --experimental-transform-types tests/e2e/server.ts --preview",

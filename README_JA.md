@@ -43,7 +43,6 @@ TransStack は、MIT ライセンスの Poixe Translate プロジェクトをベ
 | 履歴、お気に入り、語彙、用語集 | 現在のブラウザの IndexedDB | SQLite または D1。端末間で同期 |
 | 使用状況レポートとクラウド履歴 | サーバー側レポートなし | 使用状況統計。クラウド履歴は無効にできます |
 | テキスト、OCR、PDF、モデル比較、AI 辞書 | 対応 | 対応 |
-| ブラウザ拡張機能 | 利用不可 | ペアリング、選択ツール、記事翻訳、PDF への入口 |
 | デプロイ | Docker Local、Cloudflare Pages、Vercel、GitHub Pages（バックエンドなし） | Docker Server または Cloudflare Worker + D1（バックエンドあり） |
 
 両エディションとも **設定 → 個人データ** から個人データ JSON のエクスポート、プレビュー、マージができます。[デプロイガイド](docs/DEPLOYMENT.md) と [移行ガイド](docs/MIGRATION.md) も参照してください。
@@ -57,7 +56,7 @@ TransStack は、MIT ライセンスの Poixe Translate プロジェクトをベ
 | 完全版（フロントエンド + バックエンド） | Cloudflare Worker + D1 | あり | Worker がフロントエンドと `/api` を提供し、D1 がアカウント、履歴、クォータ、設定を保存 |
 | 完全版（フロントエンド + バックエンド） | Docker Server | あり | フロントエンド、API、永続 SQLite ボリューム |
 
-Cloudflare Pages は静的個人版専用で、バックエンドはありません。ログイン、招待、クラウド履歴、クォータ、ブラウザ拡張機能のペアリングには Cloudflare Worker + D1 または Docker Server を使用してください。
+Cloudflare Pages は静的個人版専用で、バックエンドはありません。ログイン、招待、クラウド履歴、クォータには Cloudflare Worker + D1 または Docker Server を使用してください。
 
 AI エージェントに同じ手順を実行させることもできます：Vercel の [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills)、[Cloudflare Skills](https://github.com/cloudflare/skills)、GitHub の [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)。実行前に、エージェントが提案するコマンドと権限を確認してください。
 
@@ -94,13 +93,7 @@ OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Google Gemini�
 
 ### ブラウザ拡張機能
 
-拡張機能のバージョンはサーバーと同じ `0.7.7` です。手動翻訳、コンテキストメニュー・ショートカット・タブボタンからの選択翻訳、用語検索、語彙への保存、記事のバイリンガル翻訳、サイトごとの設定、ウェブサイトの PDF ワークスペースへの固定入口を提供します。デスクトップ版 Chrome、Edge、Firefox に対応しています。
-
-```sh
-npm run build:extension
-```
-
-出力先は `dist-extensions/` です。[ストア申請メモ](docs/STORE_SUBMISSION.md) と [拡張機能ガイド](docs/EXTENSION.md) を参照してください。
+TransStack には専用のブラウザ拡張機能があります。{{STORE_NAME}} からダウンロードしてください：{{STORE_URL}}。
 
 ### ローカルプレビュー
 
@@ -119,8 +112,8 @@ npm run preview:local
 
 イメージは Linux `amd64` と `arm64`、ポート `8687` に対応しています。リリースでバージョンタグと `latest` が更新されます。
 
-- サーバー版: `ghcr.io/atomic994/transstack:0.7.7`
-- 個人版: `ghcr.io/atomic994/transstack-local:0.7.7`
+- サーバー版: `ghcr.io/atomic994/transstack:0.7.8`
+- 個人版: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### 個人版
 
@@ -151,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-主な `.env` の値は `TRANSSTACK_VERSION=latest`（固定する場合は `0.7.7`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`、任意の `ALLOWED_PRIVATE_UPSTREAMS` です。
+主な `.env` の値は `TRANSSTACK_VERSION=latest`（固定する場合は `0.7.8`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`、任意の `ALLOWED_PRIVATE_UPSTREAMS` です。
 
 サービスを起動し、生成された一時管理者パスワードを確認します。
 
@@ -168,7 +161,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages（個人版、静的）
 
-Cloudflare Pages は静的ファイルのみをホストします。`/api`、D1、ログイン、アカウント、招待、クラウド履歴、クォータ、拡張機能のペアリングはありません。モデル設定、履歴、お気に入り、語彙、用語集は現在のブラウザに保存されます。
+Cloudflare Pages は静的ファイルのみをホストします。`/api`、D1、ログイン、アカウント、招待、クラウド履歴、クォータはありません。モデル設定、履歴、お気に入り、語彙、用語集は現在のブラウザに保存されます。
 
 1. リポジトリを自分の GitHub アカウントにフォークするか、自分の Git リポジトリを使い、Cloudflare Dashboard を開きます。
 2. **Workers & Pages → Create → Pages → Connect to Git** に進み、GitHub を認証して TransStack を選択します。
@@ -191,7 +184,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1（完全版、バックエンドあり）
 
-バックエンドを備える Cloudflare の経路はこれだけです。1 つの Worker が `dist/` と `/api` を提供し、D1 がアカウント、招待、履歴、お気に入り、語彙、用語集、クォータ、設定を保存し、ブラウザ拡張機能のペアリングを可能にします。
+バックエンドを備える Cloudflare の経路はこれだけです。1 つの Worker が `dist/` と `/api` を提供し、D1 がアカウント、招待、履歴、お気に入り、語彙、用語集、クォータ、設定を保存します。
 
 設定は `wrangler.jsonc` にあり、Worker 名は `transstack` です：
 
@@ -230,7 +223,7 @@ Vercel は静的個人版のみをビルドします。リポジトリの `verce
 3. デプロイして HTTPS URL を開きます。
 4. **設定 → 翻訳の設定** でモデルのエンドポイントとセッションキーを設定します。
 
-オリジンごとにブラウザストレージは別です。Vercel のデプロイには `/api`、ログイン、招待、クラウド履歴、クォータ、拡張機能のペアリングがありません。これらには Cloudflare Worker + D1 または Docker Server を使用してください。外部バックエンドを接続する場合は、[デプロイガイド](docs/DEPLOYMENT.md#vercel) の Vercel rewrites 設定に従ってください。
+オリジンごとにブラウザストレージは別です。Vercel のデプロイには `/api`、ログイン、招待、クラウド履歴、クォータがありません。これらには Cloudflare Worker + D1 または Docker Server を使用してください。外部バックエンドを接続する場合は、[デプロイガイド](docs/DEPLOYMENT.md#vercel) の Vercel rewrites 設定に従ってください。
 
 <a id="github-pages"></a>
 ## GitHub Pages（個人版、静的）
@@ -241,7 +234,7 @@ GitHub Pages も静的個人版のフロントエンドのみを公開します�
 2. `main` で **Actions → Deploy TransStack personal demo → Run workflow** を実行します。
 3. `build` と `deploy` の完了後、`https://<owner>.github.io/TransStack/` を開きます。
 
-公開デモでは合成データのみを使用してください。Docker リリースワークフローは Server イメージ（バックエンドあり）と Personal イメージの両方をビルドしますが、GitHub Pages 自体はバックエンドを実行しません。アカウント、クォータ、拡張機能には Cloudflare Worker + D1 または Docker Server を使用してください。詳しくは [GitHub Pages デプロイ](docs/DEPLOYMENT.md#github-pages) を参照してください。
+公開デモでは合成データのみを使用してください。Docker リリースワークフローは Server イメージ（バックエンドあり）と Personal イメージの両方をビルドしますが、GitHub Pages 自体はバックエンドを実行しません。アカウントやクォータには Cloudflare Worker + D1 または Docker Server を使用してください。詳しくは [GitHub Pages デプロイ](docs/DEPLOYMENT.md#github-pages) を参照してください。
 
 ## 参考プロジェクトとライセンス
 

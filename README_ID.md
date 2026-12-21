@@ -43,7 +43,6 @@ TransStack adalah ruang kerja terjemahan AI multi-model yang didasarkan pada pro
 | Riwayat, favorit, kosakata, glosarium | IndexedDB di browser saat ini | SQLite atau D1, disinkronkan antarperangkat |
 | Statistik penggunaan dan riwayat cloud | Tanpa laporan sisi server | Statistik penggunaan; riwayat cloud dapat dimatikan |
 | Teks, OCR, PDF, perbandingan, kamus AI | Didukung | Didukung |
-| Ekstensi browser | Tidak tersedia | Pemasangan, alat seleksi, terjemahan artikel, dan akses PDF |
 | Penerapan | Docker Local, Cloudflare Pages, Vercel, atau GitHub Pages (tanpa backend) | Docker Server atau Cloudflare Worker + D1 (dengan backend) |
 
 Kedua edisi dapat mengekspor, meninjau, dan menggabungkan JSON data pribadi dari **Pengaturan → Data pribadi**. Lihat [panduan penerapan](docs/DEPLOYMENT.md) dan [panduan migrasi](docs/MIGRATION.md).
@@ -57,7 +56,7 @@ Kedua edisi dapat mengekspor, meninjau, dan menggabungkan JSON data pribadi dari
 | Lengkap (frontend + backend) | Cloudflare Worker + D1 | Ada | Worker melayani frontend dan `/api`; D1 menyimpan akun, riwayat, kuota, dan pengaturan |
 | Lengkap (frontend + backend) | Docker Server | Ada | Frontend, API, dan volume SQLite persisten |
 
-Cloudflare Pages hanya untuk edisi Personal statis dan tidak memiliki backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk login, undangan, riwayat cloud, kuota, atau pemasangan ekstensi browser.
+Cloudflare Pages hanya untuk edisi Personal statis dan tidak memiliki backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk login, undangan, riwayat cloud, atau kuota.
 
 Anda juga dapat meminta agen AI mengikuti langkah-langkah ini: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) dari Vercel, [Cloudflare Skills](https://github.com/cloudflare/skills), dan [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) dari GitHub. Tinjau perintah dan izin yang diusulkan agen sebelum menjalankannya.
 
@@ -94,13 +93,7 @@ Strategi yang tersedia adalah hanya API OCR, API OCR dengan cadangan AI, dan API
 
 ### Ekstensi browser
 
-Versi ekstensi adalah `0.7.7`, sama dengan server. Fiturnya meliputi terjemahan manual, terjemahan seleksi melalui menu konteks, pintasan, atau tombol per tab, pencarian istilah, simpan ke kosakata, terjemahan artikel dwibahasa, preferensi situs, dan akses tetap ke ruang kerja PDF situs. Mendukung Chrome, Edge, dan Firefox desktop:
-
-```sh
-npm run build:extension
-```
-
-Hasil berada di `dist-extensions/`. Lihat [catatan pengiriman toko](docs/STORE_SUBMISSION.md) dan [panduan ekstensi](docs/EXTENSION.md).
+TransStack memiliki ekstensi browser pendamping. Unduh dari {{STORE_NAME}}: {{STORE_URL}}.
 
 ### Pratinjau lokal
 
@@ -119,8 +112,8 @@ Buka `http://localhost:8687/login` dengan `admin` / `password`. Pratinjau menggu
 
 Image mendukung Linux `amd64` dan `arm64` pada port `8687`. Rilis memperbarui tag versi dan `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.7.7`
-- Personal: `ghcr.io/atomic994/transstack-local:0.7.7`
+- Server: `ghcr.io/atomic994/transstack:0.7.8`
+- Personal: `ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### Edisi personal
 
@@ -151,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.7.7` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
+Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.7.8` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
 
 Jalankan layanan dan baca kata sandi administrator sementara yang dibuat:
 
@@ -168,7 +161,7 @@ Gunakan HTTPS untuk akses publik atau LAN dan samakan `PUBLIC_ORIGIN` dengan URL
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Personal, statis)
 
-Cloudflare Pages hanya menghosting file statis. Layanan ini tidak memiliki `/api`, D1, login, akun, undangan, riwayat cloud, kuota, atau pemasangan ekstensi. Pengaturan model, riwayat, favorit, kosakata, dan glosarium tetap berada di browser saat ini.
+Cloudflare Pages hanya menghosting file statis. Layanan ini tidak memiliki `/api`, D1, login, akun, undangan, riwayat cloud, atau kuota. Pengaturan model, riwayat, favorit, kosakata, dan glosarium tetap berada di browser saat ini.
 
 1. Fork repositori ke akun GitHub Anda (atau gunakan repositori Git sendiri) dan buka dasbor Cloudflare.
 2. Buka **Workers & Pages → Create → Pages → Connect to Git**, beri otorisasi GitHub, lalu pilih TransStack.
@@ -191,7 +184,7 @@ Jalankan `npx wrangler login` terlebih dahulu dan ganti `--project-name` dengan 
 <a id="cloudflare-workers-and-d1"></a>
 ## Cloudflare Worker + D1 (Edisi lengkap, dengan backend)
 
-Ini satu-satunya jalur Cloudflare yang memiliki backend. Satu Worker melayani `dist/` dan `/api`; D1 menyimpan akun, undangan, riwayat, favorit, kosakata, glosarium, kuota, dan pengaturan, serta memungkinkan pemasangan ekstensi browser.
+Ini satu-satunya jalur Cloudflare yang memiliki backend. Satu Worker melayani `dist/` dan `/api`; D1 menyimpan akun, undangan, riwayat, favorit, kosakata, glosarium, kuota, dan pengaturan.
 
 Konfigurasi ada di `wrangler.jsonc`, dengan nama Worker `transstack`:
 
@@ -230,7 +223,7 @@ Vercel hanya membangun edisi Personal statis. `vercel.json` di repositori meneta
 3. Terapkan dan buka URL HTTPS.
 4. Atur endpoint model dan kunci sesi di **Pengaturan → Preferensi terjemahan**.
 
-Setiap origin memiliki penyimpanan browser terpisah. Penerapan Vercel tidak memiliki `/api`, login, undangan, riwayat cloud, kuota, atau pemasangan ekstensi; gunakan Cloudflare Worker + D1 atau Docker Server untuk itu. Untuk menyambungkan backend eksternal, ikuti pengaturan rewrites Vercel di [panduan penerapan](docs/DEPLOYMENT.md#vercel).
+Setiap origin memiliki penyimpanan browser terpisah. Penerapan Vercel tidak memiliki `/api`, login, undangan, riwayat cloud, atau kuota; gunakan Cloudflare Worker + D1 atau Docker Server untuk itu. Untuk menyambungkan backend eksternal, ikuti pengaturan rewrites Vercel di [panduan penerapan](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
 ## GitHub Pages (Personal, statis)
@@ -241,7 +234,7 @@ GitHub Pages juga hanya menerbitkan frontend statis edisi Personal:
 2. Jalankan **Actions → Deploy TransStack personal demo → Run workflow** di `main`.
 3. Setelah `build` dan `deploy`, buka `https://<owner>.github.io/TransStack/`.
 
-Gunakan hanya data sintetis pada demo publik. Alur kerja rilis Docker membangun citra Server (dengan backend) dan citra Personal, tetapi GitHub Pages sendiri tidak menjalankan backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk akun, kuota, atau ekstensi. Lihat [penerapan GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+Gunakan hanya data sintetis pada demo publik. Alur kerja rilis Docker membangun citra Server (dengan backend) dan citra Personal, tetapi GitHub Pages sendiri tidak menjalankan backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk akun atau kuota. Lihat [penerapan GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## Referensi dan lisensi
 

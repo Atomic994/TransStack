@@ -44,7 +44,7 @@ README 提供 16 种语言版本，可在页首语言栏切换。
 | 完全版（前端 + 后端） | Cloudflare Worker + D1 | 有 | Worker 提供前端和 `/api`，D1 保存账号、历史、额度和设置 |
 | 完全版（前端 + 后端） | Docker Server | 有 | 前端、API 和 SQLite 持久卷 |
 
-Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、邀请码、云端历史、额度管理或浏览器扩展配对时，使用 Cloudflare Worker + D1 或 Docker Server。两版都支持「设置 → 资料管理」中的 JSON 导出、预览和合并，完整说明见 [部署手册](docs/DEPLOYMENT.md) 和 [迁移指南](docs/MIGRATION.md)。
+Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、邀请码、云端历史或额度管理时，使用 Cloudflare Worker + D1 或 Docker Server。两版都支持「设置 → 资料管理」中的 JSON 导出、预览和合并，完整说明见 [部署手册](docs/DEPLOYMENT.md) 和 [迁移指南](docs/MIGRATION.md)。
 
 也可以让 AI Agent 按上述流程部署：Vercel 的 [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills)、Cloudflare 的 [Cloudflare Skills](https://github.com/cloudflare/skills)，以及 GitHub 的 [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)。执行前请检查 Agent 生成的命令和权限。
 
@@ -58,7 +58,6 @@ Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、
 | 历史、收藏、生词本、术语表 | 保存在当前浏览器 IndexedDB | 保存在 SQLite 或 D1，可跨设备同步 |
 | 云端历史与用量统计 | 无服务器统计 | 支持关闭云端历史，保留主动收藏和用量统计 |
 | 文本、OCR、PDF、模型对照、AI 词典 | 支持 | 支持 |
-| 浏览器扩展 | 不支持配对 | 支持配对、划词、正文双语和 PDF 入口 |
 | 部署 | Docker Local、Cloudflare Pages、Vercel、GitHub Pages（均无后端） | Docker Server 或 Cloudflare Worker + D1（有后端） |
 
 ## 主要功能
@@ -95,17 +94,9 @@ Server 管理员可按需为文字翻译启用语音输入。「自建 / OpenAI 
 
 识别策略有三种：仅 OCR API、OCR API 优先并由 AI 兜底、OCR API 与 AI 双识别复核。未配置 OCR API 时先用视觉 AI，两者都不可用时才退回本机 Tesseract。Server 管理员可保存加密密钥、限制开放范围和额度，并可测试连接；Local 的配置与 Key 只保存在当前浏览器 IndexedDB。
 
-### 浏览器扩展
+### 浏览器插件
 
-浏览器扩展当前版本为 `0.7.7`，与服务器版本一致。支持手动输入翻译、划词/右键/快捷键、按标签页开启的划词按钮、查词和保存生词本、正文逐段双语、站点偏好，以及打开网站 PDF 工作台的固定入口。扩展翻译不写入云端历史，仅支持 Server 版配对。
-
-桌面 Chrome、Edge 和 Firefox 扩展首装会打开可跳过的使用指南。离线双语示例无需登录，配对后可主动尝试网页翻译。弹窗和扩展设置都可重开指南。
-
-```sh
-npm run build:extension
-```
-
-产物位于 `dist-extensions/`，其中包含 Chromium、Firefox 和三商店候选目录。商店上架材料与仍缺项见 [商店提交材料](docs/STORE_SUBMISSION.md)，安装、权限和隐私说明见 [扩展文档](docs/EXTENSION.md)。
+本项目另有一个配套浏览器插件。请提前前往 {{STORE_NAME}} 下载该插件：{{STORE_URL}}。
 
 ### 本地预览
 
@@ -132,8 +123,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.7.7`
-- 个人版：`ghcr.io/atomic994/transstack-local:0.7.7`
+- 服务器版：`ghcr.io/atomic994/transstack:0.7.8`
+- 个人版：`ghcr.io/atomic994/transstack-local:0.7.8`
 
 ### 个人版
 
@@ -178,7 +169,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.7.7` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.7.8` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |
@@ -214,7 +205,7 @@ docker exec transstack npm --silent run admin:initial-password
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages（个人版，纯静态）
 
-Cloudflare Pages 只托管静态前端，没有 `/api`、D1、登录、账号、邀请码、云端历史、额度或浏览器扩展配对。模型配置、历史、收藏、生词本和术语表都保存在当前浏览器。
+Cloudflare Pages 只托管静态前端，没有 `/api`、D1、登录、账号、邀请码、云端历史或额度。模型配置、历史、收藏、生词本和术语表都保存在当前浏览器。
 
 ### 控制台连接 Git 部署
 
@@ -239,7 +230,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 <a id="cloudflare-workers-d1"></a>
 ## Cloudflare Worker + D1（完全版，含后端）
 
-只有这一条 Cloudflare 路线包含后端。Worker 同时提供 `dist/` 静态资源和 `/api`，D1 保存账号、邀请码、历史、收藏、生词本、术语表、额度和站点设置，并支持浏览器扩展配对。
+只有这一条 Cloudflare 路线包含后端。Worker 同时提供 `dist/` 静态资源和 `/api`，D1 保存账号、邀请码、历史、收藏、生词本、术语表、额度和站点设置。
 
 配置在 `wrangler.jsonc`，Worker 名称为 `transstack`。部署要点：
 
@@ -278,7 +269,7 @@ Vercel 构建的是个人版静态站点，没有后端。仓库中的 `vercel.j
 3. 点击 Deploy，打开生成的 HTTPS 地址。
 4. 在站内「设置 → 翻译偏好」填写浏览器可直连的模型接口和会话 Key。
 
-不同域名和预览环境使用各自独立的浏览器存储。Vercel 部署不包含 `/api`、登录、邀请码、云端历史、额度或浏览器扩展配对；这些需要 Cloudflare Worker + D1 或 Docker Server。需要外接后端时，按 [部署手册](docs/DEPLOYMENT.md#vercel) 的 Vercel rewrites 方案配置。
+不同域名和预览环境使用各自独立的浏览器存储。Vercel 部署不包含 `/api`、登录、邀请码、云端历史或额度；这些需要 Cloudflare Worker + D1 或 Docker Server。需要外接后端时，按 [部署手册](docs/DEPLOYMENT.md#vercel) 的 Vercel rewrites 方案配置。
 
 <a id="github-pages"></a>
 ## GitHub Pages（个人版，纯静态）
@@ -289,7 +280,7 @@ GitHub Pages 也只发布个人版静态前端，没有后端：
 2. 进入 **Actions → Deploy TransStack personal demo → Run workflow**，选择 `main` 运行。
 3. 等待 `build` 和 `deploy` 完成，访问 `https://<用户名>.github.io/TransStack/`。
 
-公开演示请只使用合成资料。仓库中的 Docker 发布工作流会构建包含后端的 Server 镜像和个人版镜像，但 GitHub Pages 本身不运行后端；需要账号、额度或扩展时使用 Cloudflare Worker + D1 或 Docker Server。详见 [GitHub Pages 部署说明](docs/DEPLOYMENT.md#github-pages)。
+公开演示请只使用合成资料。仓库中的 Docker 发布工作流会构建包含后端的 Server 镜像和个人版镜像，但 GitHub Pages 本身不运行后端；需要账号或额度时使用 Cloudflare Worker + D1 或 Docker Server。详见 [GitHub Pages 部署说明](docs/DEPLOYMENT.md#github-pages)。
 
 ## 参考项目
 
