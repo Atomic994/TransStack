@@ -123,8 +123,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.8.0`
-- 个人版：`ghcr.io/atomic994/transstack-local:0.8.0`
+- 服务器版：`ghcr.io/atomic994/transstack:0.8.1`
+- 个人版：`ghcr.io/atomic994/transstack-local:0.8.1`
 
 ### 个人版
 
@@ -169,7 +169,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.8.0` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.8.1` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |
@@ -200,7 +200,7 @@ docker run -d --name transstack --restart unless-stopped \
 docker exec transstack npm --silent run admin:initial-password
 ```
 
-公网或局域网访问应配置 HTTPS，并把 `PUBLIC_ORIGIN` 改成实际访问地址。升级前备份 SQLite 和主密钥，沿用原 Compose 项目名、数据卷和主密钥，更新版本后执行 `docker compose pull && docker compose up -d --wait`。本版包含 `0010`–`0019` 数据库迁移，启动时自动应用。
+公网或局域网访问应配置 HTTPS，并把 `PUBLIC_ORIGIN` 改成实际访问地址。升级前备份 SQLite 和主密钥，沿用原 Compose 项目名、数据卷和主密钥，更新版本后执行 `docker compose pull && docker compose up -d --wait`。本版包含 `0010`–`0020` 数据库迁移，启动时自动应用；`0020_extension_v11.sql` 为扩展生词本同步补充列、索引和幂等表，升级前请备份 SQLite 与主密钥，Cloudflare 先执行远程迁移，回滚注意事项见[部署手册的 0020 迁移说明](docs/DEPLOYMENT.md#0020-扩展生词本与同步迁移)。
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages（个人版，纯静态）

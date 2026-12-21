@@ -2,6 +2,7 @@ import { ApiError, responseError } from "@/lib/api";
 import { localEdition } from "@/deployment";
 import type { TranslationRequest } from "../../../../shared/contracts";
 import { readSSE } from "../../../../shared/sse";
+import type { LineStructure } from "../../../../shared/textLayout";
 
 export interface Result {
   input: TranslationRequest;
@@ -16,6 +17,7 @@ export interface Result {
   elapsed?: number;
   ttftMs?: number;
   format?: "text" | "markdown";
+  lineStructure?: LineStructure;
 }
 
 export async function requestTranslation(input: TranslationRequest, signal: AbortSignal, onUpdate?: (result: Result) => void) {
@@ -68,6 +70,10 @@ export async function requestTranslation(input: TranslationRequest, signal: Abor
         state.status = message.event as Result["status"];
         state.historyId = event.historyId;
         state.ttftMs = event.ttftMs;
+        if (message.event === "done") {
+          if (typeof event.translation === "string") state.output = event.translation;
+          if (event.lineStructure) state.lineStructure = event.lineStructure;
+        }
         if (event.code) state.failure = new ApiError(502, event.code);
         publish();
         break;

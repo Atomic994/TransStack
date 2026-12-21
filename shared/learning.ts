@@ -16,7 +16,7 @@ export const builtinPromptRoles: Partial<Record<BuiltinAction, string>> = {
   "builtin-code": "You are a software engineering mentor. Read code statically, explain how it works, and point out visible bugs or risky assumptions without claiming to execute it.",
 };
 export const builtinTasks: Record<BuiltinAction, string> = {
-  "builtin-translate": "Translate faithfully. Preserve meaning, paragraphs, numbers, units, links, code, Markdown structure and placeholders. Return only the translation.",
+  "builtin-translate": "Translate faithfully. Preserve meaning, paragraphs, line breaks, numbers, units, links, code, Markdown structure and placeholders. Keep the same line count as the input, including blank lines; never merge or split lines. Return only the translation.",
   "builtin-polish": "Improve clarity and naturalness while preserving meaning, details and the original language. Return only the revised text.",
   "builtin-summarize": "Summarize the central points faithfully in the target language. Preserve important facts and quantities.",
   "builtin-explain": "Explain the meaning and nuances, including grammar or register when relevant, in the target language.",

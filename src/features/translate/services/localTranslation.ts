@@ -6,6 +6,10 @@ import { builtinActions, builtinPrompt } from "../../../../shared/learning";
 import { languageGuidance } from "../../../../shared/translationGuidance";
 import { readSSE } from "../../../../shared/sse";
 import { normalizedTerm, portableHistory, type StoredHistory } from "../../../../shared/personalData";
+import {
+  alignTextLayout, lineStructureHint, LINE_REPAIR_LIMIT, needsLineLayout, parseTextLayout,
+  translateLineLayout, type LineStructure,
+} from "../../../../shared/textLayout";
 import type { Result } from "./requestTranslation";
 
 const label = (code: string | null) => LANGUAGES.find(language => language.code === code)?.promptName ?? "detect automatically";
@@ -73,6 +77,15 @@ export async function translateLocal(state: Result, signal: AbortSignal, publish
   const domain = localDomains.find(candidate => candidate.id === input.domainId)?.name ?? "General";
   let endpoint: string;
   try { endpoint = localEndpoint(model.endpoint); } catch { throw new ApiError(400, "local_endpoint"); }
+  const lineLayout = !privateAction && builtin.id === "builtin-translate" && !input.contextText && needsLineLayout(input.text)
+    ? parseTextLayout(input.text) : null;
+  const baseSystem = `${task}\nSource: ${source}. Target: ${target}. Domain: ${domain}.` +
+    (guidance ? `\n${guidance}` : "") +
+    (glossary.length ? `\nPreferred terminology: ${JSON.stringify(glossary)}` : "");
+  const system = baseSystem + (lineLayout ? `\n${lineStructureHint(lineLayout)}` : "");
+  const lineSystem = baseSystem + "\nTranslate the single line in the user message into the requested target language. Return only the translation on one line, without line breaks.";
+  const activeModel = model;
+  const activeEndpoint = endpoint;
   state.modelId = model.id;
   state.modelName = model.displayName;
   state.format = privateAction?.format ?? builtin.format;
@@ -80,15 +93,14 @@ export async function translateLocal(state: Result, signal: AbortSignal, publish
   publish();
   const deadline = AbortSignal.timeout(120_000);
   const combined = AbortSignal.any([signal, deadline]);
-  try {
-    const response = await fetch(endpoint, {
+
+  async function stream(systemPrompt: string, userContent: string, streamSignal: AbortSignal, onDelta?: (text: string) => void) {
+    const response = await fetch(activeEndpoint, {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: model.upstream, stream: true, messages: [
-        { role: "system", content: `${task}\nSource: ${source}. Target: ${target}. Domain: ${domain}.` +
-          (guidance ? `\n${guidance}` : "") +
-          (glossary.length ? `\nPreferred terminology: ${JSON.stringify(glossary)}` : "") },
-        { role: "user", content: input.contextText ? JSON.stringify({ selectedPhrase: input.text, surroundingText: input.contextText }) : input.text },
-      ] }), credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal: combined,
+      body: JSON.stringify({ model: activeModel.upstream, stream: true, messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userContent },
+      ] }), credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal: streamSignal,
     });
     if ([401, 403].includes(response.status)) throw new ApiError(response.status, "local_model_rejected");
     if (!response.ok) throw new ApiError(response.status, "upstream_rejected");
@@ -96,29 +108,59 @@ export async function translateLocal(state: Result, signal: AbortSignal, publish
       throw new ApiError(502, "upstream_disconnected");
     }
     let completed = false;
+    let output = "";
     for await (const event of readSSE(response.body)) {
-      combined.throwIfAborted();
+      streamSignal.throwIfAborted();
       if (event.data === "[DONE]") { completed = true; break; }
       const payload = JSON.parse(event.data);
       if (payload.error) throw new ApiError(502, "upstream_error");
       const choice = payload.choices?.[0];
       const text = choice?.delta?.content;
       if (typeof text === "string" && text) {
-        state.ttftMs ??= Math.round(performance.now() - started);
-        state.output = (state.output + text).slice(0, maxOutput);
-        publish();
+        output += text;
+        onDelta?.(text);
       }
-      if (choice?.finish_reason === "length" || state.output.length >= maxOutput) {
-        state.status = "truncated";
-        return;
+      if (choice?.finish_reason === "length" || output.length >= maxOutput) {
+        return { text: output.slice(0, maxOutput), truncated: true };
       }
       if (choice?.finish_reason === "stop") { completed = true; break; }
     }
-    if (!completed || !state.output.trim()) throw new ApiError(502, "upstream_disconnected");
+    if (!completed || !output.trim()) throw new ApiError(502, "upstream_disconnected");
+    return { text: output, truncated: false };
+  }
+
+  try {
+    const main = await stream(system, input.contextText ? JSON.stringify({ selectedPhrase: input.text, surroundingText: input.contextText }) : input.text, combined, text => {
+      state.ttftMs ??= Math.round(performance.now() - started);
+      state.output = (state.output + text).slice(0, maxOutput);
+      publish();
+    });
+    if (main.truncated) { state.status = "truncated"; return; }
   } catch (error) {
     if (signal.aborted || error instanceof ApiError) throw error;
     if (deadline.aborted) throw new ApiError(502, "total_timeout");
     throw new ApiError(502, "local_network");
+  }
+  if (lineLayout) {
+    const aligned = alignTextLayout(input.text, state.output);
+    let lineStructure: LineStructure = { aligned: aligned.aligned, expectedLines: aligned.expectedLines, actualLines: aligned.actualLines };
+    if (aligned.aligned) {
+      state.output = aligned.text;
+    } else if (aligned.expectedLines <= LINE_REPAIR_LIMIT && !combined.aborted) {
+      const repaired = await translateLineLayout(aligned.layout,
+        async (line, lineSignal) => {
+          const result = await stream(lineSystem, line.core, lineSignal);
+          if (result.truncated) throw new ApiError(502, "output_truncated");
+          return result.text;
+        },
+        combined);
+      if (repaired) {
+        state.output = repaired;
+        lineStructure = { aligned: true, expectedLines: aligned.expectedLines, actualLines: aligned.expectedLines };
+      }
+    }
+    state.lineStructure = lineStructure;
+    publish();
   }
   state.status = "done";
   if (input.saveHistory && preferences.historyEnabled) {

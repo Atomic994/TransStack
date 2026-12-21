@@ -72,6 +72,54 @@ test("source and translation textareas grow with content without inner scrollbar
   await expect.poll(async () => (await textareaMetrics(output)).height).toBeGreaterThan(initialOutput.height + 150);
 });
 
+test("completed translations restore the source line layout", async ({ page, baseURL }) => {
+  await signInAdmin(page, baseURL);
+  let submittedText = "";
+  await page.route("**/api/translate", async route => {
+    const { requestId, text } = route.request().postDataJSON() as { requestId: string; text: string };
+    submittedText = text;
+    const body = [
+      `event: meta\ndata: ${JSON.stringify({ requestId, modelId: "fixture", modelName: "Fixture Translator", detectedLanguage: "en", format: "text" })}\n\n`,
+      `event: delta\ndata: ${JSON.stringify({ requestId, text: "第一行第二行" })}\n\n`,
+      `event: done\ndata: ${JSON.stringify({
+        requestId, finishReason: "stop", historyId: null, ttftMs: 1, translation: "第一行\n\n第二行",
+        lineStructure: { aligned: true, expectedLines: 2, actualLines: 2 },
+      })}\n\n`,
+    ].join("");
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Text translation", exact: true })).toBeVisible();
+  const source = page.getByRole("textbox", { name: "Source text", exact: true });
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  await source.fill("Line one\n\nLine two");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(output).toHaveValue("第一行\n\n第二行");
+  expect(submittedText).toBe("Line one\n\nLine two");
+  await expect(page.getByRole("status")).not.toContainText("line count");
+});
+
+test("mismatched translation lines show a non-blocking warning", async ({ page, baseURL }) => {
+  await signInAdmin(page, baseURL);
+  await page.route("**/api/translate", async route => {
+    const { requestId } = route.request().postDataJSON() as { requestId: string };
+    const body = [
+      `event: meta\ndata: ${JSON.stringify({ requestId, modelId: "fixture", modelName: "Fixture Translator", detectedLanguage: "en", format: "text" })}\n\n`,
+      `event: done\ndata: ${JSON.stringify({
+        requestId, finishReason: "stop", historyId: null, ttftMs: 1, translation: "第一行第二行",
+        lineStructure: { aligned: false, expectedLines: 2, actualLines: 1 },
+      })}\n\n`,
+    ].join("");
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Text translation", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Source text", exact: true }).fill("Line one\nLine two");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue("第一行第二行");
+  await expect(page.getByRole("status")).toContainText("The translation may not match the source line count");
+});
+
 test("over-limit text shows a fixed bar that selects overflow and can be dismissed", async ({ page, baseURL }) => {
   await signInAdmin(page, baseURL);
   await page.goto("/");

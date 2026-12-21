@@ -112,8 +112,8 @@ Open `http://localhost:8687/login` met `admin` / `password`. De voorbeeldweergav
 
 De images ondersteunen Linux `amd64` en `arm64` op poort `8687`. Releases werken de versietag en `latest` bij:
 
-- Server: `ghcr.io/atomic994/transstack:0.8.0`
-- Persoonlijk: `ghcr.io/atomic994/transstack-local:0.8.0`
+- Server: `ghcr.io/atomic994/transstack:0.8.1`
+- Persoonlijk: `ghcr.io/atomic994/transstack-local:0.8.1`
 
 ### Persoonlijke editie
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.8.0` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
+Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.8.1` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start de dienst en lees het gegenereerde tijdelijke beheerderswachtwoord:
 
@@ -156,7 +156,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Open `http://localhost:8687`, log in met `ADMIN_USERNAME` en wijzig het wachtwoord. Gebruik voor een initieel wachtwoord `compose.admin-password.yml`; de [implementatiegids](docs/DEPLOYMENT.md#docker-compose-与-sqlite) behandelt ook Docker CLI en reverse proxies.
 
-Gebruik HTTPS voor openbare of LAN-toegang en stem `PUBLIC_ORIGIN` af op de browser-URL. Maak bij upgrades een back-up van SQLite en de hoofdsleutel, behoud de projectnaam, het volume en de hoofdsleutel, werk de versie bij en voer `docker compose pull && docker compose up -d --wait` uit. SQLite-migraties `0010`–`0019` lopen bij het starten.
+Gebruik HTTPS voor openbare of LAN-toegang en stem `PUBLIC_ORIGIN` af op de browser-URL. Maak bij upgrades een back-up van SQLite en de hoofdsleutel, behoud de projectnaam, het volume en de hoofdsleutel, werk de versie bij en voer `docker compose pull && docker compose up -d --wait` uit. SQLite-migraties `0010`–`0020` lopen bij het starten.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Persoonlijk, statisch)

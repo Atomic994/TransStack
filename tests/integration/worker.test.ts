@@ -94,6 +94,19 @@ test("workerd + D1 upgrades legacy favorites, hashes passwords, serializes invit
               }
               return program(url.pathname, request.signal, 2000);
             }
+            const system = input.messages?.[0]?.content ?? "";
+            const user = input.messages?.at(-1)?.content ?? "";
+            const reply = (content) => new Response("data: " + JSON.stringify({choices:[{delta:{content}, finish_reason:"stop"}]}) + "\\n\\ndata: [DONE]\\n\\n",
+              {headers:{"Content-Type":"text/event-stream"}});
+            if (system.includes("Line structure")) {
+              if (user === "Line one\\nLine two") return reply("第一行\\n第二行");
+              if (user === "Line one\\n\\nLine two") return reply("第一行\\n第二行");
+              if (user === "Line one\\nLine two\\nLine three") return reply("第一行第二行第三行");
+              if (user.startsWith("Line 0\\n")) return reply("合并");
+            }
+            if (user === "Line one") return reply("第一行");
+            if (user === "Line two") return reply("第二行");
+            if (user === "Line three") return reply("第三行");
           }
           return program(url.pathname, request.signal, 100);
         } };
@@ -453,4 +466,33 @@ test("workerd + D1 upgrades legacy favorites, hashes passwords, serializes invit
   assert.match(rest, /event: cancelled/);
   assert.equal((await dispatch("/api/extension-devices/" + deviceId, "DELETE", undefined, a)).status, 204);
   assert.equal((await dispatch(extension + "/models", "GET", undefined, "", bearer)).status, 401);
+
+  async function translateLines(text: string, saveHistory = false) {
+    const requestId = crypto.randomUUID();
+    const result = await dispatch("/api/translate", "POST", { requestId, text, saveHistory,
+      sourceLanguage: "en", targetLanguage: "zh-CN", modelId }, a);
+    assert.equal(result.status, 200, await result.clone().text());
+    const events = [];
+    for await (const event of readSSE(result.body! as unknown as ReadableStream<Uint8Array>)) events.push(event);
+    const done = events.findLast(event => event.event === "done");
+    assert.ok(done, "translation should finish");
+    return { requestId, done: JSON.parse(done.data) as {
+      translation: string;
+      lineStructure?: { aligned: boolean; expectedLines: number; actualLines: number };
+    } };
+  }
+  const alignedTwo = await translateLines("Line one\nLine two");
+  assert.equal(alignedTwo.done.translation, "第一行\n第二行");
+  assert.deepEqual(alignedTwo.done.lineStructure, { aligned: true, expectedLines: 2, actualLines: 2 });
+  const blank = await translateLines("Line one\n\nLine two", true);
+  assert.equal(blank.done.translation, "第一行\n\n第二行");
+  assert.deepEqual(blank.done.lineStructure, { aligned: true, expectedLines: 2, actualLines: 2 });
+  const saved = await (await dispatch("/api/history", "GET", undefined, a)).json() as { request_id: string; output_text: string }[];
+  assert.equal(saved.find(item => item.request_id === blank.requestId)?.output_text, "第一行\n\n第二行");
+  const repaired = await translateLines("Line one\nLine two\nLine three");
+  assert.equal(repaired.done.translation, "第一行\n第二行\n第三行");
+  assert.deepEqual(repaired.done.lineStructure, { aligned: true, expectedLines: 3, actualLines: 3 });
+  const tooMany = await translateLines(Array.from({ length: 25 }, (_, index) => "Line " + index).join("\n"));
+  assert.equal(tooMany.done.translation, "合并");
+  assert.deepEqual(tooMany.done.lineStructure, { aligned: false, expectedLines: 25, actualLines: 1 });
 });

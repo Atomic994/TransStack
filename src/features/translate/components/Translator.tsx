@@ -353,6 +353,8 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
         {viewingHistory && result && <span>{l("已恢复历史译文", "Restored translation")} · {result.modelName}</span>}
         {result?.status === "cancelled" && <span>{l("已停止", "Stopped")}</span>}
         {result?.status === "done" && typeof result.elapsed === "number" && <span>{result.modelName} · {(result.elapsed / 1000).toFixed(1)}s</span>}
+        {result?.status === "done" && result.lineStructure && !result.lineStructure.aligned
+          && <span>{l("译文行数可能与原文不一致", "The translation may not match the source line count")}</span>}
       </div>
       {running ? <button className="primary" type="button" onClick={stop}><Square size={15} />{l("停止", "Stop")}</button>
         : <button className="primary" type="button" disabled={!ready} onClick={() => launch(false, true)}><Play size={15} />

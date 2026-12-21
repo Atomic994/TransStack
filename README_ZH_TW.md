@@ -112,8 +112,8 @@ npm run preview:local
 
 映像檔支援 Linux `amd64` 與 `arm64`，連接埠為 `8687`。發行版本會更新版本標籤與 `latest`：
 
-- 伺服器版：`ghcr.io/atomic994/transstack:0.8.0`
-- 個人版：`ghcr.io/atomic994/transstack-local:0.8.0`
+- 伺服器版：`ghcr.io/atomic994/transstack:0.8.1`
+- 個人版：`ghcr.io/atomic994/transstack-local:0.8.1`
 
 ### 個人版
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.8.0`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
+主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.8.1`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
 
 啟動服務並讀取產生的暫時管理員密碼：
 
@@ -156,7 +156,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 開啟 `http://localhost:8687`，以 `ADMIN_USERNAME` 登入後變更密碼。若要指定初始密碼，請使用 `compose.admin-password.yml`；[部署指南](docs/DEPLOYMENT.md#docker-compose-与-sqlite) 也說明 Docker CLI 與反向代理的設定。
 
-公開或區域網路存取請使用 HTTPS，並讓 `PUBLIC_ORIGIN` 與瀏覽器網址一致。升級前請備份 SQLite 與主金鑰，保留原本的專案名稱、資料磁碟區與主金鑰，更新版本後執行 `docker compose pull && docker compose up -d --wait`。SQLite 遷移 `0010`–`0019` 會在啟動時執行。
+公開或區域網路存取請使用 HTTPS，並讓 `PUBLIC_ORIGIN` 與瀏覽器網址一致。升級前請備份 SQLite 與主金鑰，保留原本的專案名稱、資料磁碟區與主金鑰，更新版本後執行 `docker compose pull && docker compose up -d --wait`。SQLite 遷移 `0010`–`0020` 會在啟動時執行。
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages（個人版，純靜態）

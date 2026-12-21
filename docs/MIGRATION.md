@@ -61,6 +61,8 @@ Time Travel 的保留期限与实时方式以平台和计划为准。迁移前�
 
 ## 跨平台移动
 
+`0.8.0` 新增 `0020_extension_v11.sql`：为 `vocabulary` 增加 `translation`、`tags`、`source_site`、`source_url`、`origin`、`revision`、`deleted_at` 列，创建 `vocabulary_user_sync` 索引和 `vocabulary_sync_mutations` 幂等表，不删除现有生词数据。升级前先备份 SQLite/主密钥或导出 D1 并保存 Time Travel bookmark，按 [部署手册的 0020 迁移说明](DEPLOYMENT.md#0020-扩展生词本与同步迁移) 先应用迁移再部署新版本。旧版本可读取迁移后 schema，但不会过滤 `deleted_at`，软删除词条可能在回滚旧网页后重新出现；如需完整回滚，请使用升级前快照恢复数据库并配套回滚镜像/Worker，升级后新增的同步字段、revision 和 tombstone 会随旧快照丢失。
+
 两个运行时使用同一 SQLite 逻辑 schema。按此顺序执行跨平台迁移。
 
 1. 约定停写窗口，备份数据库与主密钥。确认目标端运行同一 Git 提交及应用 schema，使用隔离网络。

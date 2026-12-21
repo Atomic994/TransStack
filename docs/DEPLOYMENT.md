@@ -52,6 +52,31 @@ Docker 默认仅允许标准端口 HTTPS 公网出站。私有 New API 可以通
 
 Workers 先对目标 D1 应用 `0017_speech.sql`，再保存配置。自建兼容服务仍需位于可从 Worker 到达的 HTTPS origin，并加入可信域名或 `UPSTREAM_ORIGINS`；语音专用固定域名及标准 Azure、阿里云工作空间、Google、Amazon、Speechmatics 区域端点只由语音专用验证器放行，不会扩大文字模型或 OCR 的通用出站范围。正式部署后需用真实凭据核对各厂商的区域、权限、出站 WebSocket 与留存政策，具体限制见 [语音配置、反代与回滚](VOICE_INPUT.md)。
 
+### 0020 扩展生词本与同步迁移
+
+`migrations/0020_extension_v11.sql` 为扩展 V11 Connected 模式补充生词本同步能力：给 `vocabulary` 增加 `translation`、`tags`、`source_site`、`source_url`、`origin`、`revision`、`deleted_at` 列，增加同步游标索引 `vocabulary_user_sync`，并创建幂等记录表 `vocabulary_sync_mutations`（按 `user_id` 和 `idempotency_key` 唯一）。迁移不会删除或改写现有生词内容，既有记录默认 `origin='web'`、`revision=1`、`deleted_at IS NULL`。
+
+**前置条件**
+
+- 先备份当前数据库与 `PROVIDER_MASTER_KEY`：Docker 备份 SQLite 数据卷；Cloudflare D1 在迁移前执行 `npx wrangler d1 export DB --remote --output=backups/pre-0020.sql`（并保存 Time Travel bookmark）。
+- 确认目标 Worker/Compose 实例、数据库绑定与 `PUBLIC_ORIGIN` 正确，优先在隔离预发布库验证。
+- 先应用迁移，再发布依赖新列的 Server/Worker（新代码在缺少 0020 时会因缺少列/表报错；旧代码可以继续读取已迁移的 schema）。
+- Cloudflare Builds 的 Deploy command 使用 `npm run deploy`，且 API Token 具备 `Account → D1 → Edit` 权限。
+
+**迁移步骤**
+
+1. 本地演练（可选）：`npx wrangler d1 migrations apply DB --local`。
+2. 预发布/生产 D1：`npx wrangler d1 migrations apply DB --config wrangler.staging.jsonc --remote`（或生产配置 `--remote`），确认输出已应用 `0020_extension_v11.sql`。
+3. Docker/SQLite：更新镜像版本后执行 `docker compose pull && docker compose up -d --wait`，容器启动时自动应用 0020；用 `docker compose logs transstack` 和 `/api/health/ready` 确认启动成功。
+4. 验证：现有网页生词本列表、随机复习和 CSV 导出仍可用；在扩展设置执行配置刷新与生词本同步，确认 `GET /api/extension/v1/vocabulary` 正常返回且不包含其他账号数据。
+
+**回滚注意事项**
+
+- 旧版本（0.7.x 及更早）可以读取迁移后的 schema，但不会过滤 `deleted_at`：如果新版本已软删除生词，回滚旧网页代码后这些词条可能重新显示；如需彻底回滚，请使用升级前备份恢复数据库，或先清理/恢复相关 tombstone 记录。
+- 回滚到未应用 0020 的数据库时，必须先停写并恢复升级前快照，同时配套回滚镜像/Worker；单回滚代码而保留新 schema 可以运行基础翻译，但会失去新同步功能。
+- 回滚数据库会丢失升级后新增的 `translation`、`tags`、`vocabulary_sync_mutations`、revision 和 tombstone 数据；请保留升级后的备份与导出以便核对切换窗口内的数据差异。
+- 回滚应用与回滚 schema 分开决策；详见 [备份、恢复与迁移](MIGRATION.md)。
+
 ### 并排测试和模式切换
 
 同机验收时分别使用项目名 `transstack-personal`、`transstack-server` 及两个端口。不同端口各自保存浏览器资料。
@@ -271,7 +296,7 @@ Server 版由管理员统一配置并加密保存密钥，普通用户只看到�
 
 ### 管理员配置
 
-1. 启动应用后，SQLite 会在启动时自动应用全部迁移，其中 `0013_unified_ocr_providers.sql` 将 `ocr_services` 与 `ocr_requests` 扩展为当前全部 OCR 服务商与 `ai`，`0016_trusted_origins.sql` 创建后台可信域名表。Cloudflare 部署需先运行 `npx wrangler d1 migrations apply DB --<local|remote> --config <wrangler 配置>`；升级前先备份数据库与 `PROVIDER_MASTER_KEY`。
+1. 启动应用后，SQLite 会在启动时自动应用全部迁移，其中 `0013_unified_ocr_providers.sql` 将 `ocr_services` 与 `ocr_requests` 扩展为当前全部 OCR 服务商与 `ai`，`0016_trusted_origins.sql` 创建后台可信域名表，`0020_extension_v11.sql` 补充扩展生词本同步字段与表。Cloudflare 部署需先运行 `npx wrangler d1 migrations apply DB --<local|remote> --config <wrangler 配置>`；升级前先备份数据库与 `PROVIDER_MASTER_KEY`。
 2. 以管理员登录，打开 **设置 → OCR 服务**（旧的站点设置 OCR 链接会跳转到此页）。从服务商下拉中选择要配置的一家，设置启用状态、用户范围（全部用户或仅管理员）、识别策略、每批页数（1–4）和每用户每日页数（1–1000）。启用一家会自动停用其他服务商；切换服务商保留旧配置但同一时间只有一个当前全站 OCR。
 3. 服务商字段：**Google Cloud Vision**、**Azure AI Vision**、**OCR.Space**、**Mistral OCR** 填写各自 Key/资源终结点；**百度 OCR** 填写百度智能云高精度 OCR 的 Bearer API Key；**PaddleOCR** 填写 PaddleX 兼容 `/ocr` 服务地址，可选 Bearer Key；**腾讯云通用 OCR** 填写 SecretId + SecretKey；**阿里云 OCR** 填写 AccessKey ID + AccessKey Secret；**TextIn** 填写 `x-ti-app-id` + `x-ti-secret-code`；**Mathpix** 填写 `app_id` + `app_key`；**自建服务** 填写 OpenAI 兼容 Chat Completions 地址、模型 ID 和可选 API Key。密钥用 `PROVIDER_MASTER_KEY` 加密保存，管理界面与 API 只返回 `hasKey` / `hasSecondaryKey` 与模型 ID，不回显、不进入导出或日志。
 4. 识别策略：`api_only` 只调用 OCR API；`fallback` 在 OCR API 失败、超时或空结果页上调用一次可用视觉 AI；`collab` 对同一批页同时跑 OCR API 与视觉 AI，一致时采用 OCR API 结果，不一致时保留 OCR API 原文、标记疑难并保存 AI 备选。没有可用视觉模型时自动只跑 OCR API；未配置任何 OCR API 时走视觉 AI；两者都不可用时才退回本机 Tesseract。OCR API 失败且未允许 AI 兜底时直接报错，不静默切到本机。

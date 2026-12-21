@@ -113,8 +113,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.8.0`
-- Personal: `ghcr.io/atomic994/transstack-local:0.8.0`
+- Server: `ghcr.io/atomic994/transstack:0.8.1`
+- Personal: `ghcr.io/atomic994/transstack-local:0.8.1`
 
 ### Personal edition
 
@@ -145,7 +145,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.8.0` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.8.1` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 
@@ -157,7 +157,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Open `http://localhost:8687`, sign in with `ADMIN_USERNAME`, and change the password. To set an initial password, use `compose.admin-password.yml`; the [deployment guide](docs/DEPLOYMENT.md#docker-compose-与-sqlite) also covers the Docker CLI and reverse proxies.
 
-Use HTTPS for public or LAN access and match `PUBLIC_ORIGIN` to the browser URL. For upgrades, back up SQLite and the master key, keep the existing project name, volume and master key, update the version, then run `docker compose pull && docker compose up -d --wait`. SQLite migrations `0010`–`0019` run on startup.
+Use HTTPS for public or LAN access and match `PUBLIC_ORIGIN` to the browser URL. For upgrades, back up SQLite and the master key, keep the existing project name, volume and master key, update the version, then run `docker compose pull && docker compose up -d --wait`. SQLite migrations `0010`–`0020` run on startup; `0020_extension_v11.sql` adds extension vocabulary sync columns, an index and an idempotency table. Back up SQLite and the master key before upgrading, apply remote Cloudflare migrations first, and review the [0020 migration notes](docs/DEPLOYMENT.md#0020-扩展生词本与同步迁移) before rolling back.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Personal, static)
