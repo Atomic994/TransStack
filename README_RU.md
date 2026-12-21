@@ -112,8 +112,8 @@ npm run preview:local
 
 Образы поддерживают Linux `amd64` и `arm64` на порту `8687`. Релизы обновляют тег версии и `latest`:
 
-- Сервер: `ghcr.io/atomic994/transstack:0.7.10`
-- Персональная: `ghcr.io/atomic994/transstack-local:0.7.10`
+- Сервер: `ghcr.io/atomic994/transstack:0.8.0`
+- Персональная: `ghcr.io/atomic994/transstack-local:0.8.0`
 
 ### Персональная редакция
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Ключевые значения `.env`: `TRANSSTACK_VERSION=latest` (`0.7.10` для фиксации), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` и необязательный `ALLOWED_PRIVATE_UPSTREAMS`.
+Ключевые значения `.env`: `TRANSSTACK_VERSION=latest` (`0.8.0` для фиксации), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` и необязательный `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Запустите сервис и прочитайте сгенерированный временный пароль администратора:
 
