@@ -831,7 +831,7 @@ export default function PdfWorkspace({
     setTranslationNotice("");
     setDelta("");
     const request: Omit<TranslationRequest, "requestId" | "text"> = {
-      modelId: model.id, sourceLanguage, targetLanguage, saveHistory: false,
+      modelId: model.id, sourceLanguage, targetLanguage, saveHistory: false, preserveLineBreaks: false,
     };
     try {
       outer: for (const target of plan.targets) {

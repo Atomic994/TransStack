@@ -200,14 +200,14 @@ extension.post("/translate", async c => {
   const device = await currentDevice(c);
   const input = await json(c, selection);
   if (input.idempotencyKey && input.idempotencyKey !== input.requestId) throw new Fault(400, "invalid_input");
-  return translate(c, { ...input, saveHistory: false, domainId: "general" },
+  return translate(c, { ...input, saveHistory: false, preserveLineBreaks: false, domainId: "general" },
     { deviceId: device.device_id, useGlossary: input.useGlossary, validate: async () => { await currentDevice(c); } });
 });
 extension.post("/batch", async c => {
   const device = await currentDevice(c);
   const { segments, ...input } = await json(c, batch, 16 * 1024);
   if (input.idempotencyKey && input.idempotencyKey !== input.requestId) throw new Fault(400, "invalid_input");
-  return translate(c, { ...input, text: segments.map(segment => segment.text).join("\n"), saveHistory: false,
+  return translate(c, { ...input, text: segments.map(segment => segment.text).join("\n"), saveHistory: false, preserveLineBreaks: false,
     actionId: "builtin-translate", domainId: "general" },
   { deviceId: device.device_id, segments, useGlossary: input.useGlossary, validate: async () => { await currentDevice(c); } });
 });

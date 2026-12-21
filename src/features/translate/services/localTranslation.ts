@@ -77,7 +77,7 @@ export async function translateLocal(state: Result, signal: AbortSignal, publish
   const domain = localDomains.find(candidate => candidate.id === input.domainId)?.name ?? "General";
   let endpoint: string;
   try { endpoint = localEndpoint(model.endpoint); } catch { throw new ApiError(400, "local_endpoint"); }
-  const lineLayout = !privateAction && builtin.id === "builtin-translate" && !input.contextText && needsLineLayout(input.text)
+  const lineLayout = input.preserveLineBreaks !== false && !privateAction && builtin.id === "builtin-translate" && !input.contextText && needsLineLayout(input.text)
     ? parseTextLayout(input.text) : null;
   const baseSystem = `${task}\nSource: ${source}. Target: ${target}. Domain: ${domain}.` +
     (guidance ? `\n${guidance}` : "") +

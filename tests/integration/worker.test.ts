@@ -467,10 +467,10 @@ test("workerd + D1 upgrades legacy favorites, hashes passwords, serializes invit
   assert.equal((await dispatch("/api/extension-devices/" + deviceId, "DELETE", undefined, a)).status, 204);
   assert.equal((await dispatch(extension + "/models", "GET", undefined, "", bearer)).status, 401);
 
-  async function translateLines(text: string, saveHistory = false) {
+  async function translateLines(text: string, saveHistory = false, preserveLineBreaks = true) {
     const requestId = crypto.randomUUID();
     const result = await dispatch("/api/translate", "POST", { requestId, text, saveHistory,
-      sourceLanguage: "en", targetLanguage: "zh-CN", modelId }, a);
+      preserveLineBreaks, sourceLanguage: "en", targetLanguage: "zh-CN", modelId }, a);
     assert.equal(result.status, 200, await result.clone().text());
     const events = [];
     for await (const event of readSSE(result.body! as unknown as ReadableStream<Uint8Array>)) events.push(event);
@@ -495,4 +495,7 @@ test("workerd + D1 upgrades legacy favorites, hashes passwords, serializes invit
   const tooMany = await translateLines(Array.from({ length: 25 }, (_, index) => "Line " + index).join("\n"));
   assert.equal(tooMany.done.translation, "合并");
   assert.deepEqual(tooMany.done.lineStructure, { aligned: false, expectedLines: 25, actualLines: 1 });
+  const paragraph = await translateLines("Line one\nLine two", false, false);
+  assert.equal(paragraph.done.translation, "你好，世界");
+  assert.equal(paragraph.done.lineStructure, undefined);
 });

@@ -55,6 +55,7 @@ export interface TranslationRequest {
   actionId?: string;
   domainId?: string;
   saveHistory?: boolean;
+  preserveLineBreaks?: boolean;
   contextText?: string;
 }
 export interface HistoryItem {

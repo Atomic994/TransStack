@@ -272,7 +272,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
       parts: plan.parts,
       outputs: [],
       index: 0,
-      request: { modelId: model.id, sourceLanguage: source, targetLanguage: target, saveHistory: false },
+      request: { modelId: model.id, sourceLanguage: source, targetLanguage: target, saveHistory: false, preserveLineBreaks: false },
     };
     setBusy("translating");
     setNotice("");
