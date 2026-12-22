@@ -12,7 +12,7 @@ import { translationTaskTypes } from "../../shared/contracts.ts";
 
 const EXTENSION_SCHEMA_VERSION = 2;
 const extensionCapabilities = Object.freeze({
-  manualTranslate: true, dictionary: true, dictionaryContext: true, saveVocabulary: true, glossary: true,
+  manualTranslate: true, dictionary: true, dictionaryContext: true, analysis: true, saveVocabulary: true, glossary: true,
   taskTypes: true, configuration: true, capabilities: true, configurationRefresh: true,
   vocabulary: true, vocabularySync: true, vocabularyBatch: true, vocabularyTags: true, quota: true,
 });
@@ -181,7 +181,7 @@ const base = z.strictObject({
 });
 const selection = base.extend({
   text: z.string().min(1).max(20_000).refine(value => value.trim().length > 0),
-  actionId: z.enum(["builtin-translate", "builtin-dictionary"]).default("builtin-translate"),
+  actionId: z.enum(["builtin-translate", "builtin-dictionary", "builtin-explain"]).default("builtin-translate"),
   contextText: z.string().trim().max(2000).optional(),
   useGlossary: flag.default(false),
 }).refine(input => !input.contextText || input.actionId === "builtin-dictionary");

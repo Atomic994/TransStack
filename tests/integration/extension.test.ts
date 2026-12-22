@@ -59,6 +59,7 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   assert.equal(catalog.target, "zh-CN");
   assert.equal(catalog.modelId, modelId);
   assert.equal(catalog.capabilities.taskTypes, true);
+  assert.equal(catalog.capabilities.analysis, true);
   assert.match(catalog.terminologyVersion, /^[A-Za-z0-9_-]{43}$/);
   assert.doesNotMatch(JSON.stringify(catalog), /fixture-key|token_hash/);
   assert.equal((await call("/history", "GET", undefined, bearer)).status, 401);
@@ -111,6 +112,14 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   assert.equal(typeof done.usage, "object");
   assert.equal((await call(prefix + "/batch", "POST", { ...batch, segments }, bearer)).status, 409);
   assert.equal(upstreamRequests, 2);
+  const explainRequestId = crypto.randomUUID();
+  const explain = await call(prefix + "/translate", "POST", {
+    ...translation, requestId: explainRequestId, idempotencyKey: explainRequestId,
+    actionId: "builtin-explain",
+  }, bearer);
+  assert.equal(explain.status, 200);
+  assert.match(await explain.text(), /event: done/);
+  assert.equal(upstreamRequests, 3);
   await call("/glossary", "POST", {
     sourceLanguage: "de", targetLanguage: "zh-CN", sourceTerm: "Bestellung", targetTerm: "订单",
     caseSensitive: false,
@@ -141,8 +150,8 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   assert.deepEqual(await (await call("/history", "GET", undefined, website)).json(), []);
   const usage = await db.all<{ requests: number; chars: number }>("SELECT requests,chars FROM usage_daily WHERE scope!='site'");
   assert.equal(usage.length, 1);
-  assert.equal(usage[0].requests, 2);
-  assert.equal(usage[0].chars, [...translation.text].length + 7);
+  assert.equal(usage[0].requests, 3);
+  assert.equal(usage[0].chars, [...translation.text].length * 2 + 7);
   const saved = await db.all<{ token_hash: string }>("SELECT token_hash FROM extension_devices");
   assert.deepEqual(saved.map(row => row.token_hash), [await digest(device.token)]);
   await db.run("UPDATE extension_devices SET expires_at=? WHERE id=?", Date.now() - 1, device.deviceId);
