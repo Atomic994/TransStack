@@ -201,7 +201,9 @@ extension.post("/translate", async c => {
   const input = await json(c, selection);
   if (input.idempotencyKey && input.idempotencyKey !== input.requestId) throw new Fault(400, "invalid_input");
   return translate(c, { ...input, saveHistory: false, preserveLineBreaks: false, domainId: "general" },
-    { deviceId: device.device_id, useGlossary: input.useGlossary, validate: async () => { await currentDevice(c); } });
+    { deviceId: device.device_id, useGlossary: input.useGlossary,
+      context: input.actionId === "builtin-translate" ? input.context : undefined,
+      validate: async () => { await currentDevice(c); } });
 });
 extension.post("/batch", async c => {
   const device = await currentDevice(c);
