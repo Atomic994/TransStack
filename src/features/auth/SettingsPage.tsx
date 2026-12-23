@@ -21,6 +21,7 @@ import LocalOcrSettings from "./LocalOcrSettings";
 import AdminOcrSettings from "@/features/admin/AdminOcrSettings";
 import DomainTemplatesPanel from "@/features/admin/DomainTemplatesPanel";
 import PromptTemplatesPanel from "@/features/learning/PromptTemplatesPanel";
+import { PwaInstallPanel } from "@/components/common/PwaInstall";
 
 const legacyStorage = ["poixe_translate_preferences", "poixe_translate_pinned_models"];
 const uiLocales = ["", "ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pt", "ru", "zh-CN", "zh-TW", "yue"];
@@ -298,6 +299,7 @@ export default function SettingsPage() {
           <ExternalLink className="directional" size={15} aria-hidden="true" /></a></dd></div>
       </dl>
       <p className="muted">{a("aboutLicenseNote")}</p>
+      <PwaInstallPanel />
     </section>}
   </SettingsLayout>;
 }

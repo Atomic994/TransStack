@@ -11,5 +11,7 @@ import "./styles/v3.css";
 import "./styles/workspace.css";
 import "./styles/skeleton.css";
 import "./styles/extensions.css";
+import { initPwa } from "@/lib/pwa";
 
+initPwa();
 createRoot(document.getElementById("root")!).render(<ThemeProvider><Suspense fallback={<WorkspaceSkeleton />}><App /></Suspense></ThemeProvider>);

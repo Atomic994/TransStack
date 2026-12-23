@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { ocrAssets } from "./scripts/ocr-assets";
+import { pwaServiceWorker } from "./scripts/pwa-worker";
 import { brand } from "./shared/brand";
 
 const packageMetadata = JSON.parse(readFileSync(path.resolve(__dirname, "package.json"), "utf8")) as { version: string };
@@ -16,8 +17,9 @@ export default defineConfig(({ mode }) => {
   const output = local ? process.env.TRANSSTACK_LOCAL_OUTPUT_DIR || "dist-local" : "dist";
   if (pagesBase && !/^\/(?:[A-Za-z0-9._-]+\/)?$/.test(pagesBase)) throw new Error("Invalid Pages base path");
   if (local && !/^dist-local(?:-[a-z0-9]+)*$/.test(output)) throw new Error("Local output must use a dist-local directory");
+  const base = pagesBase || "/";
   return {
-    base: pagesBase || "/",
+    base,
     define: {
       __TRANSSTACK_LOCAL__: JSON.stringify(local),
       __TRANSSTACK_PAGES__: JSON.stringify(!!pagesBase),
@@ -25,9 +27,20 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [react(), tailwindcss(), ocrAssets(), {
       name: "site-brand",
-      transformIndexHtml: html => html.replaceAll("%BRAND_TITLE%", brand.chinese)
-        .replaceAll("%BRAND_DESCRIPTION%", `${brand.chineseSubtitle} · ${brand.englishSubtitle}`),
-    }, ...(local ? [{
+      transformIndexHtml: {
+        order: "post" as const,
+        handler: (html: string) => ({
+          html: html.replaceAll("%BRAND_TITLE%", brand.chinese)
+            .replaceAll("%BRAND_DESCRIPTION%", `${brand.chineseSubtitle} · ${brand.englishSubtitle}`)
+            .replaceAll("%BASE_URL%", base),
+          tags: [{
+            tag: "script",
+            attrs: { src: `${base}theme-init.js` },
+            injectTo: "head" as const,
+          }],
+        }),
+      },
+    }, pwaServiceWorker(), ...(local ? [{
       name: "personal-static-routes",
       apply: "build" as const,
       closeBundle() {
@@ -41,8 +54,9 @@ export default defineConfig(({ mode }) => {
         const headers = readFileSync(headersPath, "utf8").replace("connect-src 'self';",
           "connect-src 'self' https: http:;").replace("data: https://images.unsplash.com", "data:");
         writeFileSync(headersPath, headers);
+        const themeInit = readFileSync(path.join(directory, "theme-init.js"), "utf8");
         writeFileSync(path.join(directory, "theme-init.js"),
-          "document.documentElement.dataset.palette = 'classic'; document.documentElement.classList.remove('dark');\n");
+          `${themeInit}\ndocument.documentElement.dataset.palette = 'classic'; document.documentElement.classList.remove('dark');\n`);
       },
     }] : [])],
     resolve: { alias: { "@": path.resolve(__dirname, "./src") } },

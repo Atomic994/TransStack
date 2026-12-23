@@ -1,5 +1,7 @@
-import { BookOpen, ChevronDown, FileText, History, Image, Languages, LogOut, Menu, Puzzle, Settings, SplitSquareHorizontal, Star, TextCursor, UserRound, X } from "lucide-react";
+import { BookOpen, ChevronDown, Download, FileText, History, Image, Languages, LogOut, Menu, Puzzle, Settings, SplitSquareHorizontal, Star, TextCursor, UserRound, X } from "lucide-react";
 import BrandMark from "@/components/common/BrandMark";
+import { label } from "@/i18n/ui";
+import { requestPwaInstall, usePwaState } from "@/lib/pwa";
 import { Dialog, DropdownMenu } from "radix-ui";
 import { Link, NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -30,6 +32,7 @@ export function WorkspaceHeader({ name, user, path, onLogout }: { name: string; 
   const dir = i18n.dir() === "rtl" ? "rtl" : "ltr";
   const section = navigationSection(path);
   const brandParts = defaultBrandParts(name);
+  const pwa = usePwaState();
   return <header className="app-header">
     <div className="shell workspace-header">
       <div className="workspace-heading">
@@ -87,6 +90,10 @@ export function WorkspaceHeader({ name, user, path, onLogout }: { name: string; 
             <DropdownMenu.Item asChild className="account-menu-item">
               <Link to="/settings"><Settings size={17} aria-hidden="true" />{t("v3.navigation.settings")}</Link>
             </DropdownMenu.Item>
+            {pwa.installAvailable && !pwa.installed && <DropdownMenu.Item className="account-menu-item"
+              onSelect={() => { void requestPwaInstall(); }}>
+              <Download size={17} aria-hidden="true" />{label("安装应用", "Install app")}
+            </DropdownMenu.Item>}
             <DropdownMenu.Item className="account-menu-item" onSelect={onLogout}>
               <LogOut className="directional" size={17} aria-hidden="true" />{t("v3.navigation.signOut")}
             </DropdownMenu.Item>

@@ -794,5 +794,9 @@
   "Enter a valid public HTTPS origin (no IP, port, wildcard, query or local host)": "Введите действительный публичный HTTPS-источник (без IP, порта, подстановочных знаков, параметров запроса или локального хоста)",
   "This trusted origin already exists": "Этот доверенный источник уже существует",
   "The trusted origin no longer exists. Refresh the list": "Доверенный источник больше не существует. Обновите список",
-  "Built-in origins are managed by the system and cannot be changed or deleted": "Встроенные источники управляются системой; их нельзя изменить или удалить"
+  "Built-in origins are managed by the system and cannot be changed or deleted": "Встроенные источники управляются системой; их нельзя изменить или удалить",
+  "Install app": "Установить приложение",
+  "TransStack is running as an installed app.": "TransStack работает как установленное приложение.",
+  "On iPhone or iPad, open the Share menu and choose “Add to Home Screen”.": "На iPhone или iPad откройте меню «Поделиться» и выберите «На экран «Домой»».",
+  "Install TransStack from your browser menu. HTTPS is required.": "Установите TransStack через меню браузера. Требуется HTTPS."
 }

@@ -36,4 +36,7 @@ test("static deployment headers keep the HTML entry fresh and hashed assets immu
   assert.match(headers, /^\/\r?\n {2}Cache-Control: no-cache$/m);
   assert.match(headers, /^\/index\.html\r?\n {2}Cache-Control: no-cache$/m);
   assert.match(headers, /^\/assets\/\*\r?\n {2}Cache-Control: public, max-age=31536000, immutable$/m);
+  assert.match(headers, /^\/sw\.js\r?\n {2}Cache-Control: no-cache$/m);
+  assert.match(headers, /^\/manifest\.webmanifest\r?\n {2}Cache-Control: no-cache$/m);
+  assert.match(headers, /^\/theme-init\.js\r?\n {2}Cache-Control: no-cache$/m);
 });

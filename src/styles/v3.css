@@ -117,6 +117,12 @@
 .about-details dd { min-width: 0; margin: 0; }
 .about-details a { display: inline-flex; align-items: center; gap: 6px; color: var(--primary); overflow-wrap: anywhere; }
 .about-details a svg { flex: none; }
+.pwa-install-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; white-space: nowrap; }
+.pwa-install-button svg { flex: none; }
+.pwa-install-auth { justify-self: start; margin-block-start: -10px; }
+.pwa-install-panel { display: grid; gap: 8px; padding-block-start: 14px; border-block-start: 1px solid var(--border); }
+.pwa-install-panel h3 { margin: 0; font-size: .95rem; }
+.pwa-install-hint { margin: 0; }
 .site-settings { display: grid; gap: 16px; max-width: 980px; min-width: 0; }
 .site-settings-nav { display: flex; flex-wrap: wrap; gap: 6px; }
 .site-settings-nav button { text-align: start; }

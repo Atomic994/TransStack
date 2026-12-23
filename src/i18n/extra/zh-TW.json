@@ -815,5 +815,9 @@
   "Enter a valid public HTTPS origin (no IP, port, wildcard, query or local host)": "請輸入有效的公開 HTTPS 網域（不支援 IP、連接埠、萬用字元、查詢參數或本機位址）",
   "This trusted origin already exists": "此可信網域已存在",
   "The trusted origin no longer exists. Refresh the list": "可信網域不存在，請重新整理清單",
-  "Built-in origins are managed by the system and cannot be changed or deleted": "內建網域由系統維護，不能修改或刪除"
+  "Built-in origins are managed by the system and cannot be changed or deleted": "內建網域由系統維護，不能修改或刪除",
+  "Install app": "安裝應用程式",
+  "TransStack is running as an installed app.": "TransStack 正以已安裝的應用程式方式執行。",
+  "On iPhone or iPad, open the Share menu and choose “Add to Home Screen”.": "在 iPhone 或 iPad 上，開啟分享選單並選擇「加入主畫面」。",
+  "Install TransStack from your browser menu. HTTPS is required.": "可從瀏覽器選單安裝 TransStack；需要 HTTPS。"
 }

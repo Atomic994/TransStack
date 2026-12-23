@@ -146,5 +146,9 @@
   "Pairing and page translation": "配對與網頁翻譯",
   "Pairing and site-address controls live here; page translation still runs on demand in the extension on the current page.": "配對同網站網址設定喺呢度管理；網頁翻譯仍然由擴充功能喺目前網頁按需要執行。",
   "This page does not fetch URLs or open pages for you. Use the extension on the page you want to translate; use Text translation on the home page for plain text.": "此頁面唔會抓取網址或者幫你開網頁；請喺要翻譯嘅網頁使用擴充功能，純文字就去首頁用文字翻譯。",
-  "Open a webpage and trigger selection, paragraph or article translation from the extension popup.": "開一個網頁，然後喺擴充功能彈出視窗按需要翻譯選取文字、段落或者正文。"
+  "Open a webpage and trigger selection, paragraph or article translation from the extension popup.": "開一個網頁，然後喺擴充功能彈出視窗按需要翻譯選取文字、段落或者正文。",
+  "Install app": "安裝應用程式",
+  "TransStack is running as an installed app.": "TransStack 而家以已安裝嘅應用程式方式運行。",
+  "On iPhone or iPad, open the Share menu and choose “Add to Home Screen”.": "喺 iPhone 或 iPad 上，打開分享選單並揀「加入主畫面」。",
+  "Install TransStack from your browser menu. HTTPS is required.": "可以由瀏覽器選單安裝 TransStack；需要 HTTPS。"
 }

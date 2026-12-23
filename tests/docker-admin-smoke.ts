@@ -24,6 +24,8 @@ export async function verifyDockerSite(origin: string) {
   for (const [path, mime] of [
     ["/theme-init.js", /javascript/], ["/login-cover/between-languages.svg", /image\/svg\+xml/],
     ["/favicon-ocean.svg", /image\/svg\+xml/], ["/favicon-rose.png", /image\/png/],
+    ["/manifest.webmanifest", /application\/manifest\+json/], ["/sw.js", /javascript/],
+    ["/icons/icon-192.png", /image\/png/], ["/icons/icon-maskable-512.png", /image\/png/],
   ] as const) {
     const asset = await fetch(origin + path, { method: "HEAD" });
     assert.equal(asset.status, 200);

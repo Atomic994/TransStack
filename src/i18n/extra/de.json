@@ -794,5 +794,9 @@
   "Enter a valid public HTTPS origin (no IP, port, wildcard, query or local host)": "Geben Sie eine gültige öffentliche HTTPS-Origin ein (keine IP, kein Port, keine Wildcard, keine Abfrage, kein lokaler Host)",
   "This trusted origin already exists": "Diese vertrauenswürdige Origin existiert bereits",
   "The trusted origin no longer exists. Refresh the list": "Die vertrauenswürdige Origin existiert nicht mehr. Aktualisieren Sie die Liste",
-  "Built-in origins are managed by the system and cannot be changed or deleted": "Eingebaute Origins werden vom System verwaltet und können nicht geändert oder gelöscht werden"
+  "Built-in origins are managed by the system and cannot be changed or deleted": "Eingebaute Origins werden vom System verwaltet und können nicht geändert oder gelöscht werden",
+  "Install app": "App installieren",
+  "TransStack is running as an installed app.": "TransStack läuft als installierte App.",
+  "On iPhone or iPad, open the Share menu and choose “Add to Home Screen”.": "Öffnen Sie auf iPhone oder iPad das Teilen-Menü und wählen Sie „Zum Home-Bildschirm“.",
+  "Install TransStack from your browser menu. HTTPS is required.": "Installieren Sie TransStack über das Browsermenü. HTTPS ist erforderlich."
 }

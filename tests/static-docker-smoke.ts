@@ -25,4 +25,15 @@ for (const route of ["/api", "/api/auth/me", "/api/extension/v1/status", "/asset
 const ocr = await fetch(origin + "/assets/ocr-v7/worker.min.js", { method: "HEAD" });
 assert.equal(ocr.status, 200);
 assert.match(ocr.headers.get("Content-Type") ?? "", /javascript/);
+for (const [path, mime] of [
+  ["/manifest.webmanifest", /application\/manifest\+json/],
+  ["/sw.js", /javascript/],
+  ["/icons/icon-192.png", /image\/png/],
+] as const) {
+  const response = await fetch(origin + path);
+  assert.equal(response.status, 200, path);
+  assert.match(response.headers.get("Content-Type") ?? "", mime, path);
+  assert.equal(response.headers.get("Cache-Control"), "no-cache", path);
+  assert.doesNotMatch(await response.text(), /<div id="root">/, path);
+}
 console.log("Local container serves browser routes only, with no application API, database, Node.js, secrets, or volumes.");

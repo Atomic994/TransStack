@@ -60,9 +60,12 @@ const types: Record<string, string> = {
   ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8",
   ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".txt": "text/plain", ".webp": "image/webp",
   ".svg": "image/svg+xml", ".png": "image/png", ".wav": "audio/wav",
+  ".webmanifest": "application/manifest+json", ".json": "application/json",
 };
 const standaloneAssets = new Set(["/theme-init.js", "/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png",
-  "/voice-test.wav"]);
+  "/voice-test.wav", "/manifest.webmanifest", "/sw.js",
+  "/icons/icon-192.png", "/icons/icon-512.png",
+  "/icons/icon-maskable-192.png", "/icons/icon-maskable-512.png"]);
 
 function textFixture(text: string) {
   return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
@@ -141,6 +144,11 @@ async function handleRequest(request: Request, origin: string) {
   }
   const file = asset ? "dist" + path : "dist/index.html";
   const headers = new Headers({ "Content-Type": types[extname(file)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" });
+  if (path.startsWith("/assets/")) headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  else if (!asset || path === "/sw.js" || path === "/manifest.webmanifest" || path === "/theme-init.js") {
+    headers.set("Cache-Control", "no-cache");
+  }
+  else headers.set("Cache-Control", "public, max-age=86400");
   if (csp) headers.set("Content-Security-Policy", csp);
   try { return new Response(readFileSync(file), { headers }); }
   catch { return new Response(null, { status: 404 }); }

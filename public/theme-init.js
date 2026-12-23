@@ -1,4 +1,13 @@
 (() => {
+  window.__transstackBeforeInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    window.__transstackBeforeInstallPrompt = event;
+    window.dispatchEvent(new Event('transstack:beforeinstallprompt'));
+  });
+  window.addEventListener('appinstalled', () => {
+    window.__transstackBeforeInstallPrompt = null;
+  });
   const modes = { classic: 'light', system: 'system', lavender: 'light', dark: 'dark', sage: 'light', sand: 'light', midnight: 'dark', rose: 'light', ocean: 'light' };
   let palette = 'classic';
   try {

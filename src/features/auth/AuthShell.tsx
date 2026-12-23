@@ -8,6 +8,7 @@ import type { PublicSite } from "../../../shared/loginBackground";
 import { brand, siteTitle } from "../../../shared/brand";
 import LoginBackdrop from "./LoginBackdrop";
 import { label } from "@/i18n/ui";
+import PwaInstallButton from "@/components/common/PwaInstall";
 
 export default function AuthShell({ site, loadImage, siteFailed, children }: { site?: PublicSite; loadImage?: boolean; siteFailed?: boolean; children?: ReactNode }) {
   const { i18n } = useTranslation();
@@ -24,6 +25,7 @@ export default function AuthShell({ site, loadImage, siteFailed, children }: { s
         </Link>
         <p className="muted auth-subtitle">{label(brand.chineseSubtitle, brand.englishSubtitle)}</p>
         {children}
+        <PwaInstallButton className="pwa-install-auth" />
       </div>
     </div>
   </main>;

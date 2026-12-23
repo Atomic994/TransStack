@@ -361,6 +361,8 @@ CI 执行 lint、构建、单元测试、双运行时集成、Wrangler 本地迁
 
 图片 OCR 和 PDF/DOCX 文字提取都在浏览器中进行。发布时保留完整的 `dist/assets`，包括 OCR 引擎、语言数据、PDF Worker、CMaps、字体和许可证。Cloudflare Static Assets 和 Docker 构建都会包含这些文件。自定义反向代理应给 `.mjs` 返回 JavaScript MIME 类型，并允许同源 Worker、同源字体及 WebAssembly。
 
+生产构建同时包含 Web App Manifest、Service Worker（`sw.js`）和 192/512 图标。桌面 Chrome/Edge 可在 HTTPS 下从浏览器或页面内“安装应用”入口安装，Android Chrome 支持安装，iOS Safari 通过分享菜单“添加到主屏幕”。`localhost` 可用于本地验证，局域网与公网部署必须使用 HTTPS。Service Worker 的 scope 跟随构建 `base`（例如 `/TransStack/`），不缓存 `/api`，更新在下次完整导航时接管；Nginx 需将 `.webmanifest` 返回 `application/manifest+json`。
+
 图片支持静态 JPG、PNG、WebP，单文件上限 8 MiB，最大 1200 万像素及单边 6000 像素。OCR 可选择英语，也可同时加载简体中文、繁体中文、日语、德语或法语。文档上限分别为 TXT/MD 512 KiB、DOCX 5 MiB、PDF 10 MiB 和 40 页。提取文字最多 60,000 个字符，一次最多生成 80 个翻译请求。分段依次处理并遵守模型输入限制与账号额度，失败或停止后可在原页继续。TXT/MD 与 DOCX/PDF 的 UTF-8 文本导出、Markdown 导出保持原有行为；PDF 工作台另有校对采用的逐页流程、双语 Markdown 与浏览器打印另存为双语 PDF，详见 [PDF 文档](PDF.md)。
 
 图片和文档原文件留在浏览器。只有点击翻译后的文字进入共享 API 和所选模型。对照每个模型计一次请求，受账号并发上限约束。两种工作台以及记忆文章均不保存云端历史。无需数据库迁移即可从 P1 升级，备份与回滚仍使用现有流程。
