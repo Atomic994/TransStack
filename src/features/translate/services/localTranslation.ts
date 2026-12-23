@@ -26,6 +26,17 @@ export async function saveLocalFavorite(result: Result) {
   }
 }
 
+export async function saveLocalHistory(result: Result) {
+  try {
+    const row = await localHistory({ ...result, input: { ...result.input, saveHistory: true } }, false);
+    await personalDb.history.put(row);
+    return row.id;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(503, "local_storage_failed");
+  }
+}
+
 async function localHistory(result: Result, favorite: boolean): Promise<StoredHistory> {
   const { input, detected, modelName, output } = result;
   const action = input.actionId ?? "builtin-translate";

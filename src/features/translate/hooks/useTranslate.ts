@@ -14,13 +14,17 @@ export default function useTranslate(restored?: HistoryItem) {
   const stop = useCallback(() => request.current?.abort(), []);
   useEffect(() => stop, [stop]);
 
-  const start = useCallback(async (input: TranslationRequest) => {
+  const start = useCallback(async (input: TranslationRequest, transform?: (update: Result) => Result): Promise<Result | null> => {
     stop();
     const controller = new AbortController();
     request.current = controller;
+    let latest: Result | null = null;
     await requestTranslation(input, controller.signal, update => {
-      if (request.current === controller) setResult(update);
+      const mapped = transform ? transform(update) : update;
+      latest = mapped;
+      if (request.current === controller) setResult(mapped);
     });
+    return latest;
   }, [stop]);
   function clear() {
     stop();

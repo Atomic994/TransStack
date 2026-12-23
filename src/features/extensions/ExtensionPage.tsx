@@ -74,15 +74,19 @@ export default function ExtensionPage() {
         <span className="extension-hero-icon" aria-hidden="true"><Puzzle size={24} /></span>
         <div>
           <p className="extension-kicker">EXTENSION · PAIRING · PRIVACY</p>
-          <h1>{t("v3.workbench.extension")}</h1>
+          <div className="heading-with-help extension-title-row">
+            <h1>{t("v3.workbench.extension")}</h1>
+            <HelpHint
+              label={l("查看浏览器扩展使用说明", "About the browser extension")}
+              summary={l("本页不抓取网址或替你打开网页。请在要翻译的网页上使用扩展；纯文本请到首页的文本翻译。",
+                "This page does not fetch URLs or open pages for you. Use the extension on the page you want to translate; use Text translation on the home page for plain text.")}>
+              <p>{l("只有你在网页上主动触发翻译时，扩展才会发送所选文字；它不会自动开始翻译。",
+                "The extension sends selected text only when you trigger a translation on the page; it never starts translating by itself.")}</p>
+            </HelpHint>
+          </div>
           <p className="extension-subtitle">{l("扩展配对和站点地址管理集中在这里；网页翻译仍由扩展在当前网页中按需完成。",
             "Pairing and site-address controls live here; page translation still runs on demand in the extension on the current page.")}</p>
         </div>
-      </div>
-      <div className="extension-feature-chips" aria-label={l("扩展显示模式", "Extension display modes")}>
-        <span>{l("原文", "Original")}</span>
-        <span>{l("双语", "Bilingual")}</span>
-        <span>{l("译文", "Translation")}</span>
       </div>
     </header>
 
@@ -103,11 +107,6 @@ export default function ExtensionPage() {
         <Link to="/extensions">{l("取消", "Cancel")}</Link>
       </div>
     </div>}
-
-    <p className="extension-scope-note">{l(
-      "本页不抓取网址或替你打开网页。请在要翻译的网页上使用扩展；纯文本请到首页的文本翻译。",
-      "This page does not fetch URLs or open pages for you. Use the extension on the page you want to translate; use Text translation on the home page for plain text.",
-    )}</p>
 
     <section className="extension-pairing" aria-labelledby="extension-pairing-title">
       <div className="extension-pairing-head">

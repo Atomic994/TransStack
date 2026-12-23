@@ -12,10 +12,15 @@ import { localEdition } from "@/deployment";
 import { defaultDomain, domainName } from "@/lib/domainName";
 import { createRequestId } from "@/lib/requestId";
 import { detectLanguage } from "../../../../shared/language";
-import type { Domain, HistoryItem, PublicModel } from "../../../../shared/contracts";
+import type { Domain, HistoryItem, PublicModel, TranslationRequest } from "../../../../shared/contracts";
 import { builtinActions, type UserAction } from "../../../../shared/learning";
+import type { LineStructure } from "../../../../shared/textLayout";
 import { useAutoGrow } from "../hooks/useAutoGrow";
 import useTranslate from "../hooks/useTranslate";
+import type { Result } from "../services/requestTranslation";
+import {
+  applyIncremental, contentKey, planLayout, rememberAligned, reflowFormatOnly, type LineMemory,
+} from "../services/translationMemory";
 import LanguagePairPicker from "./LanguagePairPicker";
 import VoiceInput from "./VoiceInput";
 
@@ -24,7 +29,17 @@ const DictionaryPanel = lazy(() => import("@/features/learning/DictionaryPanel")
 
 interface Catalog {
   models: PublicModel[]; defaultId: string | null; defaultFallback: boolean;
-  site: { maxInput: number; autoTranslate: boolean };
+  site: { maxInput: number; autoTranslate: boolean; history?: boolean };
+}
+
+type TranslationConfig = {
+  sourceLanguage: string; targetLanguage: string; domainId: string; actionId: string; modelId: string;
+};
+
+function resultMatches(result: Result | null, config: TranslationConfig): result is Result {
+  return Boolean(result && result.input.sourceLanguage === config.sourceLanguage &&
+    result.input.targetLanguage === config.targetLanguage && result.input.domainId === config.domainId &&
+    result.input.actionId === config.actionId && (!result.modelId || result.modelId === config.modelId));
 }
 
 export default function Translator({ restored }: { restored?: HistoryItem }) {
@@ -62,6 +77,12 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const lastRequest = useRef({ key: "", time: 0 });
   const mounted = useRef(true);
   const { result, start, stop, clear, setResult } = useTranslate(restored);
+  const textRef = useRef(text);
+  textRef.current = text;
+  const resultRef = useRef(result);
+  resultRef.current = result;
+  const memory = useRef<LineMemory>(new Map());
+  const memorySignature = useRef("");
   const running = result?.status === "running";
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const data = await personalRequest<Catalog>("/models", { signal });
@@ -101,11 +122,15 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const sourceRef = useAutoGrow(text);
   const outputRef = useAutoGrow(result?.output ?? "", !markdown);
   const detected = useMemo(() => sourceLanguage === "auto" ? detectLanguage(text) : sourceLanguage, [sourceLanguage, text]);
-  const requestKey = JSON.stringify([text, sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]);
-  const stale = result && (result.input.text !== text || result.input.sourceLanguage !== sourceLanguage ||
+  const cacheSignature = useMemo(() => JSON.stringify([sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]),
+    [sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]);
+  const requestKey = JSON.stringify([contentKey(text), sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]);
+  const stale = result && (contentKey(result.input.text) !== contentKey(text) || result.input.sourceLanguage !== sourceLanguage ||
     result.input.targetLanguage !== targetLanguage || !viewingHistory && result.modelId && result.modelId !== modelId ||
     result.input.domainId !== domainId || result.input.actionId !== actionId);
   const ready = Boolean(modelId && text.trim() && chars <= max && !composition && !voiceBusy && (builtin || loadedActions));
+  const modelNameFallback = model?.displayName ?? "";
+  const siteHistory = catalog?.site.history !== false;
 
   const launch = useCallback((isAuto = false, confirmedVoice = false) => {
     if (!ready || voiceBarrier.current.busy || (voiceBarrier.current.review && !confirmedVoice) ||
@@ -119,15 +144,163 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     lastRequest.current = { key: requestKey, time: Date.now() };
     setNotice("");
     setSelection(undefined);
-    void start({ requestId: createRequestId(), text, sourceLanguage, targetLanguage, modelId, domainId, actionId: effectiveAction, saveHistory: prefs.historyEnabled })
-      .then(() => refresh()).catch(() => {});
-  }, [ready, requestKey, start, text, sourceLanguage, targetLanguage, modelId, domainId, actionId, effectiveAction, prefs.historyEnabled, refresh]);
+    const sourceText = text;
+    const config: TranslationConfig = { sourceLanguage, targetLanguage, domainId, actionId: effectiveAction, modelId };
+    const fullInput: TranslationRequest = {
+      requestId: createRequestId(), text: sourceText, sourceLanguage, targetLanguage, modelId, domainId,
+      actionId: effectiveAction, saveHistory: prefs.historyEnabled,
+    };
+    const previous = resultRef.current;
+    const matchedPrevious = resultMatches(previous, config) ? previous : null;
+    const reflowToCurrentText = (baseText: string, output: string) => {
+      const latest = textRef.current;
+      if (latest === baseText || contentKey(latest) !== contentKey(baseText)) return null;
+      const reflowed = reflowFormatOnly(baseText, output, latest);
+      return reflowed ? { text: latest, output: reflowed.output, lineStructure: reflowed.lineStructure } : null;
+    };
+    const syncMemory = () => {
+      if (memorySignature.current === cacheSignature) return;
+      memory.current.clear();
+      memorySignature.current = cacheSignature;
+    };
+    const seedMemory = (final: Result) => {
+      if (final.status !== "done" || final.input.actionId !== "builtin-translate") return;
+      syncMemory();
+      rememberAligned(memory.current, final.input.text, final.output);
+    };
+    const run = async () => {
+      syncMemory();
+      const forceFresh = !isAuto && matchedPrevious?.status === "done" &&
+        contentKey(matchedPrevious.input.text) === contentKey(sourceText);
+      if (effectiveAction === "builtin-translate" && !forceFresh && sourceText.trim()) {
+        const plan = planLayout(memory.current, sourceText);
+        const expectedLines = plan.layout.translatable.length;
+        if (plan.reused > 0 && plan.missing.length === 0 && matchedPrevious) {
+          const sameContent = contentKey(matchedPrevious.input.text) === contentKey(sourceText);
+          setResult({
+            input: { ...fullInput, requestId: matchedPrevious.input.requestId },
+            output: plan.output,
+            status: "done",
+            modelName: matchedPrevious.modelName || modelNameFallback,
+            modelId: matchedPrevious.modelId ?? modelId,
+            detected: matchedPrevious.detected ?? (sourceLanguage === "auto" ? detectLanguage(sourceText) : sourceLanguage),
+            historyId: sameContent ? matchedPrevious.historyId : undefined,
+            favorite: sameContent ? matchedPrevious.favorite : false,
+            elapsed: sameContent ? matchedPrevious.elapsed : undefined,
+            ttftMs: sameContent ? matchedPrevious.ttftMs : undefined,
+            format: matchedPrevious.format ?? "text",
+            lineStructure: { aligned: true, expectedLines, actualLines: expectedLines },
+          });
+          return;
+        }
+        if (plan.reused > 0 && plan.missing.length > 0) {
+          const subsetText = plan.missing.map(index => plan.layout.lines[index].core.trim()).join("\n");
+          const subsetInput: TranslationRequest = {
+            ...fullInput, requestId: createRequestId(), text: subsetText, saveHistory: false,
+          };
+          const transform = (update: Result): Result => {
+            const applied = applyIncremental(plan, update.output);
+            if (update.status === "running") {
+              return {
+                ...update,
+                input: { ...fullInput, requestId: subsetInput.requestId },
+                output: applied.output,
+                modelName: update.modelName || matchedPrevious?.modelName || modelNameFallback,
+                modelId: update.modelId || matchedPrevious?.modelId || modelId,
+                detected: sourceLanguage === "auto" ? detectLanguage(sourceText) : sourceLanguage,
+                historyId: undefined,
+                favorite: false,
+                lineStructure: undefined,
+              };
+            }
+            let output = applied.output;
+            let resultText = sourceText;
+            const actualLines = applied.values.filter((value, index) =>
+              plan.layout.lines[index].core && value && value.trim()).length;
+            let lineStructure: LineStructure = {
+              aligned: update.status === "done" && applied.aligned && update.lineStructure?.aligned !== false,
+              expectedLines,
+              actualLines,
+            };
+            const reflowed = reflowToCurrentText(sourceText, output);
+            if (reflowed) {
+              output = reflowed.output;
+              resultText = reflowed.text;
+              lineStructure = reflowed.lineStructure;
+            }
+            return {
+              ...update,
+              input: { ...fullInput, requestId: subsetInput.requestId, text: resultText },
+              output,
+              modelName: update.modelName || matchedPrevious?.modelName || modelNameFallback,
+              modelId: update.modelId || matchedPrevious?.modelId || modelId,
+              detected: sourceLanguage === "auto" ? detectLanguage(resultText) : sourceLanguage,
+              historyId: undefined,
+              favorite: false,
+              lineStructure,
+            };
+          };
+          const final = await start(subsetInput, transform);
+          if (final?.status === "done") {
+            seedMemory(final);
+            if (prefs.historyEnabled && siteHistory) {
+              try {
+                let historyId: string | undefined;
+                if (localEdition) {
+                  const { saveLocalHistory } = await import("../services/localTranslation");
+                  historyId = await saveLocalHistory(final);
+                } else {
+                  const saved = await personalRequest<{ id: string }>("/history/save", { method: "POST", body: {
+                    requestId: final.input.requestId, sourceText: final.input.text, outputText: final.output,
+                    sourceLanguage: final.input.sourceLanguage, targetLanguage: final.input.targetLanguage,
+                    detectedLanguage: final.detected, modelName: final.modelName,
+                    actionId: final.input.actionId ?? "builtin-translate", domainId: final.input.domainId ?? "general",
+                    format: final.format ?? "text",
+                  } });
+                  historyId = saved.id;
+                }
+                if (historyId) {
+                  setResult(current => current?.input.requestId === final.input.requestId && current.status === "done"
+                    ? { ...current, historyId } : current);
+                }
+              } catch (error) {
+                if (mounted.current) setNotice(humanError(error, zh));
+              }
+            }
+          }
+          return;
+        }
+      }
+      const transform = (update: Result): Result => {
+        if (update.status !== "done") return update;
+        const reflowed = reflowToCurrentText(update.input.text, update.output);
+        return reflowed ? {
+          ...update, input: { ...update.input, text: reflowed.text }, output: reflowed.output,
+          lineStructure: reflowed.lineStructure,
+        } : update;
+      };
+      const final = await start(fullInput, transform);
+      if (final) seedMemory(final);
+    };
+    void run().then(() => refresh()).catch(() => {});
+  }, [ready, requestKey, start, text, sourceLanguage, targetLanguage, modelId, domainId, actionId, effectiveAction,
+    prefs.historyEnabled, refresh, cacheSignature, modelNameFallback, siteHistory, zh, setResult]);
   useEffect(() => {
     if (viewingHistory || voiceReview || !ready || !prefs.autoTranslate || !catalog?.site.autoTranslate || lastRequest.current.key === requestKey) return;
     const delay = Math.max(800, 1000 - (Date.now() - lastRequest.current.time));
     const timer = window.setTimeout(() => launch(true), delay);
     return () => clearTimeout(timer);
   }, [viewingHistory, voiceReview, ready, launch, requestKey, prefs.autoTranslate, catalog?.site.autoTranslate]);
+  useEffect(() => {
+    if (!result || result.status !== "done" || !result.output || result.input.actionId !== "builtin-translate") return;
+    if (result.input.sourceLanguage !== sourceLanguage || result.input.targetLanguage !== targetLanguage ||
+        result.input.domainId !== domainId || (result.modelId && result.modelId !== modelId)) return;
+    if (memorySignature.current !== cacheSignature) {
+      memory.current.clear();
+      memorySignature.current = cacheSignature;
+    }
+    rememberAligned(memory.current, result.input.text, result.output);
+  }, [result, cacheSignature, sourceLanguage, targetLanguage, domainId, modelId]);
 
   const label = (code: string) => {
     const language = LANGUAGES.find(language => language.code === code);
@@ -136,12 +309,41 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   function persist(update: Parameters<typeof save>[0]) { void save(update).catch(error => setNotice(humanError(error, zh))); }
   function editText(value: string) {
     if (value === text) return;
+    textRef.current = value;
     voiceDraftRevision.current++;
-    if (running) stop();
+    const formatOnly = contentKey(value) === contentKey(text);
     setViewingHistory(false);
     setSelection(undefined);
     setLimitDismissed(false);
+    if (formatOnly) {
+      if (running) {
+        setText(value);
+        return;
+      }
+      if (result?.status === "done" && contentKey(result.input.text) === contentKey(text)) {
+        const config: TranslationConfig = { sourceLanguage, targetLanguage, domainId, actionId: effectiveAction, modelId };
+        const reflowed = resultMatches(result, config) ? reflowFormatOnly(result.input.text, result.output, value) : null;
+        if (reflowed) {
+          if (memorySignature.current !== cacheSignature) {
+            memory.current.clear();
+            memorySignature.current = cacheSignature;
+          }
+          rememberAligned(memory.current, value, reflowed.output);
+          lastRequest.current = { key: JSON.stringify([contentKey(value), sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]), time: Date.now() };
+          setResult({ ...result, input: { ...result.input, text: value }, output: reflowed.output, lineStructure: reflowed.lineStructure });
+          setText(value);
+          return;
+        }
+      }
+    }
+    if (running) stop();
     setText(value);
+  }
+  function clearWorkspace() {
+    memory.current.clear();
+    memorySignature.current = "";
+    editText("");
+    clear();
   }
   function showOverLimit() {
     const input = sourceRef.current;
@@ -185,7 +387,8 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     setViewingHistory(false);
     setLimitDismissed(false);
     setText(next);
-    lastRequest.current = { key: JSON.stringify([next, targetLanguage, detected, modelId, domainId, actionId]), time: Date.now() };
+    textRef.current = next;
+    lastRequest.current = { key: JSON.stringify([contentKey(next), targetLanguage, detected, modelId, domainId, effectiveAction]), time: Date.now() };
     clear();
     if (completed) setResult({
       input: { ...result.input, text: next, sourceLanguage: targetLanguage, targetLanguage: detected },
@@ -250,7 +453,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); launch(); }
     if (event.key === "Escape") {
       if (running) { stop(); lastEscape.current = 0; }
-      else if (Date.now() - lastEscape.current < 550) { editText(""); clear(); lastEscape.current = 0; }
+      else if (Date.now() - lastEscape.current < 550) { clearWorkspace(); lastEscape.current = 0; }
       else lastEscape.current = Date.now();
     }
   }}>
@@ -331,7 +534,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
             }}>
             <button type="button" className="quiet" disabled={!text} onClick={() => speak(text, detected)} aria-label={speaking ? l("停止发音", "Stop speech") : l("朗读原文", "Speak source")}><Volume2 size={19} /></button>
             <button type="button" className="quiet" onClick={() => void clipboard("paste")} aria-label={l("粘贴", "Paste")}><Clipboard size={18} /></button>
-            <button type="button" className="quiet" disabled={!text} onClick={() => { editText(""); clear(); }} aria-label={l("清空", "Clear")}><X size={18} /></button>
+            <button type="button" className="quiet" disabled={!text} onClick={clearWorkspace} aria-label={l("清空", "Clear")}><X size={18} /></button>
             <span className={chars > max ? "over-limit" : "muted"}>{chars.toLocaleString()} / {max.toLocaleString()}</span>
           </VoiceInput>
         </div>

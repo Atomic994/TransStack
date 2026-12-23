@@ -253,7 +253,13 @@ test("extension page manages pairing and devices without duplicating text transl
   await page.goto("/extensions");
   await expect(page.getByRole("heading", { name: "Browser extension", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pairing and page translation", exact: true })).toBeVisible();
+  await expect(page.locator(".extension-feature-chips, .extension-scope-note")).toHaveCount(0);
+  await expect(page.getByText("This page does not fetch URLs or open pages for you.", { exact: false })).toHaveCount(0);
+  const aboutExtension = page.getByRole("button", { name: "About the browser extension" });
+  await expect(aboutExtension).toBeVisible();
+  await aboutExtension.click();
   await expect(page.getByText("This page does not fetch URLs or open pages for you.", { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "Text translation", exact: true })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Source text", exact: true })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "Instant translate", exact: true })).toHaveCount(0);

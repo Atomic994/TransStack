@@ -111,12 +111,13 @@ data.delete("/history/:id", async c => {
   if (!await c.env.db.run("DELETE FROM history WHERE id=? AND user_id=?", c.req.param("id"), c.get("user").id)) throw new Fault(404, "history_missing");
   return c.body(null, 204);
 });
+const historyPayload = z.strictObject({
+  requestId: id, sourceText: z.string().min(1).max(20_000), outputText: z.string().min(1).max(200_000),
+  sourceLanguage: source, targetLanguage: target, detectedLanguage: target.nullable(), modelName: text(100),
+  actionId: text(80), domainId: text(80), format: z.enum(["text", "markdown"]).default("text"),
+});
 data.post("/history/favorite", async c => {
-  const input = await json(c, z.strictObject({
-    requestId: id, sourceText: z.string().min(1).max(20_000), outputText: z.string().min(1).max(200_000),
-    sourceLanguage: source, targetLanguage: target, detectedLanguage: target.nullable(), modelName: text(100),
-    actionId: text(80), domainId: text(80), format: z.enum(["text", "markdown"]).default("text"),
-  }), 950_000);
+  const input = await json(c, historyPayload, 950_000);
   const user = c.get("user").id;
   const site = await settings(c.env.db);
   const newId = crypto.randomUUID();
@@ -129,4 +130,23 @@ data.post("/history/favorite", async c => {
   input.modelName, input.actionId, input.domainId, site.retentionDays * DAY, input.format, user, input.requestId);
   if (!changed) throw new Fault(404, "request_missing");
   return c.json(await first<{ id: string }>(c.env.db, "SELECT id FROM history WHERE user_id=? AND request_id=?", user, input.requestId), 201);
+});
+data.post("/history/save", async c => {
+  const input = await json(c, historyPayload, 950_000);
+  const user = c.get("user").id;
+  const site = await settings(c.env.db);
+  const newId = crypto.randomUUID();
+  await c.env.db.run(`INSERT INTO history(id,user_id,request_id,source_text,output_text,source_language,
+    detected_language,target_language,model_id,model_name,action_id,domain_id,favorite,created_at,expires_at,format,saved_automatically)
+    SELECT ?,user_id,request_id,?,?,?,?,?,model_id,?,?,?,0,started_at,started_at+?,?,1
+    FROM translation_requests
+    WHERE user_id=? AND request_id=? AND status='done'
+      AND EXISTS(SELECT 1 FROM preferences WHERE user_id=? AND json_extract(value,'$.historyEnabled')=1)
+      AND COALESCE((SELECT json_extract(value,'$.history') FROM site_settings WHERE key='site'),1)=1
+    ON CONFLICT(user_id,request_id) DO NOTHING`,
+  newId, input.sourceText, input.outputText, input.sourceLanguage, input.detectedLanguage, input.targetLanguage,
+  input.modelName, input.actionId, input.domainId, site.retentionDays * DAY, input.format, user, input.requestId, user);
+  const row = await first<{ id: string }>(c.env.db, "SELECT id FROM history WHERE user_id=? AND request_id=?", user, input.requestId);
+  if (!row) throw new Fault(404, "request_missing");
+  return c.json({ id: row.id }, 201);
 });

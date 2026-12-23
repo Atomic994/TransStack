@@ -1,0 +1,122 @@
+import { expect, test, type Page } from "@playwright/test";
+import { browserAdminSession } from "../unsplash-fixture.ts";
+
+async function signIn(page: Page, baseURL?: string) {
+  await page.context().addCookies([{
+    name: "translator", value: browserAdminSession, url: baseURL ?? "http://localhost:5270",
+  }]);
+}
+
+function translationStream(requestId: string, modelId: string, translation: string) {
+  const lines = translation.split("\n").filter(Boolean).length;
+  return [
+    `event: meta\ndata: ${JSON.stringify({
+      requestId, modelId, modelName: "Fixture Translator", detectedLanguage: "en", format: "text",
+    })}\n\n`,
+    `event: done\ndata: ${JSON.stringify({
+      requestId, finishReason: "stop", historyId: null, ttftMs: 1, translation,
+      lineStructure: { aligned: true, expectedLines: lines, actualLines: lines },
+    })}\n\n`,
+  ].join("");
+}
+
+test("format-only edits reflow without requests and content edits reuse unchanged lines", async ({ page, baseURL }) => {
+  await signIn(page, baseURL);
+  const modelId = (await (await page.request.get("/api/models")).json() as { defaultId: string }).defaultId;
+  const submitted: string[] = [];
+  await page.route("**/api/translate", async route => {
+    const { requestId, text } = route.request().postDataJSON() as { requestId: string; text: string };
+    submitted.push(text);
+    const translation = text === "Third sentence changed."
+      ? "第三句已更改。"
+      : text === "First sentence. Second sentence.\nThird sentence."
+        ? "第一句。第二句。\n第三句。"
+        : "";
+    await route.fulfill({
+      status: 200, contentType: "text/event-stream",
+      body: translation ? translationStream(requestId, modelId, translation) : translationStream(requestId, modelId, "意外请求"),
+    });
+  });
+
+  await page.goto("/");
+  const source = page.getByRole("textbox", { name: "Source text", exact: true });
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  await source.fill("First sentence. Second sentence.\nThird sentence.");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(output).toHaveValue("第一句。第二句。\n第三句。");
+  expect(submitted).toEqual(["First sentence. Second sentence.\nThird sentence."]);
+
+  await source.fill("First sentence.\nSecond sentence.\nThird sentence.");
+  await expect(output).toHaveValue("第一句。\n第二句。\n第三句。");
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1100)));
+  expect(submitted).toHaveLength(1);
+
+  await source.fill("First sentence.\nSecond sentence.\nThird sentence changed.");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(output).toHaveValue("第一句。\n第二句。\n第三句已更改。");
+  expect(submitted).toEqual([
+    "First sentence. Second sentence.\nThird sentence.",
+    "Third sentence changed.",
+  ]);
+
+  await source.fill("First sentence.\nThird sentence changed.");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(output).toHaveValue("第一句。\n第三句已更改。");
+  expect(submitted).toHaveLength(2);
+});
+
+test("format edits during auto translation keep the request and apply the latest line layout", async ({ page, baseURL }) => {
+  await signIn(page, baseURL);
+  const modelId = (await (await page.request.get("/api/models")).json() as { defaultId: string }).defaultId;
+  const original = await (await page.request.get("/api/me/preferences")).json() as { autoTranslate: boolean };
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let started = () => {};
+  const requestStarted = new Promise<void>(resolve => { started = resolve; });
+  let count = 0;
+  let failed = 0;
+  page.on("requestfailed", request => {
+    if (new URL(request.url()).pathname === "/api/translate") failed += 1;
+  });
+  try {
+    expect((await page.request.patch("/api/me/preferences", {
+      headers: { Origin: baseURL! }, data: { autoTranslate: true },
+    })).ok()).toBeTruthy();
+    await page.route("**/api/translate", async route => {
+      count += 1;
+      started();
+      await gate;
+      const { requestId } = route.request().postDataJSON() as { requestId: string };
+      await route.fulfill({
+        status: 200, contentType: "text/event-stream",
+        body: translationStream(requestId, modelId, "第一句。第二句。"),
+      });
+    });
+
+    await page.goto("/");
+    const source = page.getByRole("textbox", { name: "Source text", exact: true });
+    const output = page.getByRole("textbox", { name: "Translation", exact: true });
+    await source.fill("First sentence. Second sentence.");
+    await requestStarted;
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+
+    await source.fill("First sentence.\nSecond sentence.");
+    await expect(source).toHaveValue("First sentence.\nSecond sentence.");
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 150)));
+    expect(count).toBe(1);
+    expect(failed).toBe(0);
+
+    release();
+    await expect(output).toHaveValue("第一句。\n第二句。");
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1200)));
+    expect(count).toBe(1);
+    expect(failed).toBe(0);
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  } finally {
+    release();
+    await page.request.patch("/api/me/preferences", {
+      headers: { Origin: baseURL! }, data: { autoTranslate: original.autoTranslate },
+    }).catch(() => {});
+    await page.unroute("**/api/translate");
+  }
+});

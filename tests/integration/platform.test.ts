@@ -137,6 +137,30 @@ test("SQLite shared application: invites, auth, shared models, history, privacy 
   const manualId = (await saved.json() as { id: string }).id;
   assert.equal((await call("/history/" + manualId, "PATCH", { favorite: false }, b)).status, 204);
   assert.equal((await call("/history/" + manualId, "GET", undefined, b)).status, 404);
+  const incrementalPayload = { ...payload(), saveHistory: false };
+  const incrementalEvents = await Array.fromAsync(readSSE((await call("/translate", "POST", incrementalPayload, a)).body!));
+  assert.equal(incrementalEvents.at(-1)?.event, "done");
+  const incrementalSaved = await call("/history/save", "POST", {
+    requestId: incrementalPayload.requestId, sourceText: "One\nTwo", outputText: "一\n二", sourceLanguage: "en",
+    targetLanguage: "zh-CN", detectedLanguage: "en", modelName: "Fixture", actionId: "builtin-translate", domainId: "general",
+  }, a);
+  assert.equal(incrementalSaved.status, 201);
+  const incrementalId = (await incrementalSaved.json() as { id: string }).id;
+  const incrementalRow = await (await call("/history/" + incrementalId, "GET", undefined, a)).json() as {
+    source_text: string; output_text: string; favorite: number;
+  };
+  assert.equal(incrementalRow.source_text, "One\nTwo");
+  assert.equal(incrementalRow.output_text, "一\n二");
+  assert.equal(incrementalRow.favorite, 0);
+  const [storedIncremental] = await db.all<{ saved_automatically: number }>(
+    "SELECT saved_automatically FROM history WHERE id=?", incrementalId);
+  assert.equal(storedIncremental.saved_automatically, 1);
+  const repeatedSave = await call("/history/save", "POST", {
+    requestId: incrementalPayload.requestId, sourceText: "One\nTwo", outputText: "一\n二", sourceLanguage: "en",
+    targetLanguage: "zh-CN", detectedLanguage: "en", modelName: "Fixture", actionId: "builtin-translate", domainId: "general",
+  }, a);
+  assert.equal(repeatedSave.status, 201);
+  assert.equal((await repeatedSave.json() as { id: string }).id, incrementalId);
 
   redirect = true;
   const redirected = await Array.fromAsync(readSSE((await call("/translate", "POST", payload(), a)).body!));

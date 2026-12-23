@@ -10,21 +10,14 @@
   letter-spacing: .1em; line-height: 1.25; text-transform: uppercase;
 }
 .extension-page-head h1 { font-size: clamp(1.55rem, 3vw, 2rem); line-height: 1.15; }
+.extension-title-row { gap: 4px; }
+.extension-title-row h1 { margin: 0; }
 .extension-subtitle { max-width: 66ch; margin: 6px 0 0; color: var(--soft); font-size: .9rem; line-height: 1.58; }
-.extension-feature-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
-.extension-feature-chips span {
-  padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
-  color: var(--soft); font-size: .76rem; font-weight: 600; line-height: 1.35;
-}
 .workspace-tool-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .extension-pair-notice { margin: 0; }
 .extension-approval-card { padding: 18px; border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); }
 .extension-approval-card h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 1.05rem; }
 .extension-approval-card p { margin: 0; line-height: 1.55; }
-.extension-scope-note {
-  margin: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px;
-  background: var(--subtle); color: var(--soft); font-size: .86rem; line-height: 1.55;
-}
 .extension-pairing { display: grid; gap: 13px; }
 .extension-pairing-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 2px; }
 .extension-pairing-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
@@ -87,7 +80,6 @@
 .extension-device-row button { min-height: 34px; padding: 5px 10px; font-size: .82rem; }
 @media (max-width: 880px) {
   .extension-page-head { align-items: flex-start; }
-  .extension-feature-chips { justify-content: flex-start; }
   .extension-pairing-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
@@ -97,7 +89,6 @@
   .extension-hero-icon { inline-size: 40px; block-size: 40px; border-radius: 12px; }
   .extension-hero-icon svg { inline-size: 20px; block-size: 20px; }
   .extension-subtitle { font-size: .86rem; }
-  .extension-feature-chips span { font-size: .72rem; padding: 4px 8px; }
   .workspace-tool-actions { justify-content: flex-start; }
   .extension-guide-card, .extension-device-card { padding: 15px; }
   .extension-pairing-title { align-items: flex-start; }

@@ -43,7 +43,7 @@
 
 也可指定 `modelId`、`actionId`、`domainId`。SSE 通过 fetch POST 读取，包含 `meta`、`delta`、`usage`，以 `done`、`error`、`cancelled` 或 `truncated` 之一结束。使用 UTC 日额度。已发往上游的请求计入次数与输入字符，即使失败或取消。服务端租约可以回收崩溃请求的并发名额。Token 未知时保持空值。
 
-`GET/PATCH /api/me/preferences` 只操作当前账户。历史默认关闭。仅保存完成的结果，主动收藏单独保存。使用 `GET /api/history` 查询，支持 `q`、`source`、`target`、`model`、`action`、`favorite=1` 和分页。用 `GET/PATCH/DELETE /api/history/:id` 读、收藏与删除，`POST /api/history/favorite` 主动保存已完成请求。导出 `GET /api/history/export` 限最近 100 条匹配记录。清空用 `DELETE /api/history`，传 `{ "scope": "history", "confirm": true }` 或 `scope: "favorites"`。`retentionDays` 只清理非收藏历史；`firstTimeout` 是等待模型输出首个字符的翻译请求超时。Cron 或 Node 定时维护分批清理过期记录及租约。
+`GET/PATCH /api/me/preferences` 只操作当前账户。历史默认关闭。仅保存完成的结果，主动收藏单独保存。使用 `GET /api/history` 查询，支持 `q`、`source`、`target`、`model`、`action`、`favorite=1` 和分页。用 `GET/PATCH/DELETE /api/history/:id` 读、收藏与删除，`POST /api/history/favorite` 主动保存已完成请求，`POST /api/history/save` 保存增量翻译的完整结果但不标收藏。导出 `GET /api/history/export` 限最近 100 条匹配记录。清空用 `DELETE /api/history`，传 `{ "scope": "history", "confirm": true }` 或 `scope: "favorites"`。`retentionDays` 只清理非收藏历史；`firstTimeout` 是等待模型输出首个字符的翻译请求超时。Cron 或 Node 定时维护分批清理过期记录及租约。
 
 `GET /api/history/filters` 返回当前账号可见记录的模型和操作选项。传入 `favorite=1` 只返回收藏选项。模型使用最新可见记录里的名称，停用或删除后仍可筛选。内置操作由界面按 ID 翻译名称，已删除的私人操作使用 ID 区分。
 
