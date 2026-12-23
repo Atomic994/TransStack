@@ -27,7 +27,7 @@ interface Catalog {
   site: { maxInput: number; autoTranslate: boolean };
 }
 
-export default function Translator({ restored }: { restored?: HistoryItem }) {
+export default function Translator({ restored, embedded = false }: { restored?: HistoryItem; embedded?: boolean }) {
   const { i18n, t } = useTranslation();
   const zh = isChineseUi(i18n.language);
   const dir = i18n.dir() === "rtl" ? "rtl" : "ltr";
@@ -243,7 +243,9 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     } catch (error) { setNotice(humanError(error, zh)); }
   }
 
-  return <section className={showLimitBar ? "workspace has-limit-bar" : "workspace"} onKeyDown={event => {
+  const workspaceClass = ["workspace", embedded ? "workspace-embedded" : "", showLimitBar ? "has-limit-bar" : ""]
+    .filter(Boolean).join(" ");
+  return <section className={workspaceClass} onKeyDown={event => {
     if (event.nativeEvent.isComposing || composition || event.defaultPrevented) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); launch(); }
     if (event.key === "Escape") {
@@ -253,8 +255,16 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     }
   }}>
     <div className="workspace-tools">
-      <h1>{l("文本翻译", "Text translation")}</h1>
-      <Popover.Root>
+      {embedded
+        ? <h2 className="workspace-heading">{l("文本翻译", "Text translation")}</h2>
+        : <h1>{l("文本翻译", "Text translation")}</h1>}
+      <div className="workspace-tool-actions">
+        {embedded && catalog?.site.autoTranslate && <label className="embedded-auto-toggle">
+          <input type="checkbox" checked={prefs.autoTranslate}
+            onChange={event => persist({ autoTranslate: event.target.checked })} />
+          <span>{l("即时翻译", "Instant translate")}</span>
+        </label>}
+        <Popover.Root>
         <Popover.Trigger className="quiet translation-options-trigger">
           <SlidersHorizontal size={17} aria-hidden="true" />{t("v3.workbench.tools")}
         </Popover.Trigger>
@@ -292,7 +302,8 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
             </button>
           </Popover.Content>
         </Popover.Portal>
-      </Popover.Root>
+        </Popover.Root>
+      </div>
     </div>
     <div className="translation-card surface">
       <LanguagePairPicker quick source={sourceLanguage} target={targetLanguage} recentSource={prefs.recentSource} recentTarget={prefs.recentTarget}

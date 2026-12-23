@@ -248,6 +248,32 @@ test("language menus search both sides and stay usable on a narrow screen", asyn
   await expect(sourcePanel).toHaveCSS("border-top-color", "rgb(8, 66, 160)");
 });
 
+test("web translation page combines text translation, pairing and compact layout", async ({ page }, info) => {
+  await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: "http://localhost:5270" }]);
+  await page.goto("/extensions");
+  await expect(page.getByRole("heading", { name: "Text translation", exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Instant translate", exact: true })).toBeVisible();
+  await expect(page.getByText("This account has no paired devices.", { exact: true })).toBeVisible();
+  const copyOrigin = page.getByRole("button", { name: "Copy", exact: true });
+  await expect(copyOrigin).toBeVisible();
+  await copyOrigin.click();
+  await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+
+  const source = page.getByRole("textbox", { name: "Source text", exact: true });
+  await source.fill("Translate this webpage text from the dedicated page.");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue(mockText);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (info.project.name === "chromium" && (width === 1440 || width === 390)) {
+      await page.screenshot({ path: info.outputPath(`web-translation-${width}.png`), fullPage: true });
+    }
+  }
+});
+
 test("domain labels follow the interface language while custom names and request ids are preserved", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: baseURL! }]);
   await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));

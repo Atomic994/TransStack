@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Monitor, Puzzle } from "lucide-react";
+import { Check, Copy, Languages, Monitor, Puzzle, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { isChineseUi, label } from "@/i18n/ui";
 import { HelpHint } from "@/components/common/HelpHint";
 import { useSession } from "@/features/auth/session";
+import Translator from "@/features/translate/components/Translator";
 import { api, humanError } from "@/lib/api";
+import { copyText } from "@/lib/copyText";
 
 type Devices = { enabled: boolean; devices: { id: string; createdAt: number; expiresAt: number }[] };
 const endpoint = "/extension-devices";
@@ -27,6 +29,8 @@ export default function ExtensionPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);
+  const [originCopied, setOriginCopied] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +43,7 @@ export default function ExtensionPage() {
     }
     return () => controller.abort();
   }, [approved, attempt, chinese, pair]);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   async function change(path: string, method: "POST" | "DELETE") {
     if (busy) return;
@@ -52,23 +57,48 @@ export default function ExtensionPage() {
     finally { setBusy(false); }
   }
 
+  async function copyOrigin() {
+    try {
+      await copyText(window.location.origin);
+      setOriginCopied(true);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setOriginCopied(false), 1600);
+    } catch {
+      setError(l("无法复制站点地址，请手动选择。", "Couldn't copy the site address. Select it manually."));
+    }
+  }
+
   const date = (time: number) => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(time);
-  return <section className="page-stack narrow">
-    <div className="heading-with-help">
-      <h1>{l("译桌网页翻译", "TransStack Web Translation")}</h1>
-      <HelpHint
-        label={l("查看扩展配对说明", "About extension pairing")}
-        summary={l("安装扩展后填写本站地址并发起配对；仅主动翻译时发送文字。", "Install the extension, enter this site address and start pairing; text is sent only when you ask for a translation.")}>
-        <p>{l("扩展会在当前网页显示所选文字或正文段落的译文。", "The extension displays translations of selected text or article paragraphs on the current page.")}</p>
-        <p>{l("相关文字会发送到本站，再由本站交给所选模型；扩展翻译不写入云端历史。", "Relevant text is sent to this site and then passed to the selected model; extension translations are excluded from cloud history.")}</p>
-      </HelpHint>
-    </div>
-    <p><code>{window.location.origin}</code></p>
+  return <section className="page-stack extension-studio">
+    <header className="extension-page-head">
+      <div className="extension-hero-main">
+        <span className="extension-hero-icon" aria-hidden="true"><Languages size={24} /></span>
+        <div>
+          <p className="extension-kicker">TRANSLATE · READ · RESTORE</p>
+          <h1>{l("译桌网页翻译", "TransStack Web Translation")}</h1>
+          <p className="extension-subtitle">{l(
+            "输入文字、选择语言对并查看译文；也可以在这里管理浏览器扩展，把网页正文逐段显示为双语。",
+            "Type text, choose a language pair and read the translation; manage the browser extension here to show webpage paragraphs as bilingual text.",
+          )}</p>
+        </div>
+      </div>
+      <div className="extension-feature-chips" aria-label={l("翻译能力", "Translation capabilities")}>
+        <span>{l("即时文本翻译", "Instant text translation")}</span>
+        <span>{l("多模型选择", "Multiple models")}</span>
+        <span>{l("原文 / 双语 / 译文", "Original / Bilingual / Translation")}</span>
+      </div>
+    </header>
+
     {error && <p className="notice error" role="alert">{error}</p>}
-    {!devices && !error && <p role="status">{l("正在读取设备…", "Loading devices…")}</p>}
-    {devices && !devices.enabled && <p className="notice" role="status">{l("本站已停用浏览器扩展。", "This site's browser extension is disabled.")}</p>}
-    {pair && approved === pair && <p className="notice" role="status">{l("已授权。回到扩展设置，完成配对。", "Approved. Return to the extension settings to finish pairing.")}</p>}
-    {pair && approved !== pair && approval?.id === pair && devices?.enabled && <div className="surface settings-card form-stack">
+    {pair && approved === pair && <p className="notice extension-pair-notice" role="status">
+      {l("已授权。回到扩展设置，完成配对。", "Approved. Return to the extension settings to finish pairing.")}
+    </p>}
+
+    <div className="extension-translator-frame">
+      <Translator embedded />
+    </div>
+
+    {pair && approved !== pair && approval?.id === pair && devices?.enabled && <div className="surface settings-card form-stack extension-approval-card">
       <h2><Puzzle size={17} aria-hidden="true" /> {l("确认授权", "Approve pairing")}</h2>
       <p>{l("确认这组编号与你刚刚打开的扩展一致。扩展将以当前账号使用站点提供的公共模型。",
         "Check that this code matches the extension you opened. The extension can use the site's public models with your current account.")}</p>
@@ -80,15 +110,83 @@ export default function ExtensionPage() {
         <Link to="/extensions">{l("取消", "Cancel")}</Link>
       </div>
     </div>}
-    <div className="surface settings-card form-stack">
-      <h2><Monitor size={17} aria-hidden="true" /> {l("已配对设备", "Paired devices")}</h2>
-      {devices?.devices.length === 0 && <p className="muted">{l("当前账号还没有配对设备。", "This account has no paired devices.")}</p>}
-      {devices?.devices.map(device => <div className="control-row" key={device.id}>
-        <strong>{device.id.slice(0, 8).toUpperCase()}</strong>
-        <span className="muted">{l("到期", "Expires")} · {date(device.expiresAt)}</span>
-        <button type="button" disabled={busy} onClick={() => void change(device.id, "DELETE")}>{l("撤销", "Revoke")}</button>
-      </div>)}
-      <button type="button" className="self-start" disabled={busy} onClick={() => { setError(""); retry(value => value + 1); }}>{l("刷新设备", "Refresh devices")}</button>
-    </div>
+
+    <section className="extension-pairing" aria-labelledby="extension-pairing-title">
+      <div className="extension-pairing-head">
+        <div className="extension-pairing-title">
+          <span className="extension-pairing-icon" aria-hidden="true"><Puzzle size={18} /></span>
+          <div>
+            <p className="extension-kicker">PAGE TRANSLATION</p>
+            <h2 id="extension-pairing-title">{l("网页逐段翻译", "Paragraph translation on webpages")}</h2>
+          </div>
+          <HelpHint
+            label={l("查看扩展配对说明", "About extension pairing")}
+            summary={l("安装扩展后填写本站地址并发起配对；仅主动翻译时发送文字。", "Install the extension, enter this site address and start pairing; text is sent only when you ask for a translation.")}>
+            <p>{l("扩展会在当前网页显示所选文字或正文段落的译文。", "The extension displays translations of selected text or article paragraphs on the current page.")}</p>
+            <p>{l("相关文字会发送到本站，再由本站交给所选模型；扩展翻译不写入云端历史。", "Relevant text is sent to this site and then passed to the selected model; extension translations are excluded from cloud history.")}</p>
+          </HelpHint>
+        </div>
+      </div>
+
+      {devices && !devices.enabled && <p className="notice" role="status">{l("本站已停用浏览器扩展。", "This site's browser extension is disabled.")}</p>}
+      <div className="extension-pairing-grid">
+        <article className="surface settings-card extension-guide-card">
+          <h3>{l("三步翻译当前网页", "Translate a webpage in three steps")}</h3>
+          <ol className="extension-steps">
+            <li>
+              <span>01</span>
+              <p>{l("在扩展设置选择「连接 TransStack」，填写当前站点地址并完成配对。",
+                "Choose Connect TransStack in extension settings, enter this site address and finish pairing.")}</p>
+            </li>
+            <li>
+              <span>02</span>
+              <p>{l("打开任意普通网页，从扩展弹窗主动选择划词、段落或「翻译正文」。",
+                "Open an ordinary webpage and choose selection, paragraph or Translate article from the extension popup.")}</p>
+            </li>
+            <li>
+              <span>03</span>
+              <p>{l("译文默认显示在每段原文下方；可切换双语、仅译文或恢复原文。",
+                "Translations appear beneath each source paragraph by default; switch to bilingual, translation only or restore the original.")}</p>
+            </li>
+          </ol>
+          <div className="extension-origin-box">
+            <span>{l("当前站点地址", "This site address")}</span>
+            <div className="extension-origin-actions">
+              <code>{window.location.origin}</code>
+              <button type="button" className="quiet" onClick={() => void copyOrigin()}>
+                {originCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                {originCopied ? l("已复制", "Copied") : l("复制", "Copy")}
+              </button>
+            </div>
+          </div>
+          <div className="extension-privacy-note">
+            <ShieldCheck size={17} aria-hidden="true" />
+            <p>{l("扩展不会自动开始翻译，也不会读取私信、密码、支付字段或隐藏内容。",
+              "The extension never starts translation by itself and does not read direct messages, passwords, payment fields or hidden content.")}</p>
+          </div>
+        </article>
+
+        <article className="surface settings-card form-stack extension-device-card">
+          <div className="extension-device-head">
+            <h3><Monitor size={17} aria-hidden="true" /> {l("已配对设备", "Paired devices")}</h3>
+            <button type="button" className="quiet" disabled={busy} onClick={() => { setError(""); retry(value => value + 1); }}>
+              {l("刷新设备", "Refresh devices")}
+            </button>
+          </div>
+          {!devices && !error && <p className="muted" role="status">{l("正在读取设备…", "Loading devices…")}</p>}
+          {devices?.devices.length === 0 && <div className="extension-empty">
+            <span aria-hidden="true"><Monitor size={21} /></span>
+            <p className="muted">{l("当前账号还没有配对设备。", "This account has no paired devices.")}</p>
+          </div>}
+          {devices?.devices.map(device => <div className="extension-device-row" key={device.id}>
+            <div>
+              <strong>{device.id.slice(0, 8).toUpperCase()}</strong>
+              <span className="muted">{l("到期", "Expires")} · {date(device.expiresAt)}</span>
+            </div>
+            <button type="button" disabled={busy} onClick={() => void change(device.id, "DELETE")}>{l("撤销", "Revoke")}</button>
+          </div>)}
+        </article>
+      </div>
+    </section>
   </section>;
 }

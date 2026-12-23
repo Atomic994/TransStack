@@ -112,8 +112,8 @@ npm run preview:local
 
 इमेज Linux `amd64` और `arm64` तथा पोर्ट `8687` का समर्थन करती हैं। रिलीज़ संस्करण टैग और `latest` अपडेट करती हैं:
 
-- सर्वर: `ghcr.io/atomic994/transstack:0.8.3`
-- व्यक्तिगत: `ghcr.io/atomic994/transstack-local:0.8.3`
+- सर्वर: `ghcr.io/atomic994/transstack:0.8.4`
+- व्यक्तिगत: `ghcr.io/atomic994/transstack-local:0.8.4`
 
 ### व्यक्तिगत संस्करण
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.8.3`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
+मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.8.4`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
 
 सेवा शुरू करें और बना हुआ अस्थायी प्रशासक पासवर्ड पढ़ें:
 
