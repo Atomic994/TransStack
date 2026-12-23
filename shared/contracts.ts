@@ -39,11 +39,26 @@ export interface Preferences {
   recentTarget: string[];
   speechRate: number;
   speechVoice: string;
+  ttsEnabled: boolean;
+  ttsProvider: "browser" | "connected" | "standalone";
+  ttsLanguage: string;
+  ttsServiceId: string;
+  ttsModel: string;
+  ttsVoice: string;
+  ttsFormat: "wav" | "mp3" | "opus" | "aac" | "flac" | "pcm";
+  ttsAllowCloud: boolean;
+  ttsFallbackBrowser: boolean;
+  ttsCacheEnabled: boolean;
+  ttsCacheLimitMb: number;
+  ttsLowMemory: boolean;
   templateModels: Record<string, string | null>;
 }
 export const defaultPreferences: Preferences = {
   sourceLanguage: "auto", targetLanguage: "en", modelId: "", historyEnabled: false, autoTranslate: false,
   theme: "system", uiLanguage: "", pinned: [], recentSource: [], recentTarget: [], speechRate: 1, speechVoice: "",
+  ttsEnabled: true, ttsProvider: "browser", ttsLanguage: "", ttsServiceId: "", ttsModel: "", ttsVoice: "",
+  ttsFormat: "wav", ttsAllowCloud: false, ttsFallbackBrowser: true, ttsCacheEnabled: true, ttsCacheLimitMb: 64,
+  ttsLowMemory: false,
   templateModels: {},
 };
 export interface TranslationRequest {

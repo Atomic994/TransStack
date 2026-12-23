@@ -50,7 +50,25 @@ Docker 默认仅允许标准端口 HTTPS 公网出站。私有 New API 可以通
 
 文字语音输入默认关闭。升级后在「站点管理 → 语音识别」选择「自建 / OpenAI 兼容转写」或具体云端预设，设定端点、模型或资源 ID 与凭据，提交合成样例验证，再手动启用。自建入口不绑定 New API；New API 只是可选的兼容网关。HTTPS 反代给 `/api/speech/` 与 `/api/admin/speech/` 放行 5 MiB，关闭请求体缓存、请求日志及临时文件缓冲，并保留至少 70 秒的请求预算。Node 支持受信自建 HTTPS 和经 `ALLOWED_PRIVATE_UPSTREAMS` 精确放行的内网入口；豆包、讯飞和 Amazon 使用经 DNS 固定或 Cloudflare 出站 WebSocket 的原生会话。
 
+统一 TTS 与语音输入分开配置，也保留 Browser SpeechSynthesis 兜底。管理员在「站点管理 → 统一 TTS / 朗读」添加 OpenAI-compatible（oMLX、mlx-audio、Kokoro、Qwen3-TTS、New API 等）或 OpenAI、ElevenLabs、Cartesia 原生配置，按实际能力勾选 `voice`、`language`、`instructions`、`ref_audio`、`ref_text`、`stream` 和输出格式，再用真实 `/v1/audio/speech` 测试。New API 只承担网关职责；如果网关不转发某个字段（例如 v1.0.0-rc.53 会丢弃 `stream: true`），必须在 Provider 能力里关闭该字段，TransStack 对未声明字段会返回 `tts_unsupported:<字段>` 而不是静默丢弃。Connected 密钥只保存在服务器 `tts_services.secret`（`PROVIDER_MASTER_KEY` 加密），usage、费用估算、每日请求/字符配额和设备隔离记录在 `tts_usage` / `tts_settings`。HTTPS 反代给 `/api/tts/`、`/api/extension/v1/tts/` 和 `/api/admin/tts/` 至少放行 1 MiB 请求体、8 MiB 响应和 70 秒请求预算，关闭音频响应缓存、压缩转换和临时文件缓冲，并允许客户端断连时中止上游请求。Node 侧私有 HTTP/内网 TTS 上游需通过 `ALLOWED_PRIVATE_UPSTREAMS` 精确放行 origin；Cloudflare 侧需在「可信域名」或 `UPSTREAM_ORIGINS` 放行可达的 HTTPS origin。完整说明见 [TTS 文档](TTS.md)。
+
 Workers 先对目标 D1 应用 `0017_speech.sql`，再保存配置。自建兼容服务仍需位于可从 Worker 到达的 HTTPS origin，并加入可信域名或 `UPSTREAM_ORIGINS`；语音专用固定域名及标准 Azure、阿里云工作空间、Google、Amazon、Speechmatics 区域端点只由语音专用验证器放行，不会扩大文字模型或 OCR 的通用出站范围。正式部署后需用真实凭据核对各厂商的区域、权限、出站 WebSocket 与留存政策，具体限制见 [语音配置、反代与回滚](VOICE_INPUT.md)。
+
+### 0021 TTS 迁移
+
+`migrations/0021_tts.sql` 创建 `tts_services`、`tts_settings` 和 `tts_usage`，用于保存 Connected TTS Provider、加密 Key、当前启用服务、全站开关、每日请求/字符限额与每请求 usage。迁移不删除或改写现有翻译、OCR、ASR、用户和历史数据。
+
+**升级前**
+
+- 备份 SQLite 数据卷或导出 D1，并同时保存 `PROVIDER_MASTER_KEY`；丢失主密钥后无法解密既有及新增 TTS Key。
+- 确认 Cloudflare Builds 的 Deploy command 为 `npm run deploy`（会先应用 D1 迁移），或手动执行 `npx wrangler d1 migrations apply DB --remote`。
+- 确认 TTS 上游 origin 已满足出站策略：公有 HTTPS 可直接使用；Node 的私有/HTTP 上游通过 `ALLOWED_PRIVATE_UPSTREAMS` 精确放行，Workers 的自建 HTTPS 上游加入可信域名。
+- 首次升级后 TTS 默认关闭，需管理员创建 Provider、测试并手动启用；不会自动把现有 ASR 或翻译 Key 当作 TTS Key。
+
+**回滚**
+
+- 旧版本忽略新增的 TTS 表，可继续运行；需要彻底清理时先停写并恢复升级前数据库快照，或单独保留 TTS 表备份后移除。
+- 回滚代码时保留升级前的 `PROVIDER_MASTER_KEY` 与数据库备份；不要把测试 Key 或真实用户音频写入迁移或发布包。
 
 ### 0020 扩展生词本与同步迁移
 

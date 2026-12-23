@@ -112,8 +112,8 @@ Apri `http://localhost:8687/login` con `admin` / `password`. L’anteprima usa S
 
 Le immagini supportano Linux `amd64` e `arm64` sulla porta `8687`. Le release aggiornano il tag di versione e `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.8.10`
-- Personale: `ghcr.io/atomic994/transstack-local:0.8.10`
+- Server: `ghcr.io/atomic994/transstack:0.9.0`
+- Personale: `ghcr.io/atomic994/transstack-local:0.9.0`
 
 ### Edizione personale
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Valori chiave di `.env`: `TRANSSTACK_VERSION=latest` (`0.8.10` per fissare), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` e `ALLOWED_PRIVATE_UPSTREAMS` facoltativo.
+Valori chiave di `.env`: `TRANSSTACK_VERSION=latest` (`0.9.0` per fissare), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` e `ALLOWED_PRIVATE_UPSTREAMS` facoltativo.
 
 Avvia il servizio e leggi la password amministratore temporanea generata:
 
@@ -156,7 +156,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Apri `http://localhost:8687`, accedi con `ADMIN_USERNAME` e cambia la password. Per impostare una password iniziale usa `compose.admin-password.yml`; la [guida alla distribuzione](docs/DEPLOYMENT.md#docker-compose-与-sqlite) tratta anche Docker CLI e proxy inversi.
 
-Usa HTTPS per accesso pubblico o LAN e allinea `PUBLIC_ORIGIN` all’URL del browser. Per aggiornare, esegui il backup di SQLite e della chiave master, mantieni nome progetto, volume e chiave master, aggiorna la versione e avvia `docker compose pull && docker compose up -d --wait`. Le migrazioni SQLite `0010`–`0020` vengono eseguite all’avvio.
+Usa HTTPS per accesso pubblico o LAN e allinea `PUBLIC_ORIGIN` all’URL del browser. Per aggiornare, esegui il backup di SQLite e della chiave master, mantieni nome progetto, volume e chiave master, aggiorna la versione e avvia `docker compose pull && docker compose up -d --wait`. Le migrazioni SQLite `0010`–`0021` vengono eseguite all’avvio.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Personale, statica)

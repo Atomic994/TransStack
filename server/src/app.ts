@@ -11,6 +11,7 @@ import { loginBackground, publicLoginBackgroundImage, publishedLoginPhotos } fro
 import { extension, extensionDevices } from "./extension.ts";
 import { adminOcr, ocr } from "./ocr.ts";
 import { adminSpeech, speech } from "./speech.ts";
+import { adminTts, tts } from "./tts.ts";
 
 export const api = new Hono<App>().basePath("/api");
 api.onError((error, c) => {
@@ -63,9 +64,11 @@ api.use("/admin/ocr/*", async (c, next) => {
 });
 api.route("/admin/ocr", adminOcr);
 api.route("/admin/speech", adminSpeech);
+api.route("/admin/tts", adminTts);
 api.route("/admin", admin);
 api.route("/ocr", ocr);
 api.route("/speech", speech);
+api.route("/tts", tts);
 api.route("/", translation);
 api.route("/", data);
 api.route("/", learning);

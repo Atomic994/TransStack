@@ -72,6 +72,65 @@ function textFixture(text: string) {
     { headers: { "Content-Type": "text/event-stream" } });
 }
 
+const voiceFixture = readFileSync("public/voice-test.wav");
+function repeatWav(base: Buffer, repeats: number) {
+  const marker = base.indexOf(Buffer.from("data"));
+  if (marker < 0 || repeats <= 1) return base;
+  const dataSize = base.readUInt32LE(marker + 4);
+  const dataStart = marker + 8;
+  const data = base.subarray(dataStart, dataStart + dataSize);
+  const totalData = dataSize * repeats;
+  const output = Buffer.alloc(dataStart + totalData);
+  base.copy(output, 0, 0, dataStart);
+  for (let index = 0; index < repeats; index++) data.copy(output, dataStart + index * dataSize);
+  output.writeUInt32LE(output.length - 8, 4);
+  output.writeUInt32LE(totalData, marker + 4);
+  return output;
+}
+const longVoiceFixture = repeatWav(voiceFixture, 6);
+
+function fixtureDelay(ms: number, signal?: AbortSignal | null) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("cancelled", "AbortError"));
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, ms);
+    function abort() { clearTimeout(timer); reject(new DOMException("cancelled", "AbortError")); }
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
+async function mockTtsUpstream(options: RequestInit | undefined) {
+  const headers = new Headers(options?.headers);
+  const authorization = headers.get("Authorization") ?? "";
+  const secret = authorization.replace(/^Bearer\s+/i, "");
+  if (secret === "bad-key") {
+    return Response.json({ error: { message: "invalid api key" } }, { status: 401 });
+  }
+  if (secret === "forbidden-key") {
+    return Response.json({ error: { message: "permission denied" } }, { status: 403 });
+  }
+  if (secret === "missing-key") {
+    return Response.json({ error: { message: "model not found" } }, { status: 404 });
+  }
+  if (secret === "rate-key") {
+    return Response.json({ error: { message: "rate limited" } }, { status: 429 });
+  }
+  if (secret === "server-key") {
+    return Response.json({ error: { message: "upstream exploded" } }, { status: 500 });
+  }
+  if (secret === "slow-key") await fixtureDelay(1800, options?.signal);
+  if (secret === "timeout-key") await fixtureDelay(65_000, options?.signal);
+  if (secret === "invalid-json-key") return Response.json({ error: { message: "not audio" } });
+  if (secret === "invalid-audio-key") {
+    return new Response("not a wav file", { headers: { "Content-Type": "audio/wav" } });
+  }
+  let body: Record<string, unknown> = {};
+  try { body = JSON.parse(String(options?.body ?? "{}")) as Record<string, unknown>; } catch { /* default */ }
+  const audio = String(body.input ?? "").includes("Long audio fixture") ? longVoiceFixture : voiceFixture;
+  return new Response(new Uint8Array(audio), {
+    headers: { "Content-Type": "audio/wav", "Content-Length": String(audio.length), "Cache-Control": "no-store" },
+  });
+}
+
 async function handleRequest(request: Request, origin: string) {
   const path = new URL(request.url).pathname;
   if (path.startsWith("/api/")) {
@@ -101,6 +160,9 @@ async function handleRequest(request: Request, origin: string) {
       }
       if (previewEgress && url.origin !== mockOrigin) {
         return await previewEgress.upstream(input, options) as unknown as Response;
+      }
+      if (url.origin === mockOrigin && url.pathname === "/v1/audio/speech") {
+        return await mockTtsUpstream(options);
       }
       const body = JSON.parse(String(options?.body ?? "{}"));
       const serialized = JSON.stringify(body);

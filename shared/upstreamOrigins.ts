@@ -29,6 +29,7 @@ const builtinDefinitions: BuiltinUpstreamOrigin[] = [
   { origin: new URL(OCR_SPACE_ENDPOINT).origin, label: "OCR.Space" },
   { origin: new URL(MISTRAL_OCR_ENDPOINT).origin, label: "Mistral OCR" },
   { origin: new URL(speechPresets.elevenlabs.endpoint).origin, label: "ElevenLabs", speechOnly: true },
+  { origin: "https://api.cartesia.ai", label: "Cartesia", speechOnly: true },
   { origin: new URL(speechPresets.tencent.endpoint).origin, label: "Tencent Cloud ASR", speechOnly: true },
   { origin: "https://openspeech.bytedance.com", label: "Doubao Voice", speechOnly: true },
   { origin: new URL(speechPresets.deepgram.endpoint).origin, label: "Deepgram", speechOnly: true },

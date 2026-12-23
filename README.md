@@ -70,6 +70,12 @@ Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、
 
 Server 管理员可按需为文字翻译启用语音输入。「自建 / OpenAI 兼容转写」可接 oMLX、Qwen3-ASR、Whisper 等 `/v1/audio/transcriptions` 服务，不绑定 New API。管理页还按各自原生协议分组提供 OpenAI、Mistral、ElevenLabs、腾讯云、豆包、Deepgram、阿里云百炼、百度智能云、Azure、讯飞、Google、Amazon，以及四家可选的异步文件转写服务；每个接口都附有参数、前置条件、返回值和错误处理备注。云端转写默认关闭，密钥只在服务端保存，失败时不会自动重试或切换厂商。录音停止后会先生成可编辑原文，再由你点「翻译」；Local 个人版仍可使用系统键盘听写。 [语音输入与部署说明](docs/VOICE_INPUT.md)
 
+### 朗读与统一 TTS
+
+朗读使用与翻译、语音输入相互独立的 TTS Provider，并保留零配置的浏览器 SpeechSynthesis 兜底。网页与浏览器扩展现已支持选区、段落、文章、词典卡片、独立翻译窗口和弹窗朗读，以及播放、暂停、继续、停止、取消、重播、分段队列、当前句高亮与本地音频缓存；所有朗读均由用户点击触发，不会自动朗读、录音或上传网页内容。
+
+Standalone 可直连 oMLX/mlx-audio、Kokoro、Qwen3-TTS、OpenAI-compatible `/v1/audio/speech`、New API 网关及原生云端接口；Connected 由管理员在服务器配置 TTS Provider，密钥仅以加密形式保存在服务端，并记录字符 usage、每日请求/字符配额和设备隔离信息。New API 只作为网关使用，不代表模型运行时；模型支持以实际 `/v1/models` 与 `/v1/audio/speech` 测试为准。`voice`、`language`、`instructions`、`ref_audio`、`ref_text` 与 `stream` 均按声明能力协商，不支持的字段会明确拒绝而不是静默丢弃。完整说明见 [TTS 文档](docs/TTS.md)，真实验收边界见 [V13 验收报告](docs/TTS_V13_ACCEPTANCE.md)。
+
 ### 图片、PDF 与统一 OCR
 
 「更多工具 → 图片」支持 JPG、PNG、WebP（单张不超过 8 MiB、1200 万像素和 6000 px 长边），可拍照、粘贴、旋转、裁切、识别、校对后翻译。
@@ -123,8 +129,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.8.10`
-- 个人版：`ghcr.io/atomic994/transstack-local:0.8.10`
+- 服务器版：`ghcr.io/atomic994/transstack:0.9.0`
+- 个人版：`ghcr.io/atomic994/transstack-local:0.9.0`
 
 ### 个人版
 
@@ -169,7 +175,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.8.10` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.0` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |
@@ -200,7 +206,7 @@ docker run -d --name transstack --restart unless-stopped \
 docker exec transstack npm --silent run admin:initial-password
 ```
 
-公网或局域网访问应配置 HTTPS，并把 `PUBLIC_ORIGIN` 改成实际访问地址。升级前备份 SQLite 和主密钥，沿用原 Compose 项目名、数据卷和主密钥，更新版本后执行 `docker compose pull && docker compose up -d --wait`。本版包含 `0010`–`0020` 数据库迁移，启动时自动应用；`0020_extension_v11.sql` 为扩展生词本同步补充列、索引和幂等表，升级前请备份 SQLite 与主密钥，Cloudflare 先执行远程迁移，回滚注意事项见[部署手册的 0020 迁移说明](docs/DEPLOYMENT.md#0020-扩展生词本与同步迁移)。
+公网或局域网访问应配置 HTTPS，并把 `PUBLIC_ORIGIN` 改成实际访问地址。升级前备份 SQLite 和主密钥，沿用原 Compose 项目名、数据卷和主密钥，更新版本后执行 `docker compose pull && docker compose up -d --wait`。本版包含 `0010`–`0021` 数据库迁移，启动时自动应用；`0021_tts.sql` 增加 Connected TTS 服务、usage 与配额表，升级前请备份 SQLite 与主密钥，Cloudflare 先执行远程迁移，详见[部署手册](docs/DEPLOYMENT.md)。
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages（个人版，纯静态）

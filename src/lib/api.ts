@@ -136,11 +136,27 @@ const messages: Record<string, [string, string]> = {
   personal_preview_required: ["预览已失效，请重新预览后确认。", "This preview is no longer valid. Preview the merge again."],
   body_too_large: ["文件超过可导入大小。", "The file is too large to import."],
   backend_required: ["此功能需要译桌服务器版。", "This feature requires the TransStack server edition."],
+  tts_not_configured: ["尚未配置 AI 朗读服务，将使用浏览器语音。", "AI speech is not configured; browser speech will be used."],
+  tts_model_not_found: ["所选 TTS 模型不可用，请刷新模型列表。", "The selected TTS model is unavailable. Refresh the model list."],
+  tts_voice_not_found: ["所选 TTS 声音不可用，请重新选择声音。", "The selected TTS voice is unavailable. Choose another voice."],
+  tts_unsupported: ["当前 TTS 服务不支持所请求的能力或参数。", "The TTS service does not support the requested capability or field."],
+  tts_upstream_auth_failed: ["TTS 服务鉴权失败，请检查服务端密钥与权限。", "TTS authentication failed. Check the server-side key and permissions."],
+  tts_upstream_not_found: ["TTS 接口或模型不存在，请检查 Base URL、路径和模型 ID。", "The TTS endpoint or model was not found. Check the base URL, path and model ID."],
+  tts_upstream_rate_limited: ["TTS 服务触发限流或额度不足，请稍后重试。", "The TTS service is rate-limited or out of quota. Try again later."],
+  tts_upstream_timeout: ["TTS 生成超时，可缩短文本或检查模型是否仍在加载。", "TTS generation timed out. Shorten the text or check whether the model is still loading."],
+  tts_upstream_unreachable: ["无法连接 TTS 服务，请检查网络、进程和 Base URL。", "Could not reach the TTS service. Check the network, process and base URL."],
+  tts_upstream_invalid_audio: ["TTS 服务返回的不是有效音频；JSON 错误不会被播放。", "The TTS service did not return valid audio; JSON errors are never played."],
+  tts_upstream_response_too_large: ["TTS 返回的音频超过大小限制，请缩短文本。", "The TTS audio exceeds the size limit. Shorten the text."],
+  tts_memory_exceeded: ["本地模型内存不足，请卸载其他模型、改用低内存模式或选择 Kokoro。", "The local model ran out of memory. Unload other models, use low-memory mode or choose Kokoro."],
+  tts_cancelled: ["朗读已取消。", "Speech playback was cancelled."],
+  tts_quota_exceeded: ["今日 TTS 请求或字符额度已用尽。", "Today's TTS request or character quota is exhausted."],
+  tts_provider_disabled: ["TTS Provider 已停用或配置已变更，请刷新后重试。", "The TTS provider is disabled or changed. Refresh and try again."],
+  tts_playback_blocked: ["浏览器阻止了音频播放，请再次点击朗读。", "The browser blocked audio playback. Click Read aloud again."],
 };
 export function humanError(error: unknown, _chinese = false) {
   void _chinese;
   const key = error instanceof ApiError ? error.code : "network_error";
-  const message = messages[key];
+  const message = messages[key] ?? messages[key.split(":", 1)[0]];
   if (message) return label(message[0], message[1]);
   return label("操作失败", "Request failed") + " (" + key + ")";
 }

@@ -9,12 +9,14 @@ import { detectLanguage } from "../../shared/language.ts";
 import { glossaryVersion } from "./learning.ts";
 import { extensionOcr } from "./ocr.ts";
 import { translationTaskTypes } from "../../shared/contracts.ts";
+import { cancelTts, extensionTtsCapabilities, extensionTtsCatalog, extensionTtsSpeech } from "./tts.ts";
 
 const EXTENSION_SCHEMA_VERSION = 2;
 const extensionCapabilities = Object.freeze({
   manualTranslate: true, dictionary: true, dictionaryContext: true, analysis: true, saveVocabulary: true, glossary: true,
   taskTypes: true, configuration: true, capabilities: true, configurationRefresh: true,
   vocabulary: true, vocabularySync: true, vocabularyBatch: true, vocabularyTags: true, quota: true,
+  tts: true, ttsStreaming: true, ttsVoices: true,
 });
 const extensionApi = Object.freeze({
   configuration: "/api/extension/v1/configuration",
@@ -23,6 +25,11 @@ const extensionApi = Object.freeze({
   vocabulary: "/api/extension/v1/vocabulary",
   vocabularyBatch: "/api/extension/v1/vocabulary/batch",
   vocabularySync: "/api/extension/v1/vocabulary/sync",
+  ttsCapabilities: "/api/extension/v1/tts/capabilities",
+  ttsModels: "/api/extension/v1/tts/models",
+  ttsVoices: "/api/extension/v1/tts/voices",
+  ttsSpeech: "/api/extension/v1/tts/speech",
+  ttsCancel: "/api/extension/v1/tts/cancel",
 });
 
 const pairingMs = 5 * 60_000;
@@ -224,6 +231,37 @@ extension.post("/cancel", async c => {
   await c.env.db.run(`UPDATE translation_requests SET status='cancelled',elapsed_ms=?-started_at
     WHERE user_id=? AND request_id=? AND extension_device_id=? AND status='running'`,
   Date.now(), device.id, requestId, device.device_id);
+  return c.body(null, 204);
+});
+
+extension.get("/tts/capabilities", async c => {
+  await currentDevice(c);
+  return c.json({ schemaVersion: EXTENSION_SCHEMA_VERSION, protocolVersion: 1, capabilities: await extensionTtsCapabilities(c) });
+});
+extension.get("/tts/models", async c => {
+  await currentDevice(c);
+  const catalog = await extensionTtsCatalog(c);
+  return c.json({
+    schemaVersion: EXTENSION_SCHEMA_VERSION, enabled: catalog.capabilities.tts,
+    models: catalog.models, provider: catalog.provider, capabilities: catalog.capabilities,
+  });
+});
+extension.get("/tts/voices", async c => {
+  await currentDevice(c);
+  const catalog = await extensionTtsCatalog(c);
+  return c.json({
+    schemaVersion: EXTENSION_SCHEMA_VERSION, enabled: catalog.capabilities.tts,
+    voices: catalog.voices, languages: catalog.languages, provider: catalog.provider,
+  });
+});
+extension.post("/tts/speech", async c => {
+  const device = await currentDevice(c);
+  return extensionTtsSpeech(c, device.device_id);
+});
+extension.post("/tts/cancel", async c => {
+  const device = await currentDevice(c);
+  const { requestId } = await json(c, z.strictObject({ requestId: id }), 1024);
+  await cancelTts(c, requestId, device.device_id);
   return c.body(null, 204);
 });
 

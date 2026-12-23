@@ -7,7 +7,7 @@ import SettingsLayout from "@/components/common/SettingsLayout";
 import { HelpHint } from "@/components/common/HelpHint";
 import { useSession } from "./session";
 import AppearanceSettings from "./AppearanceSettings";
-import SpeechPreview from "./SpeechPreview";
+import TtsSettingsPanel from "./TtsSettingsPanel";
 import { api, humanError } from "@/lib/api";
 import { personalRequest } from "@/lib/personalRequest";
 import { appVersion, localEdition } from "@/deployment";
@@ -198,29 +198,7 @@ export default function SettingsPage() {
             </HelpHint>
           </div>
         </section>)}
-    {section === "voice" && <section className="surface settings-card form-stack">
-      <div className="field-block">
-        <div className="field-head">
-          <label htmlFor="speech-voice">{a("voice")}</label>
-          <HelpHint
-            label={label("查看语音隐私说明", "About speech privacy")}
-            summary={label("浏览器朗读可能使用网络语音服务。", "Browser speech playback may use an online voice service.")}>
-            <p>{a("speechPrivacy")} {label("文本会交给浏览器或系统选择的语音合成服务处理。", "Text is handled by the speech synthesis service selected by your browser or operating system.")}</p>
-          </HelpHint>
-        </div>
-        <select id="speech-voice" value={values.speechVoice} onChange={event => void update({ speechVoice: event.target.value })}>
-          <option value="">{a("autoVoice")}</option>
-          {values.speechVoice && !voices.some(voice => voice.voiceURI === values.speechVoice) &&
-            <option value={values.speechVoice}>{t("v3.speechPreview.savedVoiceUnavailable")}</option>}
-          {voices.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang}</option>)}
-        </select>
-      </div>
-      {!voices.length && <p className="muted">{a("noVoices")}</p>}
-      <label>{a("speechRate")}<select value={values.speechRate} onChange={event => void update({ speechRate: Number(event.target.value) })}>
-        {[0.5, 0.75, 1, 1.25, 1.5, 2].map(speed => <option key={speed}>{speed}</option>)}
-      </select></label>
-      <SpeechPreview key={user.id} voices={voices} voiceId={values.speechVoice} rate={values.speechRate} />
-    </section>}
+    {section === "voice" && <TtsSettingsPanel values={values} update={update} voices={voices} user={user} />}
     {section === "privacy" && <section className="surface settings-card form-stack">
       <div className="check-row">
         <label className="check"><input type="checkbox" checked={values.historyEnabled} onChange={event => {

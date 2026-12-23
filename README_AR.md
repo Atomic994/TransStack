@@ -112,8 +112,8 @@ npm run preview:local
 
 تدعم الصور Linux ‏`amd64` و`arm64` على المنفذ `8687`. وتحدّث الإصدارات وسم الإصدار و`latest`:
 
-- الخادم: `ghcr.io/atomic994/transstack:0.8.10`
-- الشخصي: `ghcr.io/atomic994/transstack-local:0.8.10`
+- الخادم: `ghcr.io/atomic994/transstack:0.9.0`
+- الشخصي: `ghcr.io/atomic994/transstack-local:0.9.0`
 
 ### النسخة الشخصية
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.8.10` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
+أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.9.0` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
 
 شغّل الخدمة واقرأ كلمة مرور المسؤول المؤقتة المُنشأة:
 
@@ -156,7 +156,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 افتح `http://localhost:8687` وسجّل الدخول باسم `ADMIN_USERNAME` ثم غيّر كلمة المرور. لتعيين كلمة مرور أولية استخدم `compose.admin-password.yml`؛ ويغطي [دليل النشر](docs/DEPLOYMENT.md#docker-compose-与-sqlite) أيضًا Docker CLI والوكلاء العكسيين.
 
-استخدم HTTPS للوصول العام أو عبر الشبكة المحلية، واجعل `PUBLIC_ORIGIN` مطابقًا لعنوان URL في المتصفح. عند الترقية انسخ SQLite والمفتاح الرئيسي احتياطيًا، وأبقِ اسم المشروع والحجم والمفتاح الرئيسي كما هي، ثم حدّث الإصدار وشغّل `docker compose pull && docker compose up -d --wait`. تُطبَّق ترحيلات SQLite ‏`0010`–`0020` عند بدء التشغيل.
+استخدم HTTPS للوصول العام أو عبر الشبكة المحلية، واجعل `PUBLIC_ORIGIN` مطابقًا لعنوان URL في المتصفح. عند الترقية انسخ SQLite والمفتاح الرئيسي احتياطيًا، وأبقِ اسم المشروع والحجم والمفتاح الرئيسي كما هي، ثم حدّث الإصدار وشغّل `docker compose pull && docker compose up -d --wait`. تُطبَّق ترحيلات SQLite ‏`0010`–`0021` عند بدء التشغيل.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (الشخصية، ثابتة)

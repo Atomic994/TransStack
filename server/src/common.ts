@@ -162,6 +162,7 @@ export async function cleanup(db: Database, now = Date.now()) {
     ["DELETE FROM login_attempts WHERE id IN (SELECT id FROM login_attempts WHERE created_at<? LIMIT 1000)", now - 30 * DAY],
     ["DELETE FROM login_locks WHERE rowid IN (SELECT rowid FROM login_locks WHERE locked_until<=? AND updated_at<? LIMIT 500)", now, now - 2 * DAY],
     ["DELETE FROM speech_attempts WHERE started_at<? AND lease_until<?", now - 120_000, now],
+    ["DELETE FROM tts_usage WHERE created_at<? AND status<>'running'", now - 180 * DAY],
     ["DELETE FROM extension_pairings WHERE id IN (SELECT id FROM extension_pairings WHERE expires_at<=? LIMIT 500)", now],
     ["DELETE FROM extension_devices WHERE id IN (SELECT id FROM extension_devices WHERE expires_at<=? LIMIT 500)", now],
     ["DELETE FROM history WHERE id IN (SELECT id FROM history WHERE favorite=0 AND expires_at<=? LIMIT 500)", now],

@@ -11,6 +11,11 @@ const pref = z.strictObject({
   themeExplicit: flag,
   pinned: z.array(id).max(50), recentSource: z.array(target).max(3), recentTarget: z.array(target).max(3),
   speechRate: z.number().min(0.5).max(2), speechVoice: z.string().max(240),
+  ttsEnabled: flag, ttsProvider: z.enum(["browser", "connected", "standalone"]),
+  ttsLanguage: z.string().max(20), ttsServiceId: z.string().max(120), ttsModel: z.string().max(160),
+  ttsVoice: z.string().max(160), ttsFormat: z.enum(["wav", "mp3", "opus", "aac", "flac", "pcm"]),
+  ttsAllowCloud: flag, ttsFallbackBrowser: flag, ttsCacheEnabled: flag,
+  ttsCacheLimitMb: z.number().int().min(8).max(256), ttsLowMemory: flag,
   templateModels: z.record(z.string().max(80), z.union([id, z.null()])).refine(value =>
     Object.keys(value).every(key => builtinActions.some(action => action.id === key))),
 });

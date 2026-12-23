@@ -1,5 +1,12 @@
 # TransStack 更新日志
 
+## 0.9.0 — 2026-12-23
+
+- 新增统一 TTS Provider 与 Browser SpeechSynthesis 兜底，支持 oMLX/mlx-audio、Kokoro、Qwen3-TTS、New API、OpenAI-compatible、OpenAI、ElevenLabs 和 Cartesia。
+- 网页与扩展支持选区、段落、文章、词典卡片和独立翻译窗口朗读，以及暂停、继续、停止、取消、重播、队列、高亮和本地缓存。
+- Connected 模式新增服务器端加密 Key、能力协商、usage/费用估算、每日请求与字符配额、设备隔离取消和 `0021_tts.sql` 迁移。
+- 服务器版和个人版镜像同步更新至 `0.9.0`。
+
 ## 0.8.10 — 2026-12-23
 
 - 优化首屏加载：静态加载页在应用渲染完成前同步退出，避免与骨架屏短暂重叠。

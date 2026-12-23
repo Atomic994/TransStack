@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clipboard, Copy, Play, RotateCw, SlidersHorizontal, Square, Star, Volume2, X } from "lucide-react";
+import { Clipboard, Copy, Pause, Play, RotateCw, SlidersHorizontal, Square, Star, Volume2, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { isChineseUi, label as uiLabel } from "@/i18n/ui";
 import { LANGUAGES } from "@/constants/languages";
 import { useSession } from "@/features/auth/session";
-import { humanError } from "@/lib/api";
+import { ApiError, humanError } from "@/lib/api";
 import { personalRequest } from "@/lib/personalRequest";
 import { localEdition } from "@/deployment";
 import { defaultDomain, domainName } from "@/lib/domainName";
@@ -23,6 +23,7 @@ import {
 } from "../services/translationMemory";
 import LanguagePairPicker from "./LanguagePairPicker";
 import VoiceInput from "./VoiceInput";
+import { useTtsPlayback } from "@/features/tts/useTtsPlayback";
 
 const SafeMarkdown = lazy(() => import("@/features/learning/SafeMarkdown"));
 const DictionaryPanel = lazy(() => import("@/features/learning/DictionaryPanel"));
@@ -47,7 +48,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const zh = isChineseUi(i18n.language);
   const dir = i18n.dir() === "rtl" ? "rtl" : "ltr";
   const l = uiLabel;
-  const { prefs, save } = useSession();
+  const { user, prefs, save } = useSession();
   const navigate = useNavigate();
   const optionsPanel = useRef<HTMLDivElement>(null);
   const newPromptTemplate = "__new_prompt_template__";
@@ -67,7 +68,6 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const [notice, setNotice] = useState("");
   const [limitDismissed, setLimitDismissed] = useState(false);
   const [composition, setComposition] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceReview, setVoiceReview] = useState(false);
@@ -104,6 +104,10 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     speech.addEventListener("voiceschanged", update);
     return () => { window.clearTimeout(timer); speech.removeEventListener("voiceschanged", update); speech.cancel(); };
   }, []);
+  const tts = useTtsPlayback({ preferences: prefs, userId: user.id, voices });
+  useEffect(() => {
+    if (tts.error) setNotice(humanError(new ApiError(400, tts.error), zh));
+  }, [tts.error, zh]);
 
   const actions = loadedActions ?? [];
   const builtin = builtinActions.some(action => action.id === actionId);
@@ -398,26 +402,9 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   }
 
   function speak(value: string, locale: string | null) {
-    if (!("speechSynthesis" in window) || !locale) { setNotice(l("没有可用的发音语言", "No speech language available")); return; }
-    const speech = window.speechSynthesis;
-    if (speaking) { speech.cancel(); setSpeaking(false); return; }
-    const prefix = locale.toLowerCase().split("-")[0];
-    const voice = voices.find(item => item.voiceURI === prefs.speechVoice && item.lang.toLowerCase().split("-")[0] === prefix)
-      ?? voices.find(item => item.lang.toLowerCase() === locale.toLowerCase())
-      ?? voices.find(item => item.lang.toLowerCase().split("-")[0] === prefix);
-    if (!voice) { setNotice(l("浏览器没有此语言的语音", "Your browser has no voice for this language")); return; }
-    const utterance = new SpeechSynthesisUtterance(value);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.rate = prefs.speechRate;
-    utterance.onend = () => { if (mounted.current) setSpeaking(false); };
-    utterance.onerror = event => {
-      if (!mounted.current) return;
-      setSpeaking(false);
-      if (!["interrupted", "canceled"].includes(event.error)) setNotice(l("无法播放语音", "Speech playback failed"));
-    };
-    speech.speak(utterance);
-    setSpeaking(true);
+    if (!locale) { setNotice(l("没有可用的发音语言", "No speech language available")); return; }
+    if (tts.speaking) tts.stop();
+    else void tts.play(value, locale);
   }
   async function clipboard(action: "copy" | "paste") {
     try {
@@ -518,7 +505,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
               setVoiceBusy(busy);
               if (busy) {
                 stop();
-                window.speechSynthesis?.cancel();
+                tts.stop();
               }
             }}
             onInsert={(next, caret) => {
@@ -532,7 +519,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
                 input.setSelectionRange(caret, caret);
               });
             }}>
-            <button type="button" className="quiet" disabled={!text} onClick={() => speak(text, detected)} aria-label={speaking ? l("停止发音", "Stop speech") : l("朗读原文", "Speak source")}><Volume2 size={19} /></button>
+            <button type="button" className="quiet" disabled={!text} onClick={() => speak(text, detected)} aria-label={tts.speaking ? l("停止发音", "Stop speech") : l("朗读原文", "Speak source")}><Volume2 size={19} /></button>
             <button type="button" className="quiet" onClick={() => void clipboard("paste")} aria-label={l("粘贴", "Paste")}><Clipboard size={18} /></button>
             <button type="button" className="quiet" disabled={!text} onClick={clearWorkspace} aria-label={l("清空", "Clear")}><X size={18} /></button>
             <span className={chars > max ? "over-limit" : "muted"}>{chars.toLocaleString()} / {max.toLocaleString()}</span>
@@ -544,6 +531,9 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
               value={result?.output ?? ""} onSelect={event => selectText(event.currentTarget, result?.input.targetLanguage ?? targetLanguage)} />}
           <div className="text-tools">
             <button type="button" className="quiet" disabled={!result?.output} onClick={() => speak(result?.output ?? "", result?.input.targetLanguage ?? targetLanguage)} aria-label={l("朗读译文", "Speak translation")}><Volume2 size={19} /></button>
+            {tts.speaking && tts.status === "playing" && <button type="button" className="quiet" onClick={tts.pause} aria-label={l("暂停朗读", "Pause speech")}><Pause size={18} /></button>}
+            {tts.status === "paused" && <button type="button" className="quiet" onClick={tts.resume} aria-label={l("继续朗读", "Resume speech")}><Play size={18} /></button>}
+            {["completed", "error"].includes(tts.status) && <button type="button" className="quiet" onClick={tts.replay} aria-label={l("重播", "Replay speech")}><RotateCw size={18} /></button>}
             <button type="button" className="quiet" disabled={!result?.output} onClick={() => void clipboard("copy")} aria-label={l("复制译文", "Copy translation")}><Copy size={18} /></button>
             <button type="button" className="quiet" disabled={stale || result?.status !== "done"} aria-pressed={!!result?.favorite} onClick={() => void favorite()} aria-label={l("收藏译文", "Favorite translation")}><Star size={18} fill={result?.favorite ? "currentColor" : "none"} /></button>
             {result?.output && <button type="button" className="quiet" aria-pressed={markdown} onClick={() => setMarkdown(value => !value)}>Markdown</button>}

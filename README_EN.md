@@ -71,6 +71,12 @@ Custom prompt templates are managed in **Settings → Translation preferences**;
 
 Server administrators can enable voice input when needed. The self-hosted OpenAI-compatible entry works with oMLX, Qwen3-ASR, Whisper and other `/v1/audio/transcriptions` services without being tied to New API. The admin page also groups native adapters for OpenAI, Mistral, ElevenLabs, Tencent Cloud, Doubao Voice, Deepgram, Alibaba Cloud Model Studio, Baidu Cloud, Azure AI Speech, iFlytek, Google Cloud Speech-to-Text, Amazon Transcribe and four optional asynchronous file services. Each preset includes notes on parameters, prerequisites, returns, errors and cautions. Cloud transcription is off by default, keys stay on the server, and failures never retry or switch providers automatically. Stop a recording to receive an editable transcript, then choose Translate. Local users can keep using system keyboard dictation. [Voice input and deployment guide](docs/VOICE_INPUT.md)
 
+### Read aloud and unified TTS
+
+Read aloud uses a TTS provider independent from translation and speech input, while keeping browser SpeechSynthesis as the zero-configuration fallback. The web app and browser extension support selections, paragraphs, articles, dictionary cards, the standalone translation window and popup playback, with play, pause, resume, stop, cancel, replay, segmented queues, sentence highlighting and local audio cache. Playback is always user-triggered and never starts automatically, records audio or uploads page content.
+
+Standalone mode can call oMLX/mlx-audio, Kokoro, Qwen3-TTS, OpenAI-compatible `/v1/audio/speech`, a New API gateway or native cloud APIs. In Connected mode, administrators configure server-side TTS providers; keys are encrypted on the server and usage records include characters, daily request/character quotas and device isolation. New API is a gateway, not a model runtime, so model support must be confirmed through live `/v1/models` and `/v1/audio/speech` tests. `voice`, `language`, `instructions`, `ref_audio`, `ref_text` and `stream` are capability-negotiated: unsupported fields are rejected explicitly rather than silently dropped. See [TTS documentation](docs/TTS.md) and [V13 acceptance report](docs/TTS_V13_ACCEPTANCE.md).
+
 ### Images, PDF and shared OCR
 
 **More tools → Image** accepts JPG, PNG and WebP up to 8 MiB, 12 megapixels and 6000 px per edge. **Documents → PDF** classifies text-layer, scanned and blank pages locally, supports proofreading and paragraph translation, original/bilingual/translated views, and UTF-8, bilingual Markdown or print-to-PDF export. See the [PDF guide](docs/PDF.md).
@@ -113,8 +119,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.8.10`
-- Personal: `ghcr.io/atomic994/transstack-local:0.8.10`
+- Server: `ghcr.io/atomic994/transstack:0.9.0`
+- Personal: `ghcr.io/atomic994/transstack-local:0.9.0`
 
 ### Personal edition
 
@@ -145,7 +151,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.8.10` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.0` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 
@@ -157,7 +163,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Open `http://localhost:8687`, sign in with `ADMIN_USERNAME`, and change the password. To set an initial password, use `compose.admin-password.yml`; the [deployment guide](docs/DEPLOYMENT.md#docker-compose-与-sqlite) also covers the Docker CLI and reverse proxies.
 
-Use HTTPS for public or LAN access and match `PUBLIC_ORIGIN` to the browser URL. For upgrades, back up SQLite and the master key, keep the existing project name, volume and master key, update the version, then run `docker compose pull && docker compose up -d --wait`. SQLite migrations `0010`–`0020` run on startup; `0020_extension_v11.sql` adds extension vocabulary sync columns, an index and an idempotency table. Back up SQLite and the master key before upgrading, apply remote Cloudflare migrations first, and review the [0020 migration notes](docs/DEPLOYMENT.md#0020-扩展生词本与同步迁移) before rolling back.
+Use HTTPS for public or LAN access and match `PUBLIC_ORIGIN` to the browser URL. For upgrades, back up SQLite and the master key, keep the existing project name, volume and master key, update the version, then run `docker compose pull && docker compose up -d --wait`. SQLite migrations `0010`–`0021` run on startup; `0021_tts.sql` adds Connected TTS services, usage and quota tables. Back up SQLite and the master key before upgrading and apply remote Cloudflare migrations first; see the [deployment guide](docs/DEPLOYMENT.md).
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Personal, static)

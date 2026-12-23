@@ -24,7 +24,11 @@ export const portablePreferences = z.strictObject({
   sourceLanguage: language, targetLanguage: code, theme: z.enum(["system", "light", "dark"]),
   themeExplicit: z.boolean(), uiLanguage: z.enum(locales), autoTranslate: z.boolean(),
   recentSource: z.array(code).max(3), recentTarget: z.array(code).max(3), speechRate: z.number().min(0.5).max(2),
-  speechVoice: value(240),
+  speechVoice: value(240), ttsEnabled: z.boolean(), ttsProvider: z.enum(["browser", "connected", "standalone"]),
+  ttsLanguage: value(20), ttsServiceId: value(120), ttsModel: value(160),
+  ttsVoice: value(160), ttsFormat: z.enum(["wav", "mp3", "opus", "aac", "flac", "pcm"]),
+  ttsAllowCloud: z.boolean(), ttsFallbackBrowser: z.boolean(), ttsCacheEnabled: z.boolean(),
+  ttsCacheLimitMb: z.number().int().min(8).max(256), ttsLowMemory: z.boolean(),
 }).partial();
 export const portableHistory = z.strictObject({
   source_text: required(20_000), output_text: required(200_000), source_language: language,
@@ -72,10 +76,14 @@ export function glossaryForExport(row: Glossary): PersonalBundle["glossary"][num
 }
 export function preferencesForExport(prefs: Preferences): PortablePreferences {
   const { sourceLanguage, targetLanguage, theme, themeExplicit, uiLanguage, autoTranslate,
-    recentSource, recentTarget, speechRate, speechVoice } = prefs;
+    recentSource, recentTarget, speechRate, speechVoice, ttsEnabled, ttsProvider, ttsLanguage, ttsServiceId,
+    ttsModel, ttsVoice, ttsFormat, ttsAllowCloud, ttsFallbackBrowser, ttsCacheEnabled, ttsCacheLimitMb,
+    ttsLowMemory } = prefs;
   const locale = z.enum(locales).safeParse(uiLanguage);
   return { sourceLanguage, targetLanguage, theme, themeExplicit, uiLanguage: locale.success ? locale.data : undefined,
-    autoTranslate, recentSource, recentTarget, speechRate, speechVoice };
+    autoTranslate, recentSource, recentTarget, speechRate, speechVoice, ttsEnabled, ttsProvider, ttsLanguage,
+    ttsServiceId, ttsModel, ttsVoice, ttsFormat, ttsAllowCloud, ttsFallbackBrowser, ttsCacheEnabled,
+    ttsCacheLimitMb, ttsLowMemory };
 }
 export function personalBundle(content: Pick<PersonalBundle, "history" | "vocabulary" | "glossary" | "preferences">): PersonalBundle {
   return { format: personalFormat, schemaVersion: 1, exportedAt: new Date().toISOString(), ...content };
