@@ -1,5 +1,11 @@
 # TransStack 更新日志
 
+## 0.9.1 — 2026-12-23
+
+- 恢复设置页的浏览器语音选择、语速与试听，以及语音不可用时的回退和重试提示，修复 0.9.0 的 V12 设置页回归。
+- 保留 V13 统一 TTS Provider、朗读控制、Connected 服务器端密钥与配额，以及 `0021_tts.sql` 迁移。
+- 服务器版和个人版镜像同步更新至 `0.9.1`。
+
 ## 0.9.0 — 2026-12-23
 
 - 新增统一 TTS Provider 与 Browser SpeechSynthesis 兜底，支持 oMLX/mlx-audio、Kokoro、Qwen3-TTS、New API、OpenAI-compatible、OpenAI、ElevenLabs 和 Cartesia。

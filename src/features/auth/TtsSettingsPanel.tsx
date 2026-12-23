@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pause, Play, RotateCw, Square, Volume2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { label as l } from "@/i18n/ui";
 import { localEdition } from "@/deployment";
 import { ApiError, api, humanError } from "@/lib/api";
+import { HelpHint } from "@/components/common/HelpHint";
 import type { Identity, Preferences } from "../../../shared/contracts";
 import type { TtsProviderProfile } from "../../../shared/tts";
 import { useTtsPlayback } from "@/features/tts/useTtsPlayback";
+import SpeechPreview from "./SpeechPreview";
 import WebStandaloneTtsSettings from "./WebStandaloneTtsSettings";
 
 type Catalog = { enabled: boolean; providers: TtsProviderProfile[] };
@@ -18,6 +21,7 @@ export default function TtsSettingsPanel({
   voices: SpeechSynthesisVoice[];
   user: Identity;
 }) {
+  const { t } = useTranslation();
   const [catalog, setCatalog] = useState<Catalog>();
   const [catalogError, setCatalogError] = useState("");
   const [sample, setSample] = useState(l("这是译桌统一语音能力的试听文本。", "This is a preview of TransStack speech."));
@@ -129,41 +133,52 @@ export default function TtsSettingsPanel({
       <div className="control-row">
         <button type="button" onClick={() => void playback.clearCache()}>{l("清除此设备音频缓存", "Clear this device's audio cache")}</button>
       </div>
+      {(connectedSelected || standaloneSelected) && values.ttsEnabled !== false && <>
+        <label>{l("TTS 试听文本", "TTS preview text")}<textarea rows={3} maxLength={1000} value={sample}
+          onChange={event => setSample(event.target.value)} /></label>
+        <div className="control-row">
+          <button type="button" className="primary" disabled={!sample.trim() || playback.speaking}
+            onClick={() => void playback.play(sample, document.documentElement.lang || navigator.language)}>
+            <Volume2 size={16} aria-hidden="true" />{l("试听 AI 语音", "Play AI speech")}</button>
+          {playback.status === "playing" && <button type="button" onClick={playback.pause}><Pause size={16} />{l("暂停", "Pause")}</button>}
+          {playback.status === "paused" && <button type="button" onClick={playback.resume}><Play size={16} />{l("继续", "Resume")}</button>}
+          {playback.speaking && <button type="button" onClick={playback.stop}><Square size={16} />{l("停止", "Stop")}</button>}
+          {["completed", "error"].includes(playback.status) && <button type="button" onClick={playback.replay}><RotateCw size={16} />{l("重播", "Replay")}</button>}
+        </div>
+        <p className="muted" role="status" aria-live="polite">
+          {playback.status === "loading" ? l("正在生成音频…", "Generating audio…")
+            : playback.status === "playing" ? l("正在播放", "Playing")
+              : playback.status === "paused" ? l("已暂停", "Paused")
+                : playback.status === "completed" ? l("播放完成", "Playback completed") : ""}
+        </p>
+        {playback.error && <p className="notice error" role="alert">{humanError(new ApiError(400, playback.error), false)}</p>}
+      </>}
     </div>
 
     <div className="surface settings-card form-stack">
-      <h3>{l("浏览器语音", "Browser speech")}</h3>
-      <label htmlFor="speech-voice">{l("系统声音", "System voice")}
+      <h3>{t("v3.settings.groups.voice")}</h3>
+      <div className="field-block">
+        <div className="field-head">
+          <label htmlFor="speech-voice">{t("v3.settings.voice")}</label>
+          <HelpHint
+            label={l("查看语音隐私说明", "About speech privacy")}
+            summary={l("浏览器朗读可能使用网络语音服务。", "Browser speech playback may use an online voice service.")}>
+            <p>{t("v3.settings.speechPrivacy")} {l("文本会交给浏览器或系统选择的语音合成服务处理。", "Text is handled by the speech synthesis service selected by your browser or operating system.")}</p>
+          </HelpHint>
+        </div>
         <select id="speech-voice" value={values.speechVoice} onChange={event => void update({ speechVoice: event.target.value })}>
-          <option value="">{l("自动选择", "Automatic")}</option>
+          <option value="">{t("v3.settings.autoVoice")}</option>
           {values.speechVoice && !voices.some(voice => voice.voiceURI === values.speechVoice) &&
-            <option value={values.speechVoice}>{l("已保存的声音当前不可用", "Saved voice is unavailable")}</option>}
-          {voices.map(item => <option key={item.voiceURI} value={item.voiceURI}>{item.name} · {item.lang}</option>)}
+            <option value={values.speechVoice}>{t("v3.speechPreview.savedVoiceUnavailable")}</option>}
+          {voices.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang}</option>)}
         </select>
-      </label>
-      {!voices.length && <p className="muted">{l("当前浏览器没有报告系统声音。", "The browser did not report any system voices.")}</p>}
-      <label>{l("语速", "Speed")}<select value={values.speechRate}
+      </div>
+      {!voices.length && <p className="muted">{t("v3.settings.noVoices")}</p>}
+      <label>{t("v3.settings.speechRate")}<select value={values.speechRate}
         onChange={event => void update({ speechRate: Number(event.target.value) })}>
         {[0.5, 0.75, 1, 1.25, 1.5, 2].map(speed => <option key={speed} value={speed}>{speed}</option>)}
       </select></label>
-      <label>{l("试听文本", "Preview text")}<textarea rows={3} maxLength={1000} value={sample}
-        onChange={event => setSample(event.target.value)} /></label>
-      <div className="control-row">
-        <button type="button" className="primary" disabled={!sample.trim() || playback.speaking}
-          onClick={() => void playback.play(sample, document.documentElement.lang || navigator.language)}>
-          <Volume2 size={16} aria-hidden="true" />{l("试听", "Play")}</button>
-        {playback.status === "playing" && <button type="button" onClick={playback.pause}><Pause size={16} />{l("暂停", "Pause")}</button>}
-        {playback.status === "paused" && <button type="button" onClick={playback.resume}><Play size={16} />{l("继续", "Resume")}</button>}
-        {playback.speaking && <button type="button" onClick={playback.stop}><Square size={16} />{l("停止", "Stop")}</button>}
-        {["completed", "error"].includes(playback.status) && <button type="button" onClick={playback.replay}><RotateCw size={16} />{l("重播", "Replay")}</button>}
-      </div>
-      <p className="muted" role="status" aria-live="polite">
-        {playback.status === "loading" ? l("正在生成音频…", "Generating audio…")
-          : playback.status === "playing" ? l("正在播放", "Playing")
-            : playback.status === "paused" ? l("已暂停", "Paused")
-              : playback.status === "completed" ? l("播放完成", "Playback completed") : ""}
-      </p>
-      {playback.error && <p className="notice error" role="alert">{humanError(new ApiError(400, playback.error), false)}</p>}
+      <SpeechPreview key={user.id} voices={voices} voiceId={values.speechVoice} rate={values.speechRate} />
     </div>
   </>;
 }

@@ -1,6 +1,6 @@
 # TransStack V13 统一 TTS 验收报告
 
-基线：主仓库 `0.9.0`，配套浏览器扩展 `0.8.4`，验收日期 2026-12-23。
+基线：主仓库 `0.9.1`，配套浏览器扩展 `0.8.4`，验收日期 2026-12-23。
 
 本文严格区分 fixture、本地真实、New API 真实、云端真实和生产环境。未执行的实网测试不会被写成通过。
 
@@ -30,8 +30,12 @@
 | `npm run test:integration` | 30/30 通过 |
 | `npm run build` | 通过（仅有 Rollup/Zod/chunk 提示，退出码 0） |
 | `npm run build:local` | 通过（仅有 Rollup/Zod/chunk 提示，退出码 0） |
+| `npx playwright test tests/e2e/v3.spec.ts -g "account settings reconcile\|speech preview uses"` | 6/6 通过（Chromium/Firefox/WebKit） |
+| `npx playwright test tests/e2e/settings-editors.spec.ts -g "site settings card aligns"` | 3/3 通过（Chromium/Firefox/WebKit） |
 
 覆盖内容包括：TTS 与 ASR、Translation 分离配置与密钥；Provider 能力协商；未声明字段的显式拒绝；usage 记录与配额；取消与设备隔离；服务器端密钥加密与不泄露；TTS 路由和界面状态。
+
+`0.9.1` 恢复设置页的 V12 浏览器语音控件与 `SpeechPreview` 行为，修复 `0.9.0` 的 GitHub CI `test:e2e` 暴露的设置页回归；完整 `npm run test:e2e` 由 `0.9.1` 的 CI 验证。`0.9.0` 的 tag 与镜像保留为被取代的历史版本。
 
 ## 本地真实 Kokoro-82M（Standalone）
 
