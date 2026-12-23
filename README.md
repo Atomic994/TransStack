@@ -123,8 +123,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.8.8`
-- 个人版：`ghcr.io/atomic994/transstack-local:0.8.8`
+- 服务器版：`ghcr.io/atomic994/transstack:0.8.9`
+- 个人版：`ghcr.io/atomic994/transstack-local:0.8.9`
 
 ### 个人版
 
@@ -169,7 +169,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.8.8` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.8.9` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |

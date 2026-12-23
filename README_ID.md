@@ -112,8 +112,8 @@ Buka `http://localhost:8687/login` dengan `admin` / `password`. Pratinjau menggu
 
 Image mendukung Linux `amd64` dan `arm64` pada port `8687`. Rilis memperbarui tag versi dan `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.8.8`
-- Personal: `ghcr.io/atomic994/transstack-local:0.8.8`
+- Server: `ghcr.io/atomic994/transstack:0.8.9`
+- Personal: `ghcr.io/atomic994/transstack-local:0.8.9`
 
 ### Edisi personal
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.8.8` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
+Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.8.9` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
 
 Jalankan layanan dan baca kata sandi administrator sementara yang dibuat:
 

@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   timeout: 180_000,
   expect: { timeout: 15_000 },
-  use: { locale: "en-US", trace: "retain-on-failure" },
+  use: { locale: "en-US", serviceWorkers: "block", trace: "retain-on-failure" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
