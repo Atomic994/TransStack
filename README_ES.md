@@ -112,8 +112,8 @@ Abre `http://localhost:8687/login` con `admin` / `password`. La vista previa usa
 
 Las imágenes admiten Linux `amd64` y `arm64` en el puerto `8687`. Las versiones actualizan la etiqueta de versión y `latest`:
 
-- Servidor: `ghcr.io/atomic994/transstack:0.8.7`
-- Personal: `ghcr.io/atomic994/transstack-local:0.8.7`
+- Servidor: `ghcr.io/atomic994/transstack:0.8.8`
+- Personal: `ghcr.io/atomic994/transstack-local:0.8.8`
 
 ### Edición personal
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Valores clave de `.env`: `TRANSSTACK_VERSION=latest` (`0.8.7` para fijar una versión), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` y `ALLOWED_PRIVATE_UPSTREAMS` opcional.
+Valores clave de `.env`: `TRANSSTACK_VERSION=latest` (`0.8.8` para fijar una versión), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` y `ALLOWED_PRIVATE_UPSTREAMS` opcional.
 
 Inicia el servicio y lee la contraseña temporal del administrador generada:
 

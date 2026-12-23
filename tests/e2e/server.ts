@@ -145,10 +145,10 @@ async function handleRequest(request: Request, origin: string) {
   const file = asset ? "dist" + path : "dist/index.html";
   const headers = new Headers({ "Content-Type": types[extname(file)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" });
   if (path.startsWith("/assets/")) headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  else if (path.startsWith("/icons/")) headers.set("Cache-Control", "public, max-age=86400");
   else if (!asset || path === "/sw.js" || path === "/manifest.webmanifest" || path === "/theme-init.js") {
     headers.set("Cache-Control", "no-cache");
   }
-  else headers.set("Cache-Control", "public, max-age=86400");
   if (csp) headers.set("Content-Security-Policy", csp);
   try { return new Response(readFileSync(file), { headers }); }
   catch { return new Response(null, { status: 404 }); }
