@@ -112,8 +112,8 @@ npm run preview:local
 
 تدعم الصور Linux ‏`amd64` و`arm64` على المنفذ `8687`. وتحدّث الإصدارات وسم الإصدار و`latest`:
 
-- الخادم: `ghcr.io/atomic994/transstack:0.8.9`
-- الشخصي: `ghcr.io/atomic994/transstack-local:0.8.9`
+- الخادم: `ghcr.io/atomic994/transstack:0.8.10`
+- الشخصي: `ghcr.io/atomic994/transstack-local:0.8.10`
 
 ### النسخة الشخصية
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.8.9` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
+أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.8.10` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
 
 شغّل الخدمة واقرأ كلمة مرور المسؤول المؤقتة المُنشأة:
 

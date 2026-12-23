@@ -66,8 +66,8 @@ test("generated service worker precaches the app shell and bypasses private API 
   assert.ok(scoped.includes("manifest.webmanifest"));
   assert.ok(!scoped.some(path => path.startsWith("TransStack/")));
 
-  const worker = renderServiceWorker("0.8.9", "abc1234567", paths);
-  assert.match(worker, /"0\.8\.9-abc1234567"/);
+  const worker = renderServiceWorker("0.8.10", "abc1234567", paths);
+  assert.match(worker, /"0\.8\.10-abc1234567"/);
   assert.match(worker, /"assets\/index-abc123\.js"/);
   assert.match(worker, /url\.pathname === "\/api"/);
   assert.match(worker, /request\.headers\.has\("range"\)/);

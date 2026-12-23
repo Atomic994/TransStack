@@ -112,8 +112,8 @@ npm run preview:local
 
 Die Images unterstützen Linux `amd64` und `arm64` auf Port `8687`. Releases aktualisieren das Versionstag und `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.8.9`
-- Persönlich: `ghcr.io/atomic994/transstack-local:0.8.9`
+- Server: `ghcr.io/atomic994/transstack:0.8.10`
+- Persönlich: `ghcr.io/atomic994/transstack-local:0.8.10`
 
 ### Persönliche Edition
 
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Wichtige `.env`-Werte: `TRANSSTACK_VERSION=latest` (`0.8.9` zum Festlegen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` und optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Wichtige `.env`-Werte: `TRANSSTACK_VERSION=latest` (`0.8.10` zum Festlegen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` und optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Starten Sie den Dienst und lesen Sie das erzeugte temporäre Administratorkennwort:
 
