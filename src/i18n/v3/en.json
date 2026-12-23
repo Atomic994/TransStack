@@ -3,7 +3,7 @@
     "site": "Site navigation", "history": "History", "favorites": "Favorites", "learning": "Learning", "settings": "Settings", "admin": "Admin", "signOut": "Sign out", "workspace": "Back to workspace", "retry": "Retry", "loading": "Loading…", "signingOut": "Signing out…", "adminRequired": "This page requires administrator access"
   },
   "workbench": {
-    "translate": "Translate", "library": "Library", "modes": "Translation modes", "text": "Text", "image": "Image", "document": "Document", "compare": "Compare", "extension": "Web pages",
+    "translate": "Translate", "library": "Library", "modes": "Translation modes", "text": "Text", "image": "Image", "document": "Document", "compare": "Compare", "extension": "Browser extension",
     "accountMenu": "Account menu for {{username}}", "administrator": "Administrator", "personal": "Personal settings", "administration": "Administration", "tools": "Translation options", "restoreSiteName": "Use default site name", "more": "More tools", "closeTools": "Close tools"
   },
   "languagePicker": {

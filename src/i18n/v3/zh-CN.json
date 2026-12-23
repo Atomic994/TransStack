@@ -3,7 +3,7 @@
     "site": "网站导航", "history": "历史", "favorites": "收藏", "learning": "学习", "settings": "设置", "admin": "管理", "signOut": "退出", "workspace": "返回翻译工作台", "retry": "重试", "loading": "正在加载…", "signingOut": "正在退出…", "adminRequired": "此页面仅管理员可访问"
   },
   "workbench": {
-    "translate": "翻译", "library": "记录与学习", "modes": "翻译方式", "text": "文本", "image": "图片", "document": "文档", "compare": "模型对照", "extension": "网页",
+    "translate": "翻译", "library": "记录与学习", "modes": "翻译方式", "text": "文本", "image": "图片", "document": "文档", "compare": "模型对照", "extension": "浏览器扩展",
     "accountMenu": "{{username}} 的账户菜单", "administrator": "管理员", "personal": "个人设置", "administration": "站点管理", "tools": "翻译选项", "restoreSiteName": "使用默认站名", "more": "更多工具", "closeTools": "关闭工具"
   },
   "languagePicker": {

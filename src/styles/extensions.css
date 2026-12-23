@@ -16,32 +16,15 @@
   padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
   color: var(--soft); font-size: .76rem; font-weight: 600; line-height: 1.35;
 }
-.extension-translator-frame {
-  padding: clamp(14px, 2vw, 22px); border: 1px solid var(--line); border-radius: 22px;
-  background: linear-gradient(150deg, var(--panel) 0%, color-mix(in srgb, var(--panel) 80%, var(--subtle)) 100%);
-  box-shadow: 0 16px 38px color-mix(in srgb, var(--ink) 8%, transparent);
-}
-.workspace-embedded { gap: 11px; }
-.workspace-embedded .workspace-tools { align-items: center; gap: 8px 12px; }
-.workspace-embedded .workspace-heading {
-  margin: 0; color: var(--ink); font-size: clamp(1.05rem, 2vw, 1.22rem);
-  font-weight: 680; letter-spacing: -.015em; line-height: 1.3;
-}
 .workspace-tool-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.embedded-auto-toggle {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 11px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--soft);
-  font-size: .84rem; font-weight: 600; cursor: pointer; user-select: none;
-}
-.embedded-auto-toggle:hover { background: var(--subtle); }
-.embedded-auto-toggle input { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--primary); }
-.workspace-embedded .translation-card .language-pair-bar { margin-bottom: 4px; }
-.workspace-embedded .translation-panel textarea { min-height: 190px; }
-.workspace-embedded .control-row { margin-top: 2px; }
 .extension-pair-notice { margin: 0; }
 .extension-approval-card { padding: 18px; border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); }
 .extension-approval-card h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 1.05rem; }
 .extension-approval-card p { margin: 0; line-height: 1.55; }
+.extension-scope-note {
+  margin: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--subtle); color: var(--soft); font-size: .86rem; line-height: 1.55;
+}
 .extension-pairing { display: grid; gap: 13px; }
 .extension-pairing-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 2px; }
 .extension-pairing-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
@@ -115,10 +98,7 @@
   .extension-hero-icon svg { inline-size: 20px; block-size: 20px; }
   .extension-subtitle { font-size: .86rem; }
   .extension-feature-chips span { font-size: .72rem; padding: 4px 8px; }
-  .extension-translator-frame { padding: 10px; border-radius: 17px; }
-  .workspace-embedded .workspace-tools { align-items: flex-start; }
   .workspace-tool-actions { justify-content: flex-start; }
-  .workspace-embedded .translation-panel textarea { min-height: 132px; }
   .extension-guide-card, .extension-device-card { padding: 15px; }
   .extension-pairing-title { align-items: flex-start; }
   .extension-pairing-title .help-hint { margin-top: 3px; }
@@ -127,5 +107,4 @@
 }
 @media (max-width: 390px) {
   .extension-device-head { align-items: flex-start; flex-wrap: wrap; }
-  .embedded-auto-toggle { padding-inline: 8px; }
 }

@@ -163,7 +163,7 @@ test("language menus search both sides and stay usable on a narrow screen", asyn
     await expect(targetMenu).toHaveCount(0);
   }
   await moreTools.click();
-  await sidebar.getByRole("link", { name: "Web pages", exact: true }).click();
+  await sidebar.getByRole("link", { name: "Browser extension", exact: true }).click();
   await expect(page).toHaveURL(/\/extensions$/);
   await expect(sidebar).toHaveCount(0);
   await expect(page.getByText("This account has no paired devices.")).toBeVisible();
@@ -176,7 +176,7 @@ test("language menus search both sides and stay usable on a narrow screen", asyn
     await expect(translate).toHaveCSS("background-color", "rgb(211, 227, 253)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await moreTools.click();
-    const currentMode = sidebar.getByRole("link", { name: "Web pages", exact: true });
+    const currentMode = sidebar.getByRole("link", { name: "Browser extension", exact: true });
     await expect(currentMode).toHaveAttribute("aria-current", "page");
     await expect(currentMode).toHaveCSS("background-color", "rgb(211, 227, 253)");
     await page.keyboard.press("Escape");
@@ -248,28 +248,27 @@ test("language menus search both sides and stay usable on a narrow screen", asyn
   await expect(sourcePanel).toHaveCSS("border-top-color", "rgb(8, 66, 160)");
 });
 
-test("web translation page combines text translation, pairing and compact layout", async ({ page }, info) => {
+test("extension page manages pairing and devices without duplicating text translation", async ({ page }, info) => {
   await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: "http://localhost:5270" }]);
   await page.goto("/extensions");
-  await expect(page.getByRole("heading", { name: "Text translation", exact: true })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Instant translate", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Browser extension", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pairing and page translation", exact: true })).toBeVisible();
+  await expect(page.getByText("This page does not fetch URLs or open pages for you.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Text translation", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Source text", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Instant translate", exact: true })).toHaveCount(0);
   await expect(page.getByText("This account has no paired devices.", { exact: true })).toBeVisible();
   const copyOrigin = page.getByRole("button", { name: "Copy", exact: true });
   await expect(copyOrigin).toBeVisible();
   await copyOrigin.click();
   await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
-
-  const source = page.getByRole("textbox", { name: "Source text", exact: true });
-  await source.fill("Translate this webpage text from the dedicated page.");
-  await page.getByRole("button", { name: "Translate", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue(mockText);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 860 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     if (info.project.name === "chromium" && (width === 1440 || width === 390)) {
-      await page.screenshot({ path: info.outputPath(`web-translation-${width}.png`), fullPage: true });
+      await page.screenshot({ path: info.outputPath(`extension-page-${width}.png`), fullPage: true });
     }
   }
 });

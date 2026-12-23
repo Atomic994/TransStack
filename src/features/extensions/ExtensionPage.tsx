@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { isChineseUi, label } from "@/i18n/ui";
 import { HelpHint } from "@/components/common/HelpHint";
 import { useSession } from "@/features/auth/session";
-import Translator from "@/features/translate/components/Translator";
 import { api, humanError } from "@/lib/api";
 import { copyText } from "@/lib/copyText";
 
@@ -17,7 +16,7 @@ function pairingId(hash: string) {
 }
 
 export default function ExtensionPage() {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const { hash } = useLocation();
   const { user } = useSession();
   const chinese = isChineseUi(i18n.language);
@@ -72,20 +71,18 @@ export default function ExtensionPage() {
   return <section className="page-stack extension-studio">
     <header className="extension-page-head">
       <div className="extension-hero-main">
-        <span className="extension-hero-icon" aria-hidden="true"><Languages size={24} /></span>
+        <span className="extension-hero-icon" aria-hidden="true"><Puzzle size={24} /></span>
         <div>
-          <p className="extension-kicker">TRANSLATE · READ · RESTORE</p>
-          <h1>{l("译桌网页翻译", "TransStack Web Translation")}</h1>
-          <p className="extension-subtitle">{l(
-            "输入文字、选择语言对并查看译文；也可以在这里管理浏览器扩展，把网页正文逐段显示为双语。",
-            "Type text, choose a language pair and read the translation; manage the browser extension here to show webpage paragraphs as bilingual text.",
-          )}</p>
+          <p className="extension-kicker">EXTENSION · PAIRING · PRIVACY</p>
+          <h1>{t("v3.workbench.extension")}</h1>
+          <p className="extension-subtitle">{l("扩展配对和站点地址管理集中在这里；网页翻译仍由扩展在当前网页中按需完成。",
+            "Pairing and site-address controls live here; page translation still runs on demand in the extension on the current page.")}</p>
         </div>
       </div>
-      <div className="extension-feature-chips" aria-label={l("翻译能力", "Translation capabilities")}>
-        <span>{l("即时文本翻译", "Instant text translation")}</span>
-        <span>{l("多模型选择", "Multiple models")}</span>
-        <span>{l("原文 / 双语 / 译文", "Original / Bilingual / Translation")}</span>
+      <div className="extension-feature-chips" aria-label={l("扩展显示模式", "Extension display modes")}>
+        <span>{l("原文", "Original")}</span>
+        <span>{l("双语", "Bilingual")}</span>
+        <span>{l("译文", "Translation")}</span>
       </div>
     </header>
 
@@ -93,10 +90,6 @@ export default function ExtensionPage() {
     {pair && approved === pair && <p className="notice extension-pair-notice" role="status">
       {l("已授权。回到扩展设置，完成配对。", "Approved. Return to the extension settings to finish pairing.")}
     </p>}
-
-    <div className="extension-translator-frame">
-      <Translator embedded />
-    </div>
 
     {pair && approved !== pair && approval?.id === pair && devices?.enabled && <div className="surface settings-card form-stack extension-approval-card">
       <h2><Puzzle size={17} aria-hidden="true" /> {l("确认授权", "Approve pairing")}</h2>
@@ -111,13 +104,18 @@ export default function ExtensionPage() {
       </div>
     </div>}
 
+    <p className="extension-scope-note">{l(
+      "本页不抓取网址或替你打开网页。请在要翻译的网页上使用扩展；纯文本请到首页的文本翻译。",
+      "This page does not fetch URLs or open pages for you. Use the extension on the page you want to translate; use Text translation on the home page for plain text.",
+    )}</p>
+
     <section className="extension-pairing" aria-labelledby="extension-pairing-title">
       <div className="extension-pairing-head">
         <div className="extension-pairing-title">
-          <span className="extension-pairing-icon" aria-hidden="true"><Puzzle size={18} /></span>
+          <span className="extension-pairing-icon" aria-hidden="true"><Languages size={18} /></span>
           <div>
             <p className="extension-kicker">PAGE TRANSLATION</p>
-            <h2 id="extension-pairing-title">{l("网页逐段翻译", "Paragraph translation on webpages")}</h2>
+            <h2 id="extension-pairing-title">{l("扩展配对与网页翻译", "Pairing and page translation")}</h2>
           </div>
           <HelpHint
             label={l("查看扩展配对说明", "About extension pairing")}
@@ -131,22 +129,22 @@ export default function ExtensionPage() {
       {devices && !devices.enabled && <p className="notice" role="status">{l("本站已停用浏览器扩展。", "This site's browser extension is disabled.")}</p>}
       <div className="extension-pairing-grid">
         <article className="surface settings-card extension-guide-card">
-          <h3>{l("三步翻译当前网页", "Translate a webpage in three steps")}</h3>
+          <h3>{l("扩展配对说明", "About extension pairing")}</h3>
           <ol className="extension-steps">
             <li>
               <span>01</span>
-              <p>{l("在扩展设置选择「连接 TransStack」，填写当前站点地址并完成配对。",
-                "Choose Connect TransStack in extension settings, enter this site address and finish pairing.")}</p>
+              <p>{l("安装扩展后填写本站地址并发起配对；仅主动翻译时发送文字。",
+                "Install the extension, enter this site address and start pairing; text is sent only when you ask for a translation.")}</p>
             </li>
             <li>
               <span>02</span>
-              <p>{l("打开任意普通网页，从扩展弹窗主动选择划词、段落或「翻译正文」。",
-                "Open an ordinary webpage and choose selection, paragraph or Translate article from the extension popup.")}</p>
+              <p>{l("打开网页后，从扩展弹窗按需触发划词、段落或正文翻译。",
+                "Open a webpage and trigger selection, paragraph or article translation from the extension popup.")}</p>
             </li>
             <li>
               <span>03</span>
-              <p>{l("译文默认显示在每段原文下方；可切换双语、仅译文或恢复原文。",
-                "Translations appear beneath each source paragraph by default; switch to bilingual, translation only or restore the original.")}</p>
+              <p>{l("扩展会在当前网页显示所选文字或正文段落的译文。",
+                "The extension displays translations of selected text or article paragraphs on the current page.")}</p>
             </li>
           </ol>
           <div className="extension-origin-box">
