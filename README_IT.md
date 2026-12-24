@@ -31,19 +31,19 @@
 
 ---
 
-TransStack è uno spazio di lavoro di traduzione IA multi-modello basato sul progetto Poixe Translate, con licenza MIT e mantenuto da Atomic994. Nell’edizione Server gli amministratori configurano provider, chiavi e quote; l’edizione Personale non richiede account e conserva i dati nel browser.
+TransStack è uno spazio di lavoro di traduzione IA multi-modello basato sul progetto Poixe Translate, con licenza MIT e mantenuto da Atomic994. Nell’edizione Server gli amministratori configurano provider, chiavi e quote; l’edizione statica non richiede account e conserva i dati nel browser.
 
 <a id="editions"></a>
 ## Edizioni
 
-| Funzionalità | Personale Locale | Server |
+| Funzionalità | Statica | Server |
 | --- | --- | --- |
 | Accesso, inviti, amministrazione e quote | Non inclusi; si apre direttamente | Utenti, ruoli, inviti, modelli, quote, blocco accesso per IP e registrazione dell’IP sorgente |
 | Configurazione modelli | Endpoint accessibile dal browser e chiave di sessione per utente | Chiavi provider cifrate gestite dagli amministratori |
 | Cronologia, preferiti, vocabolario, glossario | IndexedDB nel browser corrente | SQLite o D1, sincronizzati tra dispositivi |
 | Statistiche di utilizzo e cronologia cloud | Nessun report lato server | Statistiche di utilizzo; la cronologia cloud può essere disattivata |
 | Testo, OCR, PDF, confronto e dizionario IA | Supportati | Supportati |
-| Distribuzione | Docker Local, Cloudflare Pages, Vercel o GitHub Pages (senza backend) | Docker Server o Cloudflare Worker + D1 (con backend) |
+| Distribuzione | Immagine Docker statica, Cloudflare Pages, Vercel o GitHub Pages (senza backend) | Docker Server o Cloudflare Worker + D1 (con backend) |
 
 Entrambe le edizioni esportano, visualizzano in anteprima e uniscono JSON di dati personali da **Impostazioni → Dati personali**. Vedi la [guida alla distribuzione](docs/DEPLOYMENT.md) e la [guida alla migrazione](docs/MIGRATION.md).
 
@@ -51,12 +51,12 @@ Entrambe le edizioni esportano, visualizzano in anteprima e uniscono JSON di dat
 
 | Edizione | Piattaforma | Backend | Note |
 | --- | --- | --- | --- |
-| Personale (statica) | Cloudflare Pages | Nessuno | `npm run build:local` pubblica `dist-local/`; nessun accesso, i dati restano nel browser |
-| Personale (statica) | Vercel, GitHub Pages, Docker Local | Nessuno | Solo frontend statico |
-| Completa (frontend + backend) | Cloudflare Worker + D1 | Sì | Il Worker serve frontend e `/api`; D1 archivia account, cronologia, quote e impostazioni |
-| Completa (frontend + backend) | Docker Server | Sì | Frontend, API e volume SQLite persistente |
+| Statica | Cloudflare Pages | Nessuno | `npm run build:local` pubblica `dist-local/`; nessun accesso, i dati restano nel browser |
+| Statica | Vercel, GitHub Pages, immagine Docker statica | Nessuno | Solo frontend statico |
+| Server (con backend) | Cloudflare Worker + D1 | Sì | Il Worker serve frontend e `/api`; D1 archivia account, cronologia, quote e impostazioni |
+| Server (con backend) | Docker Server | Sì | Frontend, API e volume SQLite persistente |
 
-Cloudflare Pages è solo per l’edizione Personale statica e non ha backend. Usa Cloudflare Worker + D1 o Docker Server per accesso, inviti, cronologia cloud o quote.
+Cloudflare Pages è solo per l’edizione statica e non ha backend. Usa Cloudflare Worker + D1 o Docker Server per accesso, inviti, cronologia cloud o quote.
 
 Puoi anche chiedere a un agente IA di seguire questi passaggi: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) di Vercel, [Cloudflare Skills](https://github.com/cloudflare/skills) e il [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) di GitHub. Controlla i comandi e i permessi proposti dall’agente prima di eseguirli.
 
@@ -112,10 +112,10 @@ Apri `http://localhost:8687/login` con `admin` / `password`. L’anteprima usa S
 
 Le immagini supportano Linux `amd64` e `arm64` sulla porta `8687`. Le release aggiornano il tag di versione e `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.1`
-- Personale: `ghcr.io/atomic994/transstack-local:0.9.1`
+- Server: `ghcr.io/atomic994/transstack:0.9.2`
+- Statica: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### Edizione personale
+### Edizione statica
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Valori chiave di `.env`: `TRANSSTACK_VERSION=latest` (`0.9.1` per fissare), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` e `ALLOWED_PRIVATE_UPSTREAMS` facoltativo.
+Valori chiave di `.env`: `TRANSSTACK_VERSION=latest` (`0.9.2` per fissare), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` e `ALLOWED_PRIVATE_UPSTREAMS` facoltativo.
 
 Avvia il servizio e leggi la password amministratore temporanea generata:
 
@@ -159,7 +159,7 @@ Apri `http://localhost:8687`, accedi con `ADMIN_USERNAME` e cambia la password. 
 Usa HTTPS per accesso pubblico o LAN e allinea `PUBLIC_ORIGIN` all’URL del browser. Per aggiornare, esegui il backup di SQLite e della chiave master, mantieni nome progetto, volume e chiave master, aggiorna la versione e avvia `docker compose pull && docker compose up -d --wait`. Le migrazioni SQLite `0010`–`0021` vengono eseguite all’avvio.
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages (Personale, statica)
+## Cloudflare Pages (Statica)
 
 Cloudflare Pages ospita solo file statici. Non dispone di `/api`, D1, accesso, account, inviti, cronologia cloud o quote. Impostazioni dei modelli, cronologia, preferiti, vocabolario e glossari restano nel browser corrente.
 
@@ -211,12 +211,12 @@ Inserisci in `.dev.vars` un `PROVIDER_MASTER_KEY` di test, `ADMIN_PASSWORD` e `A
 
 - **Cloudflare Workers Builds (consigliato)**: apri il Worker `transstack` → **Settings → Builds & Deployments → Connect Git** (oppure **Workers & Pages → Create → Import a repository**), scegli il repository GitHub, il branch di produzione `main` e la radice del repository. Imposta Build command su `npm run build`, Deploy command su `npm run deploy` e aggiungi `NODE_VERSION=24.15.0`. I push su `main` vengono compilati, applicano le migrazioni D1 e distribuiti automaticamente; concedi `Account → D1 → Edit` al token API di build.
 - **GitHub Actions**: aggiungi `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` in **Settings → Secrets and variables → Actions**. Esegui un workflow sui push su `main` che esegua `npm ci`, `npm run build`, `npx wrangler d1 migrations apply DB --remote` e `npx wrangler deploy`. Puoi usare `cloudflare/wrangler-action@v3` e limitare il token a Workers e D1 di questo account.
-- **Edizione Personale statica**: collega lo stesso repository GitHub a Cloudflare Pages; i push su `main` eseguono `npm run build:local` e pubblicano `dist-local/`. Questo non crea un Worker né un backend D1.
+- **Edizione statica**: collega lo stesso repository GitHub a Cloudflare Pages; i push su `main` eseguono `npm run build:local` e pubblicano `dist-local/`. Questo non crea un Worker né un backend D1.
 
 <a id="vercel"></a>
-## Vercel (Personale, statica)
+## Vercel (Statica)
 
-Vercel compila solo l’edizione Personale statica. Il file `vercel.json` del repository imposta `npm ci`, `npm run build:local` e `dist-local`:
+Vercel compila solo l’edizione statica. Il file `vercel.json` del repository imposta `npm ci`, `npm run build:local` e `dist-local`:
 
 1. Importa `Atomic994/TransStack` in Vercel, mantieni la radice del repository e scegli Vite.
 2. Conferma Install Command `npm ci`, Build Command `npm run build:local` e Output Directory `dist-local`.
@@ -226,15 +226,15 @@ Vercel compila solo l’edizione Personale statica. Il file `vercel.json` del re
 Ogni origine ha uno storage del browser separato. Una distribuzione Vercel non include `/api`, accesso, inviti, cronologia cloud o quote; per questi usa Cloudflare Worker + D1 o Docker Server. Per collegare un backend esterno, segui la configurazione dei rewrites Vercel nella [guida alla distribuzione](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
-## GitHub Pages (Personale, statica)
+## GitHub Pages (Statica)
 
-Anche GitHub Pages pubblica solo il frontend statico dell’edizione Personale:
+Anche GitHub Pages pubblica solo il frontend statico:
 
 1. Imposta **Settings → Pages → Source** su **GitHub Actions**.
 2. Esegui **Actions → Deploy TransStack personal demo → Run workflow** su `main`.
 3. Dopo `build` e `deploy`, apri `https://<owner>.github.io/TransStack/`.
 
-Usa solo dati sintetici nella demo pubblica. Il workflow di rilascio Docker compila sia l’immagine Server (con backend) sia l’immagine Personale, ma GitHub Pages non esegue un backend. Usa Cloudflare Worker + D1 o Docker Server per account o quote. Vedi [distribuzione GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+Usa solo dati sintetici nella demo pubblica. Il workflow di rilascio Docker compila sia l’immagine Server (con backend) sia l’immagine statica, ma GitHub Pages non esegue un backend. Usa Cloudflare Worker + D1 o Docker Server per account o quote. Vedi [distribuzione GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## Riferimenti e licenza
 

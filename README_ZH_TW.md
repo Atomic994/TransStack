@@ -31,19 +31,19 @@
 
 ---
 
-TransStack 是一套為個人與團隊打造的多模型 AI 翻譯工作台，以 MIT 授權的 Poixe Translate 專案為基礎，並由 Atomic994 維護。伺服器版由管理員統一設定供應商、金鑰與額度；個人版免登入，資料保存在瀏覽器中。
+TransStack 是一套為個人與團隊打造的多模型 AI 翻譯工作台，以 MIT 授權的 Poixe Translate 專案為基礎，並由 Atomic994 維護。伺服器版由管理員統一設定供應商、金鑰與額度；靜態版免登入，資料保存在瀏覽器中。
 
 <a id="editions"></a>
 ## 版本
 
-| 功能 | 個人版 Local | 伺服器版 Server |
+| 功能 | 靜態版 Static | 伺服器版 Server |
 | --- | --- | --- |
 | 登入、邀請碼、管理後台與用量額度 | 不提供，開啟即可使用 | 支援使用者、角色、邀請碼、模型、額度、依 IP 的登入鎖定與來源 IP 記錄 |
 | 模型設定 | 每位使用者填寫瀏覽器可連線的端點與工作階段金鑰 | 由管理員管理加密的供應商金鑰 |
 | 歷史紀錄、收藏、生詞本、術語表 | 儲存在目前瀏覽器的 IndexedDB | 儲存在 SQLite 或 D1，可跨裝置同步 |
 | 使用量統計與雲端歷史紀錄 | 無伺服器端統計 | 提供使用量統計；可關閉雲端歷史紀錄 |
 | 文字、OCR、PDF、模型對照與 AI 字典 | 支援 | 支援 |
-| 部署方式 | Docker Local、Cloudflare Pages、Vercel 或 GitHub Pages（均無後端） | Docker Server 或 Cloudflare Worker + D1（有後端） |
+| 部署方式 | Docker 靜態版映像、Cloudflare Pages、Vercel 或 GitHub Pages（均無後端） | Docker Server 或 Cloudflare Worker + D1（有後端） |
 
 兩種版本都可在 **設定 → 個人資料** 匯出、預覽與合併個人資料 JSON。詳見 [部署指南](docs/DEPLOYMENT.md) 與 [遷移指南](docs/MIGRATION.md)。
 
@@ -51,12 +51,12 @@ TransStack 是一套為個人與團隊打造的多模型 AI 翻譯工作台，�
 
 | 專案形態 | 平台 | 後端 | 說明 |
 | --- | --- | --- | --- |
-| 個人版（純靜態） | Cloudflare Pages | 無 | 執行 `npm run build:local` 後發佈 `dist-local/`；免登入，資料保存在瀏覽器 |
-| 個人版（純靜態） | Vercel、GitHub Pages、Docker Local | 無 | 只部署前端靜態檔案 |
-| 完全版（前端 + 後端） | Cloudflare Worker + D1 | 有 | Worker 提供前端和 `/api`，D1 保存帳號、紀錄、配額和設定 |
-| 完全版（前端 + 後端） | Docker Server | 有 | 前端、API 和 SQLite 持久資料卷 |
+| 靜態版 | Cloudflare Pages | 無 | 執行 `npm run build:local` 後發佈 `dist-local/`；免登入，資料保存在瀏覽器 |
+| 靜態版 | Vercel、GitHub Pages、Docker 靜態版映像 | 無 | 只部署前端靜態檔案 |
+| 伺服器版（含後端） | Cloudflare Worker + D1 | 有 | Worker 提供前端和 `/api`，D1 保存帳號、紀錄、配額和設定 |
+| 伺服器版（含後端） | Docker Server | 有 | 前端、API 和 SQLite 持久資料卷 |
 
-Cloudflare Pages 只適用於個人版靜態網站，沒有後端。需要登入、邀請碼、雲端紀錄或配額管理時，請使用 Cloudflare Worker + D1 或 Docker Server。
+Cloudflare Pages 只適用於靜態版，沒有後端。需要登入、邀請碼、雲端紀錄或配額管理時，請使用 Cloudflare Worker + D1 或 Docker Server。
 
 也可以讓 AI Agent 按以上流程部署：Vercel 的 [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills)、Cloudflare 的 [Cloudflare Skills](https://github.com/cloudflare/skills)，以及 GitHub 的 [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)。執行前請檢查 Agent 產生的指令和權限。
 
@@ -112,10 +112,10 @@ npm run preview:local
 
 映像檔支援 Linux `amd64` 與 `arm64`，連接埠為 `8687`。發行版本會更新版本標籤與 `latest`：
 
-- 伺服器版：`ghcr.io/atomic994/transstack:0.9.1`
-- 個人版：`ghcr.io/atomic994/transstack-local:0.9.1`
+- 伺服器版：`ghcr.io/atomic994/transstack:0.9.2`
+- 靜態版：`ghcr.io/atomic994/transstack-local:0.9.2`
 
-### 個人版
+### 靜態版
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.9.1`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
+主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.9.2`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
 
 啟動服務並讀取產生的暫時管理員密碼：
 
@@ -159,7 +159,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 公開或區域網路存取請使用 HTTPS，並讓 `PUBLIC_ORIGIN` 與瀏覽器網址一致。升級前請備份 SQLite 與主金鑰，保留原本的專案名稱、資料磁碟區與主金鑰，更新版本後執行 `docker compose pull && docker compose up -d --wait`。SQLite 遷移 `0010`–`0021` 會在啟動時執行。
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages（個人版，純靜態）
+## Cloudflare Pages（靜態版）
 
 Cloudflare Pages 只託管靜態前端，沒有 `/api`、D1、登入、帳號、邀請碼、雲端紀錄或配額。模型設定、紀錄、收藏、生詞本和術語表都保存在目前瀏覽器。
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 首次使用先執行 `npx wrangler login`；`--project-name` 按實際建立的 Pages 專案名稱替換。
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1（完全版，含後端）
+## Cloudflare Worker + D1（伺服器版，含後端）
 
 只有這條 Cloudflare 路線包含後端。Worker 同時提供 `dist/` 靜態資源和 `/api`，D1 保存帳號、邀請碼、紀錄、收藏、生詞本、術語表、配額和站點設定。
 
@@ -211,12 +211,12 @@ npm run dev:worker
 
 - **Cloudflare Workers Builds（建議）**：在 Cloudflare Dashboard 開啟 Worker `transstack` 的 **Settings → Builds & Deployments → Connect Git**（新專案可在 **Workers & Pages → Create → Import a repository**），選擇 GitHub 儲存庫、生產分支 `main` 和儲存庫根目錄。Build command 填 `npm run build`，Deploy command 填 `npm run deploy`，並新增 `NODE_VERSION=24.15.0`。推送到 `main` 後自動建置、套用 D1 遷移並部署；請為建置 API Token 新增 `Account → D1 → Edit` 權限。
 - **GitHub Actions**：在儲存庫 **Settings → Secrets and variables → Actions** 新增 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，讓工作流在 `main` push 時依次執行 `npm ci`、`npm run build`、`npx wrangler d1 migrations apply DB --remote`、`npx wrangler deploy`。可使用 `cloudflare/wrangler-action@v3`，並把 Token 限制到目前帳號的 Workers 和 D1 權限。
-- **靜態個人版**：Cloudflare Pages 直接連接 GitHub 儲存庫後，推送 `main` 會自動執行 `npm run build:local` 並發佈 `dist-local/`，但不會建立 Worker 或 D1 後端。
+- **靜態版**：Cloudflare Pages 直接連接 GitHub 儲存庫後，推送 `main` 會自動執行 `npm run build:local` 並發佈 `dist-local/`，但不會建立 Worker 或 D1 後端。
 
 <a id="vercel"></a>
-## Vercel（個人版，純靜態）
+## Vercel（靜態版）
 
-Vercel 建置的是個人版靜態網站，沒有後端。儲存庫中的 `vercel.json` 已設定 `npm ci`、`npm run build:local` 和 `dist-local`：
+Vercel 建置的是靜態版網站，沒有後端。儲存庫中的 `vercel.json` 已設定 `npm ci`、`npm run build:local` 和 `dist-local`：
 
 1. 在 Vercel 匯入 `Atomic994/TransStack`，Root Directory 保持儲存庫根目錄，Framework Preset 選擇 Vite。
 2. 確認 Install Command 為 `npm ci`，Build Command 為 `npm run build:local`，Output Directory 為 `dist-local`。
@@ -226,15 +226,15 @@ Vercel 建置的是個人版靜態網站，沒有後端。儲存庫中的 `verce
 不同網域和預覽環境使用各自獨立的瀏覽器儲存空間。Vercel 部署不包含 `/api`、登入、邀請碼、雲端紀錄或配額；這些需要 Cloudflare Worker + D1 或 Docker Server。需要外接後端時，按 [部署指南](docs/DEPLOYMENT.md#vercel) 的 Vercel rewrites 方案設定。
 
 <a id="github-pages"></a>
-## GitHub Pages（個人版，純靜態）
+## GitHub Pages（靜態版）
 
-GitHub Pages 也只發佈個人版靜態前端，沒有後端：
+GitHub Pages 也只發佈靜態版前端，沒有後端：
 
 1. 將 **Settings → Pages → Source** 設為 **GitHub Actions**。
 2. 在 `main` 分支執行 **Actions → Deploy TransStack personal demo → Run workflow**。
 3. `build` 與 `deploy` 完成後，開啟 `https://<owner>.github.io/TransStack/`。
 
-公開示範請只使用合成資料。儲存庫中的 Docker 發佈工作流會建置包含後端的 Server 映像和個人版映像，但 GitHub Pages 本身不執行後端；需要帳號或配額時請使用 Cloudflare Worker + D1 或 Docker Server。詳見 [GitHub Pages 部署](docs/DEPLOYMENT.md#github-pages)。
+公開示範請只使用合成資料。儲存庫中的 Docker 發佈工作流會建置包含後端的伺服器版映像和靜態版映像，但 GitHub Pages 本身不執行後端；需要帳號或配額時請使用 Cloudflare Worker + D1 或 Docker Server。詳見 [GitHub Pages 部署](docs/DEPLOYMENT.md#github-pages)。
 
 ## 參考專案與授權
 

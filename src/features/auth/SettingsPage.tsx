@@ -178,7 +178,7 @@ export default function SettingsPage() {
           label={a("usageHelp")}
           summary={label("停止输入约 1 秒后自动发起翻译，请求计入额度。", "Sends a translation about one second after typing stops, using quota.")}>
           <p>{label("仅作用于文本翻译工作台，使用当前语言、模型、领域和提示词模板；同一内容不会重复发送。", "Only applies to the text translation workspace, using the current languages, model, domain and prompt template; identical content is not sent twice.")}</p>
-          <p>{!localEdition ? a("usage") : label("本地版不限制额度；关闭后可用按钮或 Ctrl+Enter 手动翻译。", "The personal edition has no quota limit. When off, translate manually with the button or Ctrl+Enter.")}</p>
+          <p>{!localEdition ? a("usage") : label("静态版不限制额度；关闭后可用按钮或 Ctrl+Enter 手动翻译。", "The static edition has no quota limit. When off, translate manually with the button or Ctrl+Enter.")}</p>
           <p>{label("管理员关闭“允许输入后自动翻译”时，此选项不会触发自动请求。", "If an administrator disables automatic translation, this option will not trigger automatic requests.")}</p>
         </HelpHint>
       </div>

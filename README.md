@@ -31,7 +31,7 @@
 
 ---
 
-译桌是一个多模型 AI 翻译工作台，参考 Poixe Translate 并由 Atomic994 维护。服务器版由管理员统一配置模型、密钥和额度，再通过邀请码给成员使用；个人版无需登录，模型和资料都保存在浏览器中。
+译桌是一个多模型 AI 翻译工作台，参考 Poixe Translate 并由 Atomic994 维护。服务器版由管理员统一配置模型、密钥和额度，再通过邀请码给成员使用；静态版无需登录，模型和资料都保存在浏览器中。
 
 README 提供 16 种语言版本，可在页首语言栏切换。
 
@@ -39,18 +39,18 @@ README 提供 16 种语言版本，可在页首语言栏切换。
 
 | 项目形态 | 平台 | 后端 | 说明 |
 | --- | --- | --- | --- |
-| 个人版（纯静态） | Cloudflare Pages | 无 | `npm run build:local` 后发布 `dist-local/`；免登录，资料保存在浏览器 |
-| 个人版（纯静态） | Vercel、GitHub Pages、Docker Local | 无 | 只部署前端静态文件 |
-| 完全版（前端 + 后端） | Cloudflare Worker + D1 | 有 | Worker 提供前端和 `/api`，D1 保存账号、历史、额度和设置 |
-| 完全版（前端 + 后端） | Docker Server | 有 | 前端、API 和 SQLite 持久卷 |
+| 静态版 | Cloudflare Pages | 无 | `npm run build:local` 后发布 `dist-local/`；免登录，资料保存在浏览器 |
+| 静态版 | Vercel、GitHub Pages、Docker 静态版镜像 | 无 | 只部署前端静态文件 |
+| 服务器版（含后端） | Cloudflare Worker + D1 | 有 | Worker 提供前端和 `/api`，D1 保存账号、历史、额度和设置 |
+| 服务器版（含后端） | Docker Server | 有 | 前端、API 和 SQLite 持久卷 |
 
-Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、邀请码、云端历史或额度管理时，使用 Cloudflare Worker + D1 或 Docker Server。两版都支持「设置 → 资料管理」中的 JSON 导出、预览和合并，完整说明见 [部署手册](docs/DEPLOYMENT.md) 和 [迁移指南](docs/MIGRATION.md)。
+Cloudflare Pages 只用于静态版站点，没有后端。需要登录、邀请码、云端历史或额度管理时，使用 Cloudflare Worker + D1 或 Docker Server。两版都支持「设置 → 资料管理」中的 JSON 导出、预览和合并，完整说明见 [部署手册](docs/DEPLOYMENT.md) 和 [迁移指南](docs/MIGRATION.md)。
 
 也可以让 AI Agent 按上述流程部署：Vercel 的 [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills)、Cloudflare 的 [Cloudflare Skills](https://github.com/cloudflare/skills)，以及 GitHub 的 [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)。执行前请检查 Agent 生成的命令和权限。
 
-### 个人版与服务器版
+### 静态版与服务器版
 
-| 功能 | 个人版 Local | 服务器版 Server |
+| 功能 | 静态版 Static | 服务器版 Server |
 | --- | --- | --- |
 | 登录、邀请码、密码重置 | 不提供，打开即用 | 支持；失败登录临时封禁并记录来源 IP |
 | 管理员后台、角色、额度 | 不提供 | 支持用户、邀请码、模型、额度和站点设置 |
@@ -58,7 +58,7 @@ Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、
 | 历史、收藏、生词本、术语表 | 保存在当前浏览器 IndexedDB | 保存在 SQLite 或 D1，可跨设备同步 |
 | 云端历史与用量统计 | 无服务器统计 | 支持关闭云端历史，保留主动收藏和用量统计 |
 | 文本、OCR、PDF、模型对照、AI 词典 | 支持 | 支持 |
-| 部署 | Docker Local、Cloudflare Pages、Vercel、GitHub Pages（均无后端） | Docker Server 或 Cloudflare Worker + D1（有后端） |
+| 部署 | Docker 静态版镜像、Cloudflare Pages、Vercel、GitHub Pages（均无后端） | Docker Server 或 Cloudflare Worker + D1（有后端） |
 
 ## 主要功能
 
@@ -68,7 +68,7 @@ Cloudflare Pages 只用于个人版静态站点，没有后端。需要登录、
 
 自定义提示词模板位于「设置 → 翻译偏好」，可从翻译页直接选择；管理员也在同一页维护领域模板。模板模型不是必填项：不固定时跟随翻译页当前模型，只有选中具体模型时才固定。界面提供九套主题，语言列表包含中文（简体）、中文（繁体，台湾用字习惯）、中文（粤语，地道书面粤语语法）、近代/现代白话文等选项；阿拉伯语按现代标准阿拉伯语（MSA）翻译。详细配置见 [API 与模型说明](docs/API.md)。
 
-Server 管理员可按需为文字翻译启用语音输入。「自建 / OpenAI 兼容转写」可接 oMLX、Qwen3-ASR、Whisper 等 `/v1/audio/transcriptions` 服务，不绑定 New API。管理页还按各自原生协议分组提供 OpenAI、Mistral、ElevenLabs、腾讯云、豆包、Deepgram、阿里云百炼、百度智能云、Azure、讯飞、Google、Amazon，以及四家可选的异步文件转写服务；每个接口都附有参数、前置条件、返回值和错误处理备注。云端转写默认关闭，密钥只在服务端保存，失败时不会自动重试或切换厂商。录音停止后会先生成可编辑原文，再由你点「翻译」；Local 个人版仍可使用系统键盘听写。 [语音输入与部署说明](docs/VOICE_INPUT.md)
+服务器版管理员可按需为文字翻译启用语音输入。「自建 / OpenAI 兼容转写」可接 oMLX、Qwen3-ASR、Whisper 等 `/v1/audio/transcriptions` 服务，不绑定 New API。管理页还按各自原生协议分组提供 OpenAI、Mistral、ElevenLabs、腾讯云、豆包、Deepgram、阿里云百炼、百度智能云、Azure、讯飞、Google、Amazon，以及四家可选的异步文件转写服务；每个接口都附有参数、前置条件、返回值和错误处理备注。云端转写默认关闭，密钥只在服务端保存，失败时不会自动重试或切换厂商。录音停止后会先生成可编辑原文，再由你点「翻译」；静态版仍可使用系统键盘听写。 [语音输入与部署说明](docs/VOICE_INPUT.md)
 
 ### 朗读与统一 TTS
 
@@ -98,7 +98,7 @@ Standalone 可直连 oMLX/mlx-audio、Kokoro、Qwen3-TTS、OpenAI-compatible `/v
 | Mistral OCR | API Key，按页返回 Markdown 风格文本 |
 | 自建服务 | OpenAI 兼容地址 + 模型 ID，可接 LM Studio、Ollama，Key 可选 |
 
-识别策略有三种：仅 OCR API、OCR API 优先并由 AI 兜底、OCR API 与 AI 双识别复核。未配置 OCR API 时先用视觉 AI，两者都不可用时才退回本机 Tesseract。Server 管理员可保存加密密钥、限制开放范围和额度，并可测试连接；Local 的配置与 Key 只保存在当前浏览器 IndexedDB。
+识别策略有三种：仅 OCR API、OCR API 优先并由 AI 兜底、OCR API 与 AI 双识别复核。未配置 OCR API 时先用视觉 AI，两者都不可用时才退回本机 Tesseract。服务器版管理员可保存加密密钥、限制开放范围和额度，并可测试连接；静态版的配置与 Key 只保存在当前浏览器 IndexedDB。
 
 ### 浏览器插件
 
@@ -129,10 +129,10 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.9.1`
-- 个人版：`ghcr.io/atomic994/transstack-local:0.9.1`
+- 服务器版：`ghcr.io/atomic994/transstack:0.9.2`
+- 静态版：`ghcr.io/atomic994/transstack-local:0.9.2`
 
-### 个人版
+### 静态版
 
 Compose：
 
@@ -150,7 +150,7 @@ docker run -d --name transstack-local --restart unless-stopped \
   -p 127.0.0.1:8687:8687 ghcr.io/atomic994/transstack-local:latest
 ```
 
-打开 `http://localhost:8687`，在「设置 → 翻译偏好」填写模型接口、模型 ID 和会话 Key。`LOCAL_WEB_PORT`、`LOCAL_WEB_LISTEN` 和 `TRANSSTACK_LOCAL_VERSION` 可调整个人版 Compose。
+打开 `http://localhost:8687`，在「设置 → 翻译偏好」填写模型接口、模型 ID 和会话 Key。`LOCAL_WEB_PORT`、`LOCAL_WEB_LISTEN` 和 `TRANSSTACK_LOCAL_VERSION` 可调整静态版 Compose。
 
 ### 服务器版
 
@@ -175,7 +175,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.1` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.2` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |
@@ -209,7 +209,7 @@ docker exec transstack npm --silent run admin:initial-password
 公网或局域网访问应配置 HTTPS，并把 `PUBLIC_ORIGIN` 改成实际访问地址。升级前备份 SQLite 和主密钥，沿用原 Compose 项目名、数据卷和主密钥，更新版本后执行 `docker compose pull && docker compose up -d --wait`。本版包含 `0010`–`0021` 数据库迁移，启动时自动应用；`0021_tts.sql` 增加 Connected TTS 服务、usage 与配额表，升级前请备份 SQLite 与主密钥，Cloudflare 先执行远程迁移，详见[部署手册](docs/DEPLOYMENT.md)。
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages（个人版，纯静态）
+## Cloudflare Pages（静态版）
 
 Cloudflare Pages 只托管静态前端，没有 `/api`、D1、登录、账号、邀请码、云端历史或额度。模型配置、历史、收藏、生词本和术语表都保存在当前浏览器。
 
@@ -234,7 +234,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 首次使用先执行 `npx wrangler login`；`--project-name` 按实际创建的 Pages 项目名称替换。
 
 <a id="cloudflare-workers-d1"></a>
-## Cloudflare Worker + D1（完全版，含后端）
+## Cloudflare Worker + D1（服务器版，含后端）
 
 只有这一条 Cloudflare 路线包含后端。Worker 同时提供 `dist/` 静态资源和 `/api`，D1 保存账号、邀请码、历史、收藏、生词本、术语表、额度和站点设置。
 
@@ -263,12 +263,12 @@ npm run dev:worker
 
 - **Cloudflare Workers Builds（推荐）**：在 Cloudflare Dashboard 打开 Worker `transstack` 的 **Settings → Builds & Deployments → Connect Git**（新项目可在 **Workers & Pages → Create → Import a repository**），选择 GitHub 仓库、生产分支 `main` 和仓库根目录。Build command 填 `npm run build`，Deploy command 填 `npm run deploy`，并添加 `NODE_VERSION=24.15.0`。推送到 `main` 后自动构建、应用 D1 迁移并部署；请为构建 API Token 添加 `Account → D1 → Edit` 权限。
 - **GitHub Actions**：在仓库 **Settings → Secrets and variables → Actions** 添加 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，让工作流在 `main` push 时依次执行 `npm ci`、`npm run build`、`npx wrangler d1 migrations apply DB --remote`、`npx wrangler deploy`。可使用 `cloudflare/wrangler-action@v3`，并把 Token 限制到当前账号的 Workers 和 D1 权限。
-- **静态个人版**：Cloudflare Pages 直接连接 GitHub 仓库后，推送 `main` 会自动执行 `npm run build:local` 并发布 `dist-local/`，但不会创建 Worker 或 D1 后端。
+- **静态版**：Cloudflare Pages 直接连接 GitHub 仓库后，推送 `main` 会自动执行 `npm run build:local` 并发布 `dist-local/`，但不会创建 Worker 或 D1 后端。
 
 <a id="vercel"></a>
-## Vercel（个人版，纯静态）
+## Vercel（静态版）
 
-Vercel 构建的是个人版静态站点，没有后端。仓库中的 `vercel.json` 已设置 `npm ci`、`npm run build:local` 和 `dist-local`：
+Vercel 构建的是静态版站点，没有后端。仓库中的 `vercel.json` 已设置 `npm ci`、`npm run build:local` 和 `dist-local`：
 
 1. 在 Vercel 导入 `Atomic994/TransStack`，Root Directory 保持仓库根目录，Framework Preset 选择 Vite。
 2. 确认 Install Command 为 `npm ci`，Build Command 为 `npm run build:local`，Output Directory 为 `dist-local`。
@@ -278,15 +278,15 @@ Vercel 构建的是个人版静态站点，没有后端。仓库中的 `vercel.j
 不同域名和预览环境使用各自独立的浏览器存储。Vercel 部署不包含 `/api`、登录、邀请码、云端历史或额度；这些需要 Cloudflare Worker + D1 或 Docker Server。需要外接后端时，按 [部署手册](docs/DEPLOYMENT.md#vercel) 的 Vercel rewrites 方案配置。
 
 <a id="github-pages"></a>
-## GitHub Pages（个人版，纯静态）
+## GitHub Pages（静态版）
 
-GitHub Pages 也只发布个人版静态前端，没有后端：
+GitHub Pages 也只发布静态版前端，没有后端：
 
 1. 打开仓库 **Settings → Pages**，把 **Build and deployment → Source** 设为 **GitHub Actions**。
 2. 进入 **Actions → Deploy TransStack personal demo → Run workflow**，选择 `main` 运行。
 3. 等待 `build` 和 `deploy` 完成，访问 `https://<用户名>.github.io/TransStack/`。
 
-公开演示请只使用合成资料。仓库中的 Docker 发布工作流会构建包含后端的 Server 镜像和个人版镜像，但 GitHub Pages 本身不运行后端；需要账号或额度时使用 Cloudflare Worker + D1 或 Docker Server。详见 [GitHub Pages 部署说明](docs/DEPLOYMENT.md#github-pages)。
+公开演示请只使用合成资料。仓库中的 Docker 发布工作流会构建包含后端的服务器版镜像和静态版镜像，但 GitHub Pages 本身不运行后端；需要账号或额度时使用 Cloudflare Worker + D1 或 Docker Server。详见 [GitHub Pages 部署说明](docs/DEPLOYMENT.md#github-pages)。
 
 ## 参考项目
 

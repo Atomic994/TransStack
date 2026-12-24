@@ -236,8 +236,8 @@ export default function LocalOcrSettings() {
         summary={l("全站只启用一个 OCR，图片与 PDF 等统一调用。", "One OCR service is active site-wide for images, PDFs and other OCR features.")}>
         <p>{l("未配置时会改用带视觉能力的 AI 模型；同一时间只有一个服务商处于启用状态。切换服务商会保留已保存的配置。",
           "When none is configured, TransStack uses an available vision-capable AI model instead. Only one provider is active at a time; switching keeps saved configurations.")}</p>
-        <p>{l("Local 版由当前浏览器直连服务商。配置不会上传到译桌服务器，也不进入个人资料导出。服务商必须允许当前页面跨域访问（CORS），自建 PaddleOCR 和自建 OpenAI 兼容服务可在本机或局域网 HTTP 地址上运行。",
-          "Local edition connects directly from this browser. Settings are never uploaded to TransStack or included in personal data exports. Providers must allow CORS from this page; self-hosted PaddleOCR and OpenAI-compatible services may use HTTP on loopback or private-network addresses.")}</p>
+        <p>{l("静态版由当前浏览器直连服务商。配置不会上传到译桌服务器，也不进入个人资料导出。服务商必须允许当前页面跨域访问（CORS），自建 PaddleOCR 和自建 OpenAI 兼容服务可在本机或局域网 HTTP 地址上运行。",
+          "Static edition connects directly from this browser. Settings are never uploaded to TransStack or included in personal data exports. Providers must allow CORS from this page; self-hosted PaddleOCR and OpenAI-compatible services may use HTTP on loopback or private-network addresses.")}</p>
       </HelpHint>
     </div>
     {configuredRows.length > 0 && <div className="form-stack">

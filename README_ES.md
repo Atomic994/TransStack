@@ -31,19 +31,19 @@
 
 ---
 
-TransStack es un espacio de trabajo de traducción con IA multimodelo basado en el proyecto Poixe Translate, con licencia MIT y mantenido por Atomic994. En la edición de servidor, los administradores configuran proveedores, claves y cuotas; la edición personal no requiere cuenta y guarda los datos en el navegador.
+TransStack es un espacio de trabajo de traducción con IA multimodelo basado en el proyecto Poixe Translate, con licencia MIT y mantenido por Atomic994. En la edición de servidor, los administradores configuran proveedores, claves y cuotas; la edición estática no requiere cuenta y guarda los datos en el navegador.
 
 <a id="editions"></a>
 ## Ediciones
 
-| Función | Personal Local | Servidor |
+| Función | Estática | Servidor |
 | --- | --- | --- |
 | Inicio de sesión, invitaciones, administración y cuotas | No incluye; se abre directamente | Usuarios, roles, invitaciones, modelos, cuotas, bloqueo de inicio de sesión por IP y registro de la IP de origen |
 | Configuración de modelos | Endpoint accesible desde el navegador y clave de sesión por usuario | Claves de proveedor cifradas gestionadas por administradores |
 | Historial, favoritos, vocabulario, glosario | IndexedDB en el navegador actual | SQLite o D1, sincronizado entre dispositivos |
 | Estadísticas de uso e historial en la nube | Sin informes del servidor | Estadísticas de uso; el historial en la nube se puede desactivar |
 | Texto, OCR, PDF, comparación y diccionario de IA | Compatible | Compatible |
-| Despliegue | Docker Local, Cloudflare Pages, Vercel o GitHub Pages (sin backend) | Docker Server o Cloudflare Worker + D1 (con backend) |
+| Despliegue | Imagen estática de Docker, Cloudflare Pages, Vercel o GitHub Pages (sin backend) | Docker Server o Cloudflare Worker + D1 (con backend) |
 
 Ambas ediciones exportan, previsualizan y combinan el JSON de datos personales desde **Configuración → Datos personales**. Consulta la [guía de despliegue](docs/DEPLOYMENT.md) y la [guía de migración](docs/MIGRATION.md).
 
@@ -51,12 +51,12 @@ Ambas ediciones exportan, previsualizan y combinan el JSON de datos personales d
 
 | Edición | Plataforma | Backend | Notas |
 | --- | --- | --- | --- |
-| Personal (estática) | Cloudflare Pages | Ninguno | `npm run build:local` publica `dist-local/`; sin inicio de sesión, los datos permanecen en el navegador |
-| Personal (estática) | Vercel, GitHub Pages, Docker Local | Ninguno | Solo frontend estático |
-| Completa (frontend + backend) | Cloudflare Worker + D1 | Sí | El Worker sirve el frontend y `/api`; D1 guarda cuentas, historial, cuotas y configuración |
-| Completa (frontend + backend) | Docker Server | Sí | Frontend, API y volumen SQLite persistente |
+| Estática | Cloudflare Pages | Ninguno | `npm run build:local` publica `dist-local/`; sin inicio de sesión, los datos permanecen en el navegador |
+| Estática | Vercel, GitHub Pages, imagen estática de Docker | Ninguno | Solo frontend estático |
+| Servidor (con backend) | Cloudflare Worker + D1 | Sí | El Worker sirve el frontend y `/api`; D1 guarda cuentas, historial, cuotas y configuración |
+| Servidor (con backend) | Docker Server | Sí | Frontend, API y volumen SQLite persistente |
 
-Cloudflare Pages es solo para la edición Personal estática y no tiene backend. Usa Cloudflare Worker + D1 o Docker Server si necesitas inicio de sesión, invitaciones, historial en la nube o cuotas.
+Cloudflare Pages es solo para la edición estática y no tiene backend. Usa Cloudflare Worker + D1 o Docker Server si necesitas inicio de sesión, invitaciones, historial en la nube o cuotas.
 
 También puedes pedirle a un agente de IA que siga estos pasos: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) de Vercel, [Cloudflare Skills](https://github.com/cloudflare/skills) y el [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) de GitHub. Revisa los comandos y permisos que proponga el agente antes de ejecutarlos.
 
@@ -112,10 +112,10 @@ Abre `http://localhost:8687/login` con `admin` / `password`. La vista previa usa
 
 Las imágenes admiten Linux `amd64` y `arm64` en el puerto `8687`. Las versiones actualizan la etiqueta de versión y `latest`:
 
-- Servidor: `ghcr.io/atomic994/transstack:0.9.1`
-- Personal: `ghcr.io/atomic994/transstack-local:0.9.1`
+- Servidor: `ghcr.io/atomic994/transstack:0.9.2`
+- Estática: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### Edición personal
+### Edición estática
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Valores clave de `.env`: `TRANSSTACK_VERSION=latest` (`0.9.1` para fijar una versión), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` y `ALLOWED_PRIVATE_UPSTREAMS` opcional.
+Valores clave de `.env`: `TRANSSTACK_VERSION=latest` (`0.9.2` para fijar una versión), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` y `ALLOWED_PRIVATE_UPSTREAMS` opcional.
 
 Inicia el servicio y lee la contraseña temporal del administrador generada:
 
@@ -159,7 +159,7 @@ Abre `http://localhost:8687`, inicia sesión con `ADMIN_USERNAME` y cambia la co
 Usa HTTPS para acceso público o en LAN y haz coincidir `PUBLIC_ORIGIN` con la URL del navegador. Para actualizar, respalda SQLite y la clave maestra, conserva el nombre del proyecto, el volumen y la clave maestra, actualiza la versión y ejecuta `docker compose pull && docker compose up -d --wait`. Las migraciones de SQLite `0010`–`0021` se ejecutan al iniciar.
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages (Personal, estática)
+## Cloudflare Pages (Estática)
 
 Cloudflare Pages solo aloja archivos estáticos. No tiene `/api`, D1, inicio de sesión, cuentas, invitaciones, historial en la nube ni cuotas. La configuración de modelos, el historial, los favoritos, el vocabulario y los glosarios permanecen en el navegador actual.
 
@@ -211,12 +211,12 @@ Introduce un `PROVIDER_MASTER_KEY` de prueba, `ADMIN_PASSWORD` y `ADMIN_USERNAME
 
 - **Cloudflare Workers Builds (recomendado)**: abre el Worker `transstack` → **Settings → Builds & Deployments → Connect Git** (o **Workers & Pages → Create → Import a repository**), elige el repositorio de GitHub, la rama de producción `main` y la raíz del repositorio. Establece Build command en `npm run build`, Deploy command en `npm run deploy` y añade `NODE_VERSION=24.15.0`. Los envíos a `main` se compilan, aplican las migraciones D1 y se despliegan automáticamente; concede `Account → D1 → Edit` al token de API de compilación.
 - **GitHub Actions**: añade `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` en **Settings → Secrets and variables → Actions**. Ejecuta un flujo de trabajo en los envíos a `main` que ejecute `npm ci`, `npm run build`, `npx wrangler d1 migrations apply DB --remote` y `npx wrangler deploy`. Puedes usar `cloudflare/wrangler-action@v3` y limitar el token a Workers y D1 de esta cuenta.
-- **Edición Personal estática**: conecta el mismo repositorio de GitHub a Cloudflare Pages; los envíos a `main` ejecutan `npm run build:local` y publican `dist-local/`. Esto no crea un Worker ni un backend D1.
+- **Edición estática**: conecta el mismo repositorio de GitHub a Cloudflare Pages; los envíos a `main` ejecutan `npm run build:local` y publican `dist-local/`. Esto no crea un Worker ni un backend D1.
 
 <a id="vercel"></a>
-## Vercel (Personal, estática)
+## Vercel (Estática)
 
-Vercel solo compila la edición Personal estática. El archivo `vercel.json` del repositorio establece `npm ci`, `npm run build:local` y `dist-local`:
+Vercel solo compila la edición estática. El archivo `vercel.json` del repositorio establece `npm ci`, `npm run build:local` y `dist-local`:
 
 1. Importa `Atomic994/TransStack` en Vercel, conserva la raíz del repositorio y elige Vite.
 2. Confirma Install Command `npm ci`, Build Command `npm run build:local` y Output Directory `dist-local`.
@@ -226,15 +226,15 @@ Vercel solo compila la edición Personal estática. El archivo `vercel.json` del
 Cada origen tiene almacenamiento de navegador independiente. Un despliegue en Vercel no incluye `/api`, inicio de sesión, invitaciones, historial en la nube ni cuotas; para eso usa Cloudflare Worker + D1 o Docker Server. Si quieres conectar un backend externo, sigue la configuración de rewrites de Vercel en la [guía de despliegue](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
-## GitHub Pages (Personal, estática)
+## GitHub Pages (Estática)
 
-GitHub Pages también publica solo el frontend estático de la edición Personal:
+GitHub Pages también publica solo el frontend estático:
 
 1. Configura **Settings → Pages → Source** en **GitHub Actions**.
 2. Ejecuta **Actions → Deploy TransStack personal demo → Run workflow** en `main`.
 3. Después de `build` y `deploy`, abre `https://<owner>.github.io/TransStack/`.
 
-Usa solo datos sintéticos en la demostración pública. El flujo de trabajo de publicación de Docker compila tanto la imagen Server (con backend) como la imagen Personal, pero GitHub Pages no ejecuta un backend. Usa Cloudflare Worker + D1 o Docker Server para cuentas o cuotas. Consulta [despliegue en GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+Usa solo datos sintéticos en la demostración pública. El flujo de trabajo de publicación de Docker compila tanto la imagen Server (con backend) como la imagen estática, pero GitHub Pages no ejecuta un backend. Usa Cloudflare Worker + D1 o Docker Server para cuentas o cuotas. Consulta [despliegue en GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## Referencias y licencia
 

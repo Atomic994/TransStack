@@ -65,7 +65,7 @@ const messages: Record<string, [string, string]> = {
   trusted_origin_missing: ["可信域名不存在，请刷新列表", "The trusted origin no longer exists. Refresh the list"],
   builtin_origin: ["内置域名由系统维护，不能修改或删除", "Built-in origins are managed by the system and cannot be changed or deleted"],
   upstream_address_denied: ["部署环境拒绝此上游地址", "The upstream address was denied"],
-  speech_local: ["Local 个人版可以用系统键盘的麦克风听写。", "In Local edition, use the microphone on your system keyboard."],
+  speech_local: ["静态版可以用系统键盘的麦克风听写。", "In the static edition, use the microphone on your system keyboard."],
   speech_not_configured: ["此站点尚未启用语音识别。", "This site has not enabled speech recognition."],
   speech_https: ["录音需要通过 HTTPS 打开译桌。", "Open TransStack over HTTPS to record."],
   speech_unsupported: ["当前浏览器或页面无法使用麦克风录音。", "Microphone recording is unavailable on this browser or page."],

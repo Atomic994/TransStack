@@ -67,7 +67,7 @@ async function openServerAccount(browser: Browser, username: string) {
   return context;
 }
 
-test("personal edition stores real CORS translation and moves all supported data in four directions", async ({ browser }, info) => {
+test("static edition stores real CORS translation and moves all supported data in four directions", async ({ browser }, info) => {
   const localSource = await browser.newContext({ locale: "en-US" });
   const localDestination = await browser.newContext({ locale: "en-US" });
   const firstServer = await openServerAccount(browser, `v6-in-${info.project.name}`);
@@ -186,7 +186,7 @@ test("Pages root and repository paths reload and move personal data without an A
   expect(api.status()).toBe(404);
   for (const route of ["/extensions", "/admin", "/login", "/register", "/reset-password"]) {
     await page.goto(local + route);
-    await expect(page.getByRole("heading", { name: "Unavailable in the personal edition" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Unavailable in the static edition" })).toBeVisible();
   }
   const resources: string[] = [];
   page.on("request", item => { if (item.url().startsWith(pagesOrigin + "/")) resources.push(item.url()); });
@@ -209,7 +209,7 @@ test("Pages root and repository paths reload and move personal data without an A
   expect((await readBundle(page, repositoryPages + "/#")).glossary.map(row => row.source_term)).toEqual(["Repository demo"]);
 });
 
-test("personal edition explains denied browser storage", async ({ page }) => {
+test("static edition explains denied browser storage", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "indexedDB", {
       configurable: true,

@@ -31,12 +31,12 @@
 
 ---
 
-TransStack adalah ruang kerja terjemahan AI multi-model yang didasarkan pada proyek Poixe Translate berlisensi MIT dan dikelola oleh Atomic994. Pada edisi Server, administrator mengatur penyedia, kunci, dan kuota; edisi Personal tidak memerlukan akun dan menyimpan data di browser.
+TransStack adalah ruang kerja terjemahan AI multi-model yang didasarkan pada proyek Poixe Translate berlisensi MIT dan dikelola oleh Atomic994. Pada edisi Server, administrator mengatur penyedia, kunci, dan kuota; edisi Statis tidak memerlukan akun dan menyimpan data di browser.
 
 <a id="editions"></a>
 ## Edisi
 
-| Fitur | Personal Lokal | Server |
+| Fitur | Statis | Server |
 | --- | --- | --- |
 | Masuk, undangan, admin, dan kuota | Tidak tersedia; langsung terbuka | Pengguna, peran, undangan, model, kuota, penguncian masuk berbasis IP, dan pencatatan IP sumber |
 | Konfigurasi model | Endpoint yang dapat diakses browser dan kunci sesi per pengguna | Kunci penyedia terenkripsi yang dikelola administrator |
@@ -51,12 +51,12 @@ Kedua edisi dapat mengekspor, meninjau, dan menggabungkan JSON data pribadi dari
 
 | Edisi | Platform | Backend | Catatan |
 | --- | --- | --- | --- |
-| Personal (statis) | Cloudflare Pages | Tidak ada | `npm run build:local` menerbitkan `dist-local/`; tanpa login, data tetap di browser |
-| Personal (statis) | Vercel, GitHub Pages, Docker Local | Tidak ada | Hanya frontend statis |
-| Lengkap (frontend + backend) | Cloudflare Worker + D1 | Ada | Worker melayani frontend dan `/api`; D1 menyimpan akun, riwayat, kuota, dan pengaturan |
-| Lengkap (frontend + backend) | Docker Server | Ada | Frontend, API, dan volume SQLite persisten |
+| Statis | Cloudflare Pages | Tidak ada | `npm run build:local` menerbitkan `dist-local/`; tanpa login, data tetap di browser |
+| Statis | Vercel, GitHub Pages, image Docker statis | Tidak ada | Hanya frontend statis |
+| Server (dengan backend) | Cloudflare Worker + D1 | Ada | Worker melayani frontend dan `/api`; D1 menyimpan akun, riwayat, kuota, dan pengaturan |
+| Server (dengan backend) | Docker Server | Ada | Frontend, API, dan volume SQLite persisten |
 
-Cloudflare Pages hanya untuk edisi Personal statis dan tidak memiliki backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk login, undangan, riwayat cloud, atau kuota.
+Cloudflare Pages hanya untuk edisi statis dan tidak memiliki backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk login, undangan, riwayat cloud, atau kuota.
 
 Anda juga dapat meminta agen AI mengikuti langkah-langkah ini: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) dari Vercel, [Cloudflare Skills](https://github.com/cloudflare/skills), dan [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) dari GitHub. Tinjau perintah dan izin yang diusulkan agen sebelum menjalankannya.
 
@@ -112,10 +112,10 @@ Buka `http://localhost:8687/login` dengan `admin` / `password`. Pratinjau menggu
 
 Image mendukung Linux `amd64` dan `arm64` pada port `8687`. Rilis memperbarui tag versi dan `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.1`
-- Personal: `ghcr.io/atomic994/transstack-local:0.9.1`
+- Server: `ghcr.io/atomic994/transstack:0.9.2`
+- Statis: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### Edisi personal
+### Edisi statis
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.9.1` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
+Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.9.2` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
 
 Jalankan layanan dan baca kata sandi administrator sementara yang dibuat:
 
@@ -159,7 +159,7 @@ Buka `http://localhost:8687`, masuk dengan `ADMIN_USERNAME`, lalu ubah kata sand
 Gunakan HTTPS untuk akses publik atau LAN dan samakan `PUBLIC_ORIGIN` dengan URL browser. Saat meningkatkan versi, cadangkan SQLite dan kunci utama, pertahankan nama proyek, volume, dan kunci utama, perbarui versi, lalu jalankan `docker compose pull && docker compose up -d --wait`. Migrasi SQLite `0010`–`0021` berjalan saat mulai.
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages (Personal, statis)
+## Cloudflare Pages (Statis)
 
 Cloudflare Pages hanya menghosting file statis. Layanan ini tidak memiliki `/api`, D1, login, akun, undangan, riwayat cloud, atau kuota. Pengaturan model, riwayat, favorit, kosakata, dan glosarium tetap berada di browser saat ini.
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 Jalankan `npx wrangler login` terlebih dahulu dan ganti `--project-name` dengan proyek Pages yang Anda buat.
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1 (Edisi lengkap, dengan backend)
+## Cloudflare Worker + D1 (Server, dengan backend)
 
 Ini satu-satunya jalur Cloudflare yang memiliki backend. Satu Worker melayani `dist/` dan `/api`; D1 menyimpan akun, undangan, riwayat, favorit, kosakata, glosarium, kuota, dan pengaturan.
 
@@ -211,12 +211,12 @@ Masukkan `PROVIDER_MASTER_KEY` uji, `ADMIN_PASSWORD`, dan `ADMIN_USERNAME` opsio
 
 - **Cloudflare Workers Builds (direkomendasikan)**: buka Worker `transstack` → **Settings → Builds & Deployments → Connect Git** (atau **Workers & Pages → Create → Import a repository**), pilih repositori GitHub, branch produksi `main`, dan akar repositori. Atur Build command ke `npm run build`, Deploy command ke `npm run deploy`, dan tambahkan `NODE_VERSION=24.15.0`. Push ke `main` akan dibangun, menerapkan migrasi D1, dan diterapkan otomatis; beri token API build izin `Account → D1 → Edit`.
 - **GitHub Actions**: tambahkan `CLOUDFLARE_API_TOKEN` dan `CLOUDFLARE_ACCOUNT_ID` di **Settings → Secrets and variables → Actions**. Jalankan alur kerja saat push ke `main` yang mengeksekusi `npm ci`, `npm run build`, `npx wrangler d1 migrations apply DB --remote`, dan `npx wrangler deploy`. Anda dapat memakai `cloudflare/wrangler-action@v3` dan membatasi token ke Workers serta D1 untuk akun ini.
-- **Edisi Personal statis**: hubungkan repositori GitHub yang sama ke Cloudflare Pages; push ke `main` menjalankan `npm run build:local` dan menerbitkan `dist-local/`. Ini tidak membuat Worker atau backend D1.
+- **Edisi statis**: hubungkan repositori GitHub yang sama ke Cloudflare Pages; push ke `main` menjalankan `npm run build:local` dan menerbitkan `dist-local/`. Ini tidak membuat Worker atau backend D1.
 
 <a id="vercel"></a>
-## Vercel (Personal, statis)
+## Vercel (Statis)
 
-Vercel hanya membangun edisi Personal statis. `vercel.json` di repositori menetapkan `npm ci`, `npm run build:local`, dan `dist-local`:
+Vercel hanya membangun edisi statis. `vercel.json` di repositori menetapkan `npm ci`, `npm run build:local`, dan `dist-local`:
 
 1. Impor `Atomic994/TransStack` di Vercel, pertahankan akar repositori, dan pilih Vite.
 2. Konfirmasi Install Command `npm ci`, Build Command `npm run build:local`, dan Output Directory `dist-local`.
@@ -226,15 +226,15 @@ Vercel hanya membangun edisi Personal statis. `vercel.json` di repositori meneta
 Setiap origin memiliki penyimpanan browser terpisah. Penerapan Vercel tidak memiliki `/api`, login, undangan, riwayat cloud, atau kuota; gunakan Cloudflare Worker + D1 atau Docker Server untuk itu. Untuk menyambungkan backend eksternal, ikuti pengaturan rewrites Vercel di [panduan penerapan](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
-## GitHub Pages (Personal, statis)
+## GitHub Pages (Statis)
 
-GitHub Pages juga hanya menerbitkan frontend statis edisi Personal:
+GitHub Pages juga hanya menerbitkan frontend statis:
 
 1. Atur **Settings → Pages → Source** ke **GitHub Actions**.
 2. Jalankan **Actions → Deploy TransStack personal demo → Run workflow** di `main`.
 3. Setelah `build` dan `deploy`, buka `https://<owner>.github.io/TransStack/`.
 
-Gunakan hanya data sintetis pada demo publik. Alur kerja rilis Docker membangun citra Server (dengan backend) dan citra Personal, tetapi GitHub Pages sendiri tidak menjalankan backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk akun atau kuota. Lihat [penerapan GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+Gunakan hanya data sintetis pada demo publik. Alur kerja rilis Docker membangun citra Server (dengan backend) dan citra statis, tetapi GitHub Pages sendiri tidak menjalankan backend. Gunakan Cloudflare Worker + D1 atau Docker Server untuk akun atau kuota. Lihat [penerapan GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## Referensi dan lisensi
 

@@ -31,12 +31,12 @@
 
 ---
 
-TransStack एक बहु-मॉडल AI अनुवाद कार्यक्षेत्र है, जो MIT लाइसेंस वाले Poixe Translate प्रोजेक्ट पर आधारित है और Atomic994 द्वारा संचालित है। सर्वर संस्करण में प्रशासक प्रदाता, कुंजियाँ और कोटा कॉन्फ़िगर करते हैं; व्यक्तिगत संस्करण को खाते की आवश्यकता नहीं होती और डेटा ब्राउज़र में रहता है।
+TransStack एक बहु-मॉडल AI अनुवाद कार्यक्षेत्र है, जो MIT लाइसेंस वाले Poixe Translate प्रोजेक्ट पर आधारित है और Atomic994 द्वारा संचालित है। सर्वर संस्करण में प्रशासक प्रदाता, कुंजियाँ और कोटा कॉन्फ़िगर करते हैं; स्थिर संस्करण को खाते की आवश्यकता नहीं होती और डेटा ब्राउज़र में रहता है।
 
 <a id="editions"></a>
 ## संस्करण
 
-| सुविधा | व्यक्तिगत Local | सर्वर |
+| सुविधा | स्थिर संस्करण | सर्वर |
 | --- | --- | --- |
 | साइन-इन, आमंत्रण, प्रशासन और कोटा | शामिल नहीं; सीधे खुलता है | उपयोगकर्ता, भूमिकाएँ, आमंत्रण, मॉडल, कोटा, IP-आधारित लॉगिन लॉक और स्रोत IP लॉगिंग |
 | मॉडल कॉन्फ़िगरेशन | ब्राउज़र से सुलभ एंडपॉइंट और प्रति उपयोगकर्ता सत्र कुंजी | प्रशासकों द्वारा प्रबंधित एन्क्रिप्टेड प्रदाता कुंजियाँ |
@@ -51,12 +51,12 @@ TransStack एक बहु-मॉडल AI अनुवाद कार्य�
 
 | संस्करण | प्लेटफ़ॉर्म | बैकएंड | टिप्पणियाँ |
 | --- | --- | --- | --- |
-| व्यक्तिगत (स्थिर) | Cloudflare Pages | नहीं | `npm run build:local` से `dist-local/` प्रकाशित होता है; कोई लॉगिन नहीं, डेटा ब्राउज़र में रहता है |
-| व्यक्तिगत (स्थिर) | Vercel, GitHub Pages, Docker Local | नहीं | केवल स्थिर फ्रंटएंड |
-| पूर्ण (फ्रंटएंड + बैकएंड) | Cloudflare Worker + D1 | हाँ | Worker फ्रंटएंड और `/api` परोसता है; D1 खाते, इतिहास, कोटा और सेटिंग्स रखता है |
-| पूर्ण (फ्रंटएंड + बैकएंड) | Docker Server | हाँ | फ्रंटएंड, API और स्थायी SQLite वॉल्यूम |
+| स्थिर संस्करण | Cloudflare Pages | नहीं | `npm run build:local` से `dist-local/` प्रकाशित होता है; कोई लॉगिन नहीं, डेटा ब्राउज़र में रहता है |
+| स्थिर संस्करण | Vercel, GitHub Pages, स्थिर Docker इमेज | नहीं | केवल स्थिर फ्रंटएंड |
+| सर्वर (बैकएंड सहित) | Cloudflare Worker + D1 | हाँ | Worker फ्रंटएंड और `/api` परोसता है; D1 खाते, इतिहास, कोटा और सेटिंग्स रखता है |
+| सर्वर (बैकएंड सहित) | Docker Server | हाँ | फ्रंटएंड, API और स्थायी SQLite वॉल्यूम |
 
-Cloudflare Pages केवल स्थिर व्यक्तिगत संस्करण के लिए है और इसका कोई बैकएंड नहीं है। लॉगिन, आमंत्रण, क्लाउड इतिहास या कोटा के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें।
+Cloudflare Pages केवल स्थिर संस्करण के लिए है और इसका कोई बैकएंड नहीं है। लॉगिन, आमंत्रण, क्लाउड इतिहास या कोटा के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें।
 
 आप किसी AI एजेंट से ये चरण पूरे करने के लिए भी कह सकते हैं: Vercel का [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills), [Cloudflare Skills](https://github.com/cloudflare/skills), और GitHub का [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)। चलाने से पहले एजेंट द्वारा सुझाए गए कमांड और अनुमतियों की समीक्षा करें।
 
@@ -112,10 +112,10 @@ npm run preview:local
 
 इमेज Linux `amd64` और `arm64` तथा पोर्ट `8687` का समर्थन करती हैं। रिलीज़ संस्करण टैग और `latest` अपडेट करती हैं:
 
-- सर्वर: `ghcr.io/atomic994/transstack:0.9.1`
-- व्यक्तिगत: `ghcr.io/atomic994/transstack-local:0.9.1`
+- सर्वर: `ghcr.io/atomic994/transstack:0.9.2`
+- स्थिर संस्करण: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### व्यक्तिगत संस्करण
+### स्थिर संस्करण
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.9.1`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
+मुख्य `.env` मान: `TRANSSTACK_VERSION=latest` (स्थिर करने के लिए `0.9.2`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` और वैकल्पिक `ALLOWED_PRIVATE_UPSTREAMS`।
 
 सेवा शुरू करें और बना हुआ अस्थायी प्रशासक पासवर्ड पढ़ें:
 
@@ -159,7 +159,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 सार्वजनिक या LAN पहुँच के लिए HTTPS का उपयोग करें और `PUBLIC_ORIGIN` को ब्राउज़र URL से मेल कराएँ। अपग्रेड के लिए SQLite और मास्टर कुंजी का बैकअप लें, प्रोजेक्ट नाम, वॉल्यूम और मास्टर कुंजी बनाए रखें, संस्करण अपडेट करें और `docker compose pull && docker compose up -d --wait` चलाएँ। SQLite माइग्रेशन `0010`–`0021` स्टार्टअप पर चलते हैं।
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages (व्यक्तिगत, स्थिर)
+## Cloudflare Pages (स्थिर संस्करण)
 
 Cloudflare Pages केवल स्थिर फ़ाइलें होस्ट करता है। इसमें `/api`, D1, लॉगिन, खाते, आमंत्रण, क्लाउड इतिहास या कोटा नहीं होती। मॉडल सेटिंग्स, इतिहास, पसंदीदा, शब्दावली और शब्दकोश वर्तमान ब्राउज़र में ही रहते हैं।
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 पहले `npx wrangler login` चलाएँ और `--project-name` को अपने बनाए Pages प्रोजेक्ट से बदलें।
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1 (पूर्ण संस्करण, बैकएंड सहित)
+## Cloudflare Worker + D1 (सर्वर संस्करण, बैकएंड सहित)
 
 Cloudflare का यह एकमात्र रास्ता है जिसमें बैकएंड है। एक Worker `dist/` और `/api` परोसता है; D1 खाते, आमंत्रण, इतिहास, पसंदीदा, शब्दावली, शब्दकोश, कोटा और सेटिंग्स रखता है।
 
@@ -211,12 +211,12 @@ npm run dev:worker
 
 - **Cloudflare Workers Builds (अनुशंसित)**: Worker `transstack` खोलें → **Settings → Builds & Deployments → Connect Git** (या **Workers & Pages → Create → Import a repository**), GitHub रिपॉज़िटरी, प्रोडक्शन ब्रांच `main` और रिपॉज़िटरी रूट चुनें। Build command को `npm run build`, Deploy command को `npm run deploy` सेट करें और `NODE_VERSION=24.15.0` जोड़ें। `main` पर पुश अपने आप बिल्ड होते हैं, D1 माइग्रेशन लागू करते हैं और परिनियोजित होते हैं; बिल्ड API टोकन को `Account → D1 → Edit` अनुमति दें।
 - **GitHub Actions**: **Settings → Secrets and variables → Actions** में `CLOUDFLARE_API_TOKEN` और `CLOUDFLARE_ACCOUNT_ID` जोड़ें। `main` पर पुश होने पर वर्कफ़्लो चलाएँ जो `npm ci`, `npm run build`, `npx wrangler d1 migrations apply DB --remote` और `npx wrangler deploy` निष्पादित करे। आप `cloudflare/wrangler-action@v3` उपयोग कर सकते हैं और टोकन को इस खाते के Workers और D1 तक सीमित कर सकते हैं।
-- **स्थिर व्यक्तिगत संस्करण**: उसी GitHub रिपॉज़िटरी को Cloudflare Pages से जोड़ें; `main` पर पुश `npm run build:local` चलाते हैं और `dist-local/` प्रकाशित करते हैं। इससे Worker या D1 बैकएंड नहीं बनता।
+- **स्थिर संस्करण**: उसी GitHub रिपॉज़िटरी को Cloudflare Pages से जोड़ें; `main` पर पुश `npm run build:local` चलाते हैं और `dist-local/` प्रकाशित करते हैं। इससे Worker या D1 बैकएंड नहीं बनता।
 
 <a id="vercel"></a>
-## Vercel (व्यक्तिगत, स्थिर)
+## Vercel (स्थिर संस्करण)
 
-Vercel केवल स्थिर व्यक्तिगत संस्करण बिल्ड करता है। रिपॉज़िटरी की `vercel.json` `npm ci`, `npm run build:local` और `dist-local` सेट करती है:
+Vercel केवल स्थिर संस्करण बिल्ड करता है। रिपॉज़िटरी की `vercel.json` `npm ci`, `npm run build:local` और `dist-local` सेट करती है:
 
 1. Vercel में `Atomic994/TransStack` आयात करें, रिपॉज़िटरी रूट रखें और Vite चुनें।
 2. Install Command `npm ci`, Build Command `npm run build:local` और Output Directory `dist-local` की पुष्टि करें।
@@ -226,15 +226,15 @@ Vercel केवल स्थिर व्यक्तिगत संस्क�
 हर ओरिजिन का ब्राउज़र स्टोरेज अलग होता है। Vercel परिनियोजन में `/api`, लॉगिन, आमंत्रण, क्लाउड इतिहास या कोटा नहीं होती; इनके लिए Cloudflare Worker + D1 या Docker Server उपयोग करें। बाहरी बैकएंड जोड़ने के लिए [परिनियोजन गाइड](docs/DEPLOYMENT.md#vercel) में Vercel rewrites सेटअप का पालन करें।
 
 <a id="github-pages"></a>
-## GitHub Pages (व्यक्तिगत, स्थिर)
+## GitHub Pages (स्थिर संस्करण)
 
-GitHub Pages भी केवल व्यक्तिगत संस्करण का स्थिर फ्रंटएंड प्रकाशित करता है:
+GitHub Pages भी केवल स्थिर फ्रंटएंड प्रकाशित करता है:
 
 1. **Settings → Pages → Source** को **GitHub Actions** पर सेट करें।
 2. `main` पर **Actions → Deploy TransStack personal demo → Run workflow** चलाएँ।
 3. `build` और `deploy` के बाद `https://<owner>.github.io/TransStack/` खोलें।
 
-सार्वजनिक डेमो पर केवल कृत्रिम डेटा उपयोग करें। Docker रिलीज़ वर्कफ़्लो Server इमेज (बैकएंड सहित) और Personal इमेज दोनों बनाता है, लेकिन GitHub Pages स्वयं कोई बैकएंड नहीं चलाता। खातों या कोटा के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें। [GitHub Pages परिनियोजन](docs/DEPLOYMENT.md#github-pages) देखें।
+सार्वजनिक डेमो पर केवल कृत्रिम डेटा उपयोग करें। Docker रिलीज़ वर्कफ़्लो सर्वर इमेज (बैकएंड सहित) और स्थिर इमेज दोनों बनाता है, लेकिन GitHub Pages स्वयं कोई बैकएंड नहीं चलाता। खातों या कोटा के लिए Cloudflare Worker + D1 या Docker Server उपयोग करें। [GitHub Pages परिनियोजन](docs/DEPLOYMENT.md#github-pages) देखें।
 
 ## संदर्भ और लाइसेंस
 

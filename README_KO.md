@@ -31,12 +31,12 @@
 
 ---
 
-TransStack은 MIT 라이선스인 Poixe Translate 프로젝트를 기반으로 Atomic994가 유지 관리하는 멀티 모델 AI 번역 작업 공간입니다. 서버 버전에서는 관리자가 제공자, 키, 할당량을 설정하고, 개인용 버전은 계정 없이 바로 사용하며 데이터를 브라우저에 보관합니다.
+TransStack은 MIT 라이선스인 Poixe Translate 프로젝트를 기반으로 Atomic994가 유지 관리하는 멀티 모델 AI 번역 작업 공간입니다. 서버 버전에서는 관리자가 제공자, 키, 할당량을 설정하고, 정적 버전은 계정 없이 바로 사용하며 데이터를 브라우저에 보관합니다.
 
 <a id="editions"></a>
 ## 에디션
 
-| 기능 | 개인용 Local | 서버 버전 |
+| 기능 | 정적 버전 | 서버 버전 |
 | --- | --- | --- |
 | 로그인, 초대, 관리자, 할당량 | 없음. 바로 열 수 있음 | 사용자, 역할, 초대, 모델, 할당량, IP 기반 로그인 잠금 및 원본 IP 기록 |
 | 모델 설정 | 브라우저에서 접근 가능한 엔드포인트와 사용자별 세션 키 | 관리자가 관리하는 암호화된 제공자 키 |
@@ -51,12 +51,12 @@ TransStack은 MIT 라이선스인 Poixe Translate 프로젝트를 기반으로 A
 
 | 에디션 | 플랫폼 | 백엔드 | 참고 |
 | --- | --- | --- | --- |
-| 개인용(정적) | Cloudflare Pages | 없음 | `npm run build:local`로 `dist-local/` 게시. 로그인 없음, 데이터는 브라우저에 보관 |
-| 개인용(정적) | Vercel, GitHub Pages, Docker Local | 없음 | 정적 프런트엔드만 제공 |
-| 전체(프런트엔드 + 백엔드) | Cloudflare Worker + D1 | 있음 | Worker가 프런트엔드와 `/api`를 제공하고 D1이 계정, 기록, 할당량, 설정을 저장 |
-| 전체(프런트엔드 + 백엔드) | Docker Server | 있음 | 프런트엔드, API, 영구 SQLite 볼륨 |
+| 정적 버전 | Cloudflare Pages | 없음 | `npm run build:local`로 `dist-local/` 게시. 로그인 없음, 데이터는 브라우저에 보관 |
+| 정적 버전 | Vercel, GitHub Pages, 정적 Docker 이미지 | 없음 | 정적 프런트엔드만 제공 |
+| 서버 버전(백엔드 포함) | Cloudflare Worker + D1 | 있음 | Worker가 프런트엔드와 `/api`를 제공하고 D1이 계정, 기록, 할당량, 설정을 저장 |
+| 서버 버전(백엔드 포함) | Docker Server | 있음 | 프런트엔드, API, 영구 SQLite 볼륨 |
 
-Cloudflare Pages는 정적 개인용 에디션 전용이며 백엔드가 없습니다. 로그인, 초대, 클라우드 기록 또는 할당량이 필요하면 Cloudflare Worker + D1 또는 Docker Server를 사용하세요.
+Cloudflare Pages는 정적 버전 전용이며 백엔드가 없습니다. 로그인, 초대, 클라우드 기록 또는 할당량이 필요하면 Cloudflare Worker + D1 또는 Docker Server를 사용하세요.
 
 AI 에이전트에게 이 단계를 따르게 할 수도 있습니다. Vercel의 [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills), [Cloudflare Skills](https://github.com/cloudflare/skills), GitHub의 [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)를 참고하세요. 실행하기 전에 에이전트가 제안한 명령과 권한을 검토하세요.
 
@@ -112,10 +112,10 @@ npm run preview:local
 
 이미지는 Linux `amd64`, `arm64` 및 포트 `8687`을 지원합니다. 릴리스는 버전 태그와 `latest`를 갱신합니다.
 
-- 서버: `ghcr.io/atomic994/transstack:0.9.1`
-- 개인용: `ghcr.io/atomic994/transstack-local:0.9.1`
+- 서버: `ghcr.io/atomic994/transstack:0.9.2`
+- 정적 버전: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### 개인용 버전
+### 정적 버전
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-주요 `.env` 값: `TRANSSTACK_VERSION=latest`(고정하려면 `0.9.1`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, 선택 사항인 `ALLOWED_PRIVATE_UPSTREAMS`.
+주요 `.env` 값: `TRANSSTACK_VERSION=latest`(고정하려면 `0.9.2`), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, 선택 사항인 `ALLOWED_PRIVATE_UPSTREAMS`.
 
 서비스를 시작하고 생성된 임시 관리자 비밀번호를 확인합니다.
 
@@ -159,7 +159,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 공개 또는 LAN 액세스에는 HTTPS를 사용하고 `PUBLIC_ORIGIN`을 브라우저 URL과 일치시키세요. 업그레이드 시 SQLite와 마스터 키를 백업하고 프로젝트 이름, 볼륨, 마스터 키를 유지한 채 버전을 갱신한 뒤 `docker compose pull && docker compose up -d --wait`를 실행합니다. SQLite 마이그레이션 `0010`–`0021`는 시작 시 실행됩니다.
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages(개인용, 정적)
+## Cloudflare Pages(정적 버전)
 
 Cloudflare Pages는 정적 파일만 호스팅합니다. `/api`, D1, 로그인, 계정, 초대, 클라우드 기록, 할당량은 제공하지 않습니다. 모델 설정, 기록, 즐겨찾기, 어휘, 용어집은 현재 브라우저에 저장됩니다.
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 먼저 `npx wrangler login`을 실행하고 `--project-name`을 생성한 Pages 프로젝트 이름으로 바꾸세요.
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1(전체 에디션, 백엔드 포함)
+## Cloudflare Worker + D1(서버 버전, 백엔드 포함)
 
 백엔드가 있는 Cloudflare 경로는 이것뿐입니다. 하나의 Worker가 `dist/`와 `/api`를 제공하고, D1이 계정, 초대, 기록, 즐겨찾기, 어휘, 용어집, 할당량, 설정을 저장합니다.
 
@@ -211,12 +211,12 @@ npm run dev:worker
 
 - **Cloudflare Workers Builds(권장)**: Worker `transstack` → **Settings → Builds & Deployments → Connect Git**(또는 **Workers & Pages → Create → Import a repository**)을 열고 GitHub 저장소, 프로덕션 브랜치 `main`, 저장소 루트를 선택합니다. Build command를 `npm run build`, Deploy command를 `npm run deploy`로 설정하고 `NODE_VERSION=24.15.0`을 추가합니다. `main`에 푸시하면 자동으로 빌드, D1 마이그레이션 적용, 배포가 진행됩니다. 빌드 API 토큰에 `Account → D1 → Edit` 권한을 부여하세요.
 - **GitHub Actions**: **Settings → Secrets and variables → Actions**에 `CLOUDFLARE_API_TOKEN`과 `CLOUDFLARE_ACCOUNT_ID`를 추가합니다. `main` 푸시 시 `npm ci`, `npm run build`, `npx wrangler d1 migrations apply DB --remote`, `npx wrangler deploy`를 실행하는 워크플로를 만드세요. `cloudflare/wrangler-action@v3`를 사용할 수 있으며 토큰을 이 계정의 Workers 및 D1 권한으로 제한하세요.
-- **정적 개인용 에디션**: 같은 GitHub 저장소를 Cloudflare Pages에 연결하면 `main` 푸시 시 `npm run build:local`을 실행하고 `dist-local/`을 게시합니다. Worker나 D1 백엔드는 생성되지 않습니다.
+- **정적 버전**: 같은 GitHub 저장소를 Cloudflare Pages에 연결하면 `main` 푸시 시 `npm run build:local`을 실행하고 `dist-local/`을 게시합니다. Worker나 D1 백엔드는 생성되지 않습니다.
 
 <a id="vercel"></a>
-## Vercel(개인용, 정적)
+## Vercel(정적 버전)
 
-Vercel은 정적 개인용 에디션만 빌드합니다. 저장소의 `vercel.json`은 `npm ci`, `npm run build:local`, `dist-local`을 설정합니다:
+Vercel은 정적 버전만 빌드합니다. 저장소의 `vercel.json`은 `npm ci`, `npm run build:local`, `dist-local`을 설정합니다:
 
 1. Vercel에서 `Atomic994/TransStack`을 가져오고 저장소 루트를 유지한 채 Vite를 선택합니다.
 2. Install Command `npm ci`, Build Command `npm run build:local`, Output Directory `dist-local`을 확인합니다.
@@ -226,15 +226,15 @@ Vercel은 정적 개인용 에디션만 빌드합니다. 저장소의 `vercel.js
 오리진마다 브라우저 저장소가 분리됩니다. Vercel 배포에는 `/api`, 로그인, 초대, 클라우드 기록, 할당량이 없습니다. 이를 위해서는 Cloudflare Worker + D1 또는 Docker Server를 사용하세요. 외부 백엔드를 연결하려면 [배포 가이드](docs/DEPLOYMENT.md#vercel)의 Vercel rewrites 설정을 따르세요.
 
 <a id="github-pages"></a>
-## GitHub Pages(개인용, 정적)
+## GitHub Pages(정적 버전)
 
-GitHub Pages도 정적 개인용 프런트엔드만 게시합니다:
+GitHub Pages도 정적 프런트엔드만 게시합니다:
 
 1. **Settings → Pages → Source**를 **GitHub Actions**로 설정합니다.
 2. `main`에서 **Actions → Deploy TransStack personal demo → Run workflow**를 실행합니다.
 3. `build`와 `deploy` 후 `https://<owner>.github.io/TransStack/`을 엽니다.
 
-공개 데모에서는 합성 데이터만 사용하세요. Docker 릴리스 워크플로는 Server 이미지(백엔드 포함)와 Personal 이미지를 모두 빌드하지만, GitHub Pages 자체는 백엔드를 실행하지 않습니다. 계정 또는 할당량에는 Cloudflare Worker + D1 또는 Docker Server를 사용하세요. 자세한 내용은 [GitHub Pages 배포](docs/DEPLOYMENT.md#github-pages)를 참고하세요.
+공개 데모에서는 합성 데이터만 사용하세요. Docker 릴리스 워크플로는 서버 버전 이미지(백엔드 포함)와 정적 버전 이미지를 모두 빌드하지만, GitHub Pages 자체는 백엔드를 실행하지 않습니다. 계정 또는 할당량에는 Cloudflare Worker + D1 또는 Docker Server를 사용하세요. 자세한 내용은 [GitHub Pages 배포](docs/DEPLOYMENT.md#github-pages)를 참고하세요.
 
 ## 참고 프로젝트 및 라이선스
 

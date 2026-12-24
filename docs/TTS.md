@@ -30,7 +30,7 @@ Connected 模式由 TransStack Server 管理员配置 TTS Provider，浏览器�
 - 校验能力声明，拒绝不支持的请求字段；
 - 取消请求时中止上游连接，并按设备隔离取消范围。
 
-Local 个人版没有服务器端 TTS，仍可使用 Standalone 或浏览器语音。
+静态版没有服务器端 TTS，仍可使用 Standalone 或浏览器语音。
 
 ## 能力协商
 

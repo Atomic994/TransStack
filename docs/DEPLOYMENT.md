@@ -1,10 +1,10 @@
 # 部署与本地开发
 
-部署时在个人版与服务器版中选择。个人版是固定的静态构建，打开网页直接进入工作台。服务器版需要持久数据库、准确的站点 origin 和独立的 256 bit 供应商主密钥，公网使用 HTTPS。预构建镜像使用 GHCR 的 `latest` 标签，每次版本发布会更新该标签。Docker 部署默认直接拉取 GHCR 预构建镜像；只有希望从源码自行构建镜像时，才需要阅读[从源码自行构建镜像](#从源码自行构建镜像)一节。
+部署时在静态版与服务器版（含后端）中选择。静态版是固定的静态构建，打开网页直接进入工作台。服务器版需要持久数据库、准确的站点 origin 和独立的 256 bit 供应商主密钥，公网使用 HTTPS。预构建镜像使用 GHCR 的 `latest` 标签，每次版本发布会更新该标签。Docker 部署默认直接拉取 GHCR 预构建镜像；只有希望从源码自行构建镜像时，才需要阅读[从源码自行构建镜像](#从源码自行构建镜像)一节。
 
 从源码运行和验收时使用 Node.js 24。Dockerfile 与 GitHub Actions 固定为 `24.15.0`。本地服务、管理员脚本和回归测试仍使用 Node 24 的 TypeScript 转换参数。
 
-| 平台 | Local | Server |
+| 平台 | 静态版 | 服务器版 |
 | --- | --- | --- |
 | Docker | `docker-compose.local.yml` | `docker-compose.yml` + SQLite |
 | Cloudflare | `wrangler.local.jsonc` 纯静态资产或已有 Pages | `wrangler.jsonc` + D1 |
@@ -15,7 +15,7 @@
 
 ### 仅启用前端
 
-选用 `docker-compose.local.yml` 部署纯前端个人版。默认镜像为 `ghcr.io/atomic994/transstack-local:latest`。该 Compose 文件只引用预构建镜像，不会在本机构建。
+选用 `docker-compose.local.yml` 部署纯前端静态版。默认镜像为 `ghcr.io/atomic994/transstack-local:latest`。该 Compose 文件只引用预构建镜像，不会在本机构建。
 
 ```sh
 docker compose -f docker-compose.local.yml config --quiet
@@ -111,7 +111,7 @@ LOCAL_WEB_PORT=8081 docker compose -p transstack-personal -f docker-compose.loca
 
 下载或检出要构建的版本，在包含 `Dockerfile` 的仓库根目录运行。选 `local` 目标构建纯前端静态镜像，或选 `runtime` 目标构建包含网站和 API 的单容器服务器版镜像。这两个目标都会在构建阶段编译前端。
 
-### 个人版
+### 静态版
 
 ```sh
 docker build --target local -t transstack-local:custom .
@@ -119,7 +119,7 @@ TRANSSTACK_LOCAL_IMAGE=transstack-local TRANSSTACK_LOCAL_VERSION=custom \
   docker compose -f docker-compose.local.yml up -d --pull never --wait
 ```
 
-使用 Docker 命令行时，按 [README 的个人版命令](../README.md#docker-快速启动) 跳过 `docker pull`，把 `docker run` 的镜像改为 `transstack-local:custom`。
+使用 Docker 命令行时，按 [README 的静态版命令](../README.md#docker-快速启动) 跳过 `docker pull`，把 `docker run` 的镜像改为 `transstack-local:custom`。
 
 ### 服务器版
 
@@ -153,9 +153,9 @@ docker buildx build --platform linux/amd64,linux/arm64 --target runtime \
   -t your-registry/transstack:custom --push .
 ```
 
-个人版把 `--target runtime` 换成 `--target local`，镜像名换成自己的个人版仓库地址即可。多架构构建需要可用的 Buildx 和对应的模拟器或原生构建节点。
+静态版把 `--target runtime` 换成 `--target local`，镜像名换成自己的静态版仓库地址即可。多架构构建需要可用的 Buildx 和对应的模拟器或原生构建节点。
 
-## Cloudflare 纯静态个人版
+## Cloudflare 纯静态版
 
 使用独立的 Worker 名称 `transstack-personal`。该配置只读取 `dist-local/`，每个已知页面都有静态 HTML 入口，缺失 URL 返回 404。
 
@@ -164,7 +164,7 @@ npm ci
 npm run build:local
 ```
 
-两版同时在本机预览时，请在不同终端中运行。服务器版可继续使用 Wrangler 默认端口 `8787` 和默认状态目录，个人版使用单独端口及状态目录，避免两个 Wrangler 进程争用本地 SQLite 文件。
+两版同时在本机预览时，请在不同终端中运行。服务器版可继续使用 Wrangler 默认端口 `8787` 和默认状态目录，静态版使用单独端口及状态目录，避免两个 Wrangler 进程争用本地 SQLite 文件。
 
 ```sh
 npx wrangler dev --config wrangler.local.jsonc --local --port 8788 --persist-to .wrangler/state-static
@@ -301,7 +301,7 @@ curl -i -X POST https://newapi.example.com/v1/chat/completions \
 
 - Worker 可以向公网 HTTPS 域名发起 `fetch`，但无法访问 `localhost`、`127.0.0.1`、局域网/私有 IP、`.local` 等内网地址；自建中转站必须暴露为公网可达的 HTTPS 域名。
 - 当前 Worker 出站只接受标准 HTTPS 端口且不跟随重定向；不要把中转站指向开放正向代理。
-- 浏览器通过同源 `/api` 访问 TransStack，再由 Worker 请求中转站，因此中转站不需要配置 CORS。只有纯静态个人版由浏览器直连模型时才需要上游允许 CORS。
+- 浏览器通过同源 `/api` 访问 TransStack，再由 Worker 请求中转站，因此中转站不需要配置 CORS。只有纯静态版由浏览器直连模型时才需要上游允许 CORS。
 - 流式翻译要求上游返回 `Content-Type: text/event-stream`；如果上游忽略 `stream: true` 返回 JSON，请关闭该模型的「流式」选项，或修复网关的 SSE 支持。
 - 请求头使用标准 `Authorization: Bearer <key>`、`Content-Type: application/json`、`Accept: text/event-stream`（流式）或 `application/json`。
 - 单次上游超时可在供应商中设置为 1000–180000 毫秒；站点「模型首字响应超时」默认 60 秒。Cloudflare Workers 的 CPU、子请求和时长限制取决于套餐，生产环境建议按 Workers Paid 规划并实测。
@@ -310,7 +310,7 @@ curl -i -X POST https://newapi.example.com/v1/chat/completions \
 
 全站 OCR API 是整个网站共用的能力，不是只服务 PDF 的独立功能。图片识别、PDF 扫描页和后续 OCR 功能统一使用 **设置 → OCR 服务** 中当前启用的 OCR 服务商；同一时间只允许一个服务商处于全站启用状态。下拉列表支持：**Google Cloud Vision、百度 OCR、PaddleOCR、腾讯云通用 OCR、阿里云 OCR、TextIn、Mathpix、Azure AI Vision、OCR.Space、Mistral OCR、自建服务**。其中百度 OCR 是百度智能云商业 API；PaddleOCR 是百度开源 OCR，可接百度云/飞桨托管或自建 PaddleX 兼容服务；自建服务用于 LM Studio、Ollama 等 OpenAI 兼容视觉服务。
 
-Server 版由管理员统一配置并加密保存密钥，普通用户只看到当前服务与可用范围；Local 个人版可在当前浏览器配置全部服务商，配置和凭据保存在 IndexedDB，不上传到译桌服务器，也不进入个人资料导出。Local 由浏览器直连，服务商必须允许译桌页面跨域访问（CORS）。这些是受账号、管理员开关和额度约束的站内调用，不是面向公网开放的任意地址代理。完整使用与策略说明见 [PDF 文档](PDF.md)。
+服务器版由管理员统一配置并加密保存密钥，普通用户只看到当前服务与可用范围；静态版可在当前浏览器配置全部服务商，配置和凭据保存在 IndexedDB，不上传到译桌服务器，也不进入个人资料导出。静态版由浏览器直连，服务商必须允许译桌页面跨域访问（CORS）。这些是受账号、管理员开关和额度约束的站内调用，不是面向公网开放的任意地址代理。完整使用与策略说明见 [PDF 文档](PDF.md)。
 
 ### 管理员配置
 
@@ -327,13 +327,13 @@ Google Cloud Vision、百度 OCR、腾讯云 OCR、阿里云 OCR、TextIn、Math
 
 - **Docker / Node 服务器**：公网 HTTPS 的 Azure 资源域名通常可直接访问；自建 PaddleOCR、自建 OpenAI 兼容服务或私网/HTTP 服务在 `.env` 或 Compose 环境设置 `ALLOWED_PRIVATE_UPSTREAMS`，值为逗号分隔的精确 origin，例如 `http://host.docker.internal:9000` 或 `http://host.docker.internal:1234`。容器访问宿主机服务时确认实际可达地址（Linux 上按需使用宿主网关或 Compose 服务名）。只把受信任地址加入名单；该变量会允许对应来源绕过私网/HTTP限制，不能填公共域名通配。
 - **Cloudflare Workers**：在 **站点管理 → 可信域名** 新增对应 HTTPS origin，下一次请求立即生效；也可在 Wrangler 配置或变量中设置 `UPSTREAM_ORIGINS`，逗号分隔精确的 `https://` origin（只填协议 + 域名，不带 `/v1` 等路径、端口，不得是本地/私网主机）。Workers 无法直接访问部署者局域网内的 `localhost` 或私有 IP；自建 PaddleOCR、自建 OpenAI 兼容服务与自定义 AI 中转站必须加入可信域名或 `UPSTREAM_ORIGINS`，并暴露为可达的 HTTPS 公共主机。OCR 使用 Azure 资源域名时也必须这样配置；只有语音适配器的标准区域 Azure、阿里云工作空间、Google、Amazon 和 Speechmatics 端点由语音专用规则放行，该规则不适用于文字或 OCR。
-- **Local 个人版**：浏览器直接连接所选服务商，不经译桌服务器。除 PaddleOCR 与自建服务允许 HTTPS 或回环/私网 HTTP 外，其他服务商均要求 HTTPS；所有直连都要求服务商返回允许译桌页面 origin 的 CORS 头（含 `POST` 与所需的 `Authorization`/`Content-Type` 预检）。若商业服务商不允许浏览器跨域直连，请改用 Server 版转发，或使用可自行配置 CORS 的 PaddleOCR / 自建服务。Local 的配置与凭据保存在 IndexedDB，不上传译桌服务器、不进入个人资料导出，可测试连接、清除密钥或删除配置。
+- **静态版**：浏览器直接连接所选服务商，不经译桌服务器。除 PaddleOCR 与自建服务允许 HTTPS 或回环/私网 HTTP 外，其他服务商均要求 HTTPS；所有直连都要求服务商返回允许译桌页面 origin 的 CORS 头（含 `POST` 与所需的 `Authorization`/`Content-Type` 预检）。若商业服务商不允许浏览器跨域直连，请改用服务器版转发，或使用可自行配置 CORS 的 PaddleOCR / 自建服务。静态版的配置与凭据保存在 IndexedDB，不上传译桌服务器、不进入个人资料导出，可测试连接、清除密钥或删除配置。
 
 修改出站名单或主密钥前先核对现有模型供应商、自建 OCR 和 Azure 所需的全部合法 origin。撤销服务时先在管理后台停用对应 OCR 并清除密钥，再视需要轮换第三方 API Key。删除自定义可信域名后，后续请求会立即拒绝该域名；内置官方域名不可移除。
 
 ## Vercel
 
-### 静态个人版
+### 静态版
 
 创建 Vercel 项目，选择仓库根目录及 Vite。保留 `vercel.json`，或显式设置 Install Command `npm ci`、Build Command `npm run build:local`、Output Directory `dist-local`。部署后打开项目的固定 HTTPS 域名，直接进入工作台。构建将已知 SPA 入口输出为对应 HTML，配置使用 Vercel 的 Clean URLs 处理无扩展名的链接。已在本地验证已知页面直达、刷新及 `/api` 404，真实 Vercel Preview 待验证。创建不同预览 URL 会改变浏览器存储来源。[Vercel Vite](https://vercel.com/docs/frameworks/frontend/vite)
 
@@ -371,7 +371,7 @@ CI 执行 lint、构建、单元测试、双运行时集成、Wrangler 本地迁
 
 发布版本时，在 `main` 同步更新 `package.json`、`package-lock.json` 和文档中的固定版本示例，并新增 `docs/releases/vX.Y.Z.md`。Compose 与 `.env.example` 默认保持 `latest`；需要固定部署版本时，在 `.env` 设置 `TRANSSTACK_VERSION` 或 `TRANSSTACK_LOCAL_VERSION`。提交并推送后，创建与 `package.json` 一致的 `vMAJOR.MINOR.PATCH` 标签并推送；标签会触发镜像构建和烟测。镜像与烟测通过后，在同名 [GitHub Release](https://github.com/Atomic994/TransStack/releases) 使用发布说明创建版本发布。补写旧版本时选择已有标签。
 
-下一次经授权的版本标签会触发 **Publish TransStack Docker image**。服务器镜像沿用 `ghcr.io/<owner>/transstack:<version>`，个人版使用独立的 `ghcr.io/<owner>/transstack-local:<version>`。两者都检查 Linux `amd64` 与 `arm64` 清单，并在各自架构的 GitHub runner 上启动 Compose 烟测。发布使用仓库的 `GITHUB_TOKEN` 及作业的 `packages: write` 权限。GHCR 新包首次发布后由包管理员检查可见性。
+下一次经授权的版本标签会触发 **Publish TransStack Docker image**。服务器镜像沿用 `ghcr.io/<owner>/transstack:<version>`，静态版使用独立的 `ghcr.io/<owner>/transstack-local:<version>`。两者都检查 Linux `amd64` 与 `arm64` 清单，并在各自架构的 GitHub runner 上启动 Compose 烟测。发布使用仓库的 `GITHUB_TOKEN` 及作业的 `packages: write` 权限。GHCR 新包首次发布后由包管理员检查可见性。
 
 生产部署由有权限的人员在对应环境执行。Cloudflare Token 放入环境 Secrets，权限限制在指定账户的 Worker 与 D1。
 

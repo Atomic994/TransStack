@@ -31,12 +31,12 @@
 
 ---
 
-‏TransStack هو مساحة عمل لترجمة متعددة النماذج بالذكاء الاصطناعي، مبني على مشروع Poixe Translate المرخّص بموجب MIT وتديره Atomic994. في نسخة الخادم يضبط المسؤولون مزوّدي الخدمة والمفاتيح والحصص؛ أما النسخة الشخصية فلا تحتاج إلى حساب وتحفظ البيانات في المتصفح.
+‏TransStack هو مساحة عمل لترجمة متعددة النماذج بالذكاء الاصطناعي، مبني على مشروع Poixe Translate المرخّص بموجب MIT وتديره Atomic994. في نسخة الخادم يضبط المسؤولون مزوّدي الخدمة والمفاتيح والحصص؛ أما النسخة الثابتة فلا تحتاج إلى حساب وتحفظ البيانات في المتصفح.
 
 <a id="editions"></a>
 ## الإصدارات
 
-| الميزة | الشخصية المحلية | الخادم |
+| الميزة | الثابتة | الخادم |
 | --- | --- | --- |
 | تسجيل الدخول والدعوات والإدارة والحصص | غير متوفرة؛ يُفتح مباشرة | المستخدمون والأدوار والدعوات والنماذج والحصص وقفل تسجيل الدخول بحسب عنوان IP وتسجيل عنوان IP المصدر |
 | إعداد النماذج | نقطة نهاية يمكن للمتصفح الوصول إليها ومفتاح جلسة لكل مستخدم | مفاتيح مزوّدين مشفّرة يديرها المسؤولون |
@@ -51,12 +51,12 @@
 
 | الإصدار | المنصة | الخادم الخلفي | ملاحظات |
 | --- | --- | --- | --- |
-| الشخصية (ثابتة) | Cloudflare Pages | لا يوجد | ينشر `npm run build:local` مجلد `dist-local/`؛ بلا تسجيل دخول وتبقى البيانات في المتصفح |
-| الشخصية (ثابتة) | Vercel وGitHub Pages وDocker Local | لا يوجد | واجهة أمامية ثابتة فقط |
-| الكاملة (واجهة أمامية + خادم خلفي) | Cloudflare Worker + D1 | يوجد | يقدّم Worker الواجهة الأمامية و`/api`، ويخزّن D1 الحسابات والسجل والحصص والإعدادات |
-| الكاملة (واجهة أمامية + خادم خلفي) | Docker Server | يوجد | واجهة أمامية وAPI وحجم SQLite دائم |
+| الثابتة | Cloudflare Pages | لا يوجد | ينشر `npm run build:local` مجلد `dist-local/`؛ بلا تسجيل دخول وتبقى البيانات في المتصفح |
+| الثابتة | Vercel وGitHub Pages وصورة Docker الثابتة | لا يوجد | واجهة أمامية ثابتة فقط |
+| الخادم (مع خادم خلفي) | Cloudflare Worker + D1 | يوجد | يقدّم Worker الواجهة الأمامية و`/api`، ويخزّن D1 الحسابات والسجل والحصص والإعدادات |
+| الخادم (مع خادم خلفي) | Docker Server | يوجد | واجهة أمامية وAPI وحجم SQLite دائم |
 
-‏Cloudflare Pages مخصّص للإصدار الشخصي الثابت فقط ولا يحتوي على خادم خلفي. استخدم Cloudflare Worker + D1 أو Docker Server لتسجيل الدخول والدعوات وسجل السحابة والحصص.
+‏Cloudflare Pages مخصّص للنسخة الثابتة فقط ولا يحتوي على خادم خلفي. استخدم Cloudflare Worker + D1 أو Docker Server لتسجيل الدخول والدعوات وسجل السحابة والحصص.
 
 يمكنك أيضًا أن تطلب من وكيل ذكاء اصطناعي اتباع هذه الخطوات: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) من Vercel، و[Cloudflare Skills](https://github.com/cloudflare/skills)، و[Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) من GitHub. راجع الأوامر والصلاحيات التي يقترحها الوكيل قبل تنفيذها.
 
@@ -112,10 +112,10 @@ npm run preview:local
 
 تدعم الصور Linux ‏`amd64` و`arm64` على المنفذ `8687`. وتحدّث الإصدارات وسم الإصدار و`latest`:
 
-- الخادم: `ghcr.io/atomic994/transstack:0.9.1`
-- الشخصي: `ghcr.io/atomic994/transstack-local:0.9.1`
+- الخادم: `ghcr.io/atomic994/transstack:0.9.2`
+- الثابتة: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### النسخة الشخصية
+### النسخة الثابتة
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.9.1` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
+أهم قيم `.env`: ‏`TRANSSTACK_VERSION=latest` (أو `0.9.2` لتثبيت الإصدار)، و`PUBLIC_ORIGIN`، و`WEB_LISTEN` / `WEB_PORT`، و`PROVIDER_MASTER_KEY_PATH`، و`ADMIN_USERNAME`، و`ALLOWED_PRIVATE_UPSTREAMS` الاختياري.
 
 شغّل الخدمة واقرأ كلمة مرور المسؤول المؤقتة المُنشأة:
 
@@ -159,7 +159,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 استخدم HTTPS للوصول العام أو عبر الشبكة المحلية، واجعل `PUBLIC_ORIGIN` مطابقًا لعنوان URL في المتصفح. عند الترقية انسخ SQLite والمفتاح الرئيسي احتياطيًا، وأبقِ اسم المشروع والحجم والمفتاح الرئيسي كما هي، ثم حدّث الإصدار وشغّل `docker compose pull && docker compose up -d --wait`. تُطبَّق ترحيلات SQLite ‏`0010`–`0021` عند بدء التشغيل.
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages (الشخصية، ثابتة)
+## Cloudflare Pages (الثابتة)
 
 يستضيف Cloudflare Pages الملفات الثابتة فقط. لا يحتوي على `/api` أو D1 أو تسجيل دخول أو حسابات أو دعوات أو سجل سحابي أو حصص. تبقى إعدادات النماذج والسجل والمفضلة والمفردات والمسارد في المتصفح الحالي.
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 نفّذ `npx wrangler login` أولًا، واستبدل `--project-name` باسم مشروع Pages الذي أنشأته.
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1 (النسخة الكاملة، مع خادم خلفي)
+## Cloudflare Worker + D1 (نسخة الخادم، مع خادم خلفي)
 
 هذا هو مسار Cloudflare الوحيد الذي يتضمّن خادمًا خلفيًا. يقدّم Worker واحد `dist/` و`/api`؛ ويخزّن D1 الحسابات والدعوات والسجل والمفضلة والمفردات والمسارد والحصص والإعدادات.
 
@@ -211,12 +211,12 @@ npm run dev:worker
 
 - **Cloudflare Workers Builds (موصى به)**: افتح Worker ‏`transstack` ← **Settings → Builds & Deployments → Connect Git** (أو **Workers & Pages → Create → Import a repository**)، واختر مستودع GitHub وفرع الإنتاج `main` وجذر المستودع. اضبط Build command على `npm run build` وDeploy command على `npm run deploy`، وأضف `NODE_VERSION=24.15.0`. تُبنى التغييرات وتطبّق ترحيلات D1 وتُنشر تلقائيًا عند الدفع إلى `main`؛ امنح رمز API الخاص بالبناء صلاحية `Account → D1 → Edit`.
 - **GitHub Actions**: أضف `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID` في **Settings → Secrets and variables → Actions**. شغّل سير عمل عند الدفع إلى `main` ينفّذ `npm ci` و`npm run build` و`npx wrangler d1 migrations apply DB --remote` و`npx wrangler deploy`. يمكنك استخدام `cloudflare/wrangler-action@v3` وقصر الرمز على صلاحيات Workers وD1 لهذا الحساب.
-- **النسخة الشخصية الثابتة**: اربط مستودع GitHub نفسه بـ Cloudflare Pages؛ عند الدفع إلى `main` يُنفّذ `npm run build:local` ويُنشر `dist-local/`. لا ينشئ ذلك Worker أو خادم D1 خلفيًا.
+- **النسخة الثابتة**: اربط مستودع GitHub نفسه بـ Cloudflare Pages؛ عند الدفع إلى `main` يُنفّذ `npm run build:local` ويُنشر `dist-local/`. لا ينشئ ذلك Worker أو خادم D1 خلفيًا.
 
 <a id="vercel"></a>
-## Vercel (الشخصية، ثابتة)
+## Vercel (الثابتة)
 
-تبني Vercel النسخة الشخصية الثابتة فقط. يضبط ملف `vercel.json` في المستودع `npm ci` و`npm run build:local` و`dist-local`:
+تبني Vercel النسخة الثابتة فقط. يضبط ملف `vercel.json` في المستودع `npm ci` و`npm run build:local` و`dist-local`:
 
 1. استورد `Atomic994/TransStack` في Vercel وأبقِ جذر المستودع واختر Vite.
 2. تأكّد من Install Command ‏`npm ci` وBuild Command ‏`npm run build:local` وOutput Directory ‏`dist-local`.
@@ -226,15 +226,15 @@ npm run dev:worker
 لكل أصل تخزين متصفح منفصل. لا يتضمّن النشر على Vercel واجهة `/api` ولا تسجيل الدخول ولا الدعوات ولا السجل السحابي ولا الحصص؛ استخدم Cloudflare Worker + D1 أو Docker Server لذلك. لربط خادم خلفي خارجي اتبع إعداد rewrites في Vercel ضمن [دليل النشر](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
-## GitHub Pages (الشخصية، ثابتة)
+## GitHub Pages (الثابتة)
 
-ينشر GitHub Pages أيضًا الواجهة الأمامية الثابتة للنسخة الشخصية فقط:
+ينشر GitHub Pages أيضًا الواجهة الأمامية الثابتة فقط:
 
 1. اضبط **Settings ← Pages ← Source** على **GitHub Actions**.
 2. شغّل **Actions ← Deploy TransStack personal demo ← Run workflow** على الفرع `main`.
 3. بعد اكتمال `build` و`deploy` افتح `https://<owner>.github.io/TransStack/`.
 
-استخدم بيانات اصطناعية فقط في العرض التوضيحي العام. يبني سير عمل إصدار Docker صورة Server (مع خادم خلفي) وصورة Personal، لكن GitHub Pages نفسه لا يشغّل خادمًا خلفيًا. استخدم Cloudflare Worker + D1 أو Docker Server للحسابات والحصص. راجع [النشر على GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+استخدم بيانات اصطناعية فقط في العرض التوضيحي العام. يبني سير عمل إصدار Docker صورة Server (مع خادم خلفي) وصورة النسخة الثابتة، لكن GitHub Pages نفسه لا يشغّل خادمًا خلفيًا. استخدم Cloudflare Worker + D1 أو Docker Server للحسابات والحصص. راجع [النشر على GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## المراجع والترخيص
 

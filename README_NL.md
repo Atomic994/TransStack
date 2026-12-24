@@ -31,12 +31,12 @@
 
 ---
 
-TransStack is een AI-vertaalwerkruimte voor meerdere modellen, gebaseerd op het MIT-gelicentieerde Poixe Translate-project en onderhouden door Atomic994. In de servereditie configureren beheerders providers, sleutels en quota; de persoonlijke editie heeft geen account nodig en bewaart gegevens in de browser.
+TransStack is een AI-vertaalwerkruimte voor meerdere modellen, gebaseerd op het MIT-gelicentieerde Poixe Translate-project en onderhouden door Atomic994. In de servereditie configureren beheerders providers, sleutels en quota; de statische editie heeft geen account nodig en bewaart gegevens in de browser.
 
 <a id="editions"></a>
 ## Edities
 
-| Functie | Persoonlijk Lokaal | Server |
+| Functie | Statisch | Server |
 | --- | --- | --- |
 | Inloggen, uitnodigingen, beheer en quota | Niet inbegrepen; opent direct | Gebruikers, rollen, uitnodigingen, modellen, quota, IP-gebaseerde inlogblokkering en loggen van bron-IP |
 | Modelconfiguratie | Vanuit de browser bereikbaar endpoint en sessiesleutel per gebruiker | Versleutelde providersleutels beheerd door beheerders |
@@ -51,12 +51,12 @@ Beide edities exporteren, bekijken en voegen persoonlijke JSON-gegevens samen vi
 
 | Editie | Platform | Backend | Opmerkingen |
 | --- | --- | --- | --- |
-| Persoonlijk (statisch) | Cloudflare Pages | Geen | `npm run build:local` publiceert `dist-local/`; geen login, gegevens blijven in de browser |
-| Persoonlijk (statisch) | Vercel, GitHub Pages, Docker Local | Geen | Alleen statische frontend |
-| Volledig (frontend + backend) | Cloudflare Worker + D1 | Ja | Worker levert frontend en `/api`; D1 slaat accounts, geschiedenis, quota en instellingen op |
-| Volledig (frontend + backend) | Docker Server | Ja | Frontend, API en permanente SQLite-volume |
+| Statisch | Cloudflare Pages | Geen | `npm run build:local` publiceert `dist-local/`; geen login, gegevens blijven in de browser |
+| Statisch | Vercel, GitHub Pages, statische Docker-image | Geen | Alleen statische frontend |
+| Server (met backend) | Cloudflare Worker + D1 | Ja | Worker levert frontend en `/api`; D1 slaat accounts, geschiedenis, quota en instellingen op |
+| Server (met backend) | Docker Server | Ja | Frontend, API en permanente SQLite-volume |
 
-Cloudflare Pages is alleen voor de statische Persoonlijke editie en heeft geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor login, uitnodigingen, cloudgeschiedenis of quota.
+Cloudflare Pages is alleen voor de statische editie en heeft geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor login, uitnodigingen, cloudgeschiedenis of quota.
 
 Je kunt ook een AI-agent deze stappen laten volgen: Vercels [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills), [Cloudflare Skills](https://github.com/cloudflare/skills) en GitHubs [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent). Controleer de voorgestelde opdrachten en machtigingen voordat je ze uitvoert.
 
@@ -112,10 +112,10 @@ Open `http://localhost:8687/login` met `admin` / `password`. De voorbeeldweergav
 
 De images ondersteunen Linux `amd64` en `arm64` op poort `8687`. Releases werken de versietag en `latest` bij:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.1`
-- Persoonlijk: `ghcr.io/atomic994/transstack-local:0.9.1`
+- Server: `ghcr.io/atomic994/transstack:0.9.2`
+- Statisch: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### Persoonlijke editie
+### Statische editie
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.9.1` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
+Belangrijke `.env`-waarden: `TRANSSTACK_VERSION=latest` (`0.9.2` om vast te pinnen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` en optioneel `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start de dienst en lees het gegenereerde tijdelijke beheerderswachtwoord:
 
@@ -159,7 +159,7 @@ Open `http://localhost:8687`, log in met `ADMIN_USERNAME` en wijzig het wachtwoo
 Gebruik HTTPS voor openbare of LAN-toegang en stem `PUBLIC_ORIGIN` af op de browser-URL. Maak bij upgrades een back-up van SQLite en de hoofdsleutel, behoud de projectnaam, het volume en de hoofdsleutel, werk de versie bij en voer `docker compose pull && docker compose up -d --wait` uit. SQLite-migraties `0010`–`0021` lopen bij het starten.
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages (Persoonlijk, statisch)
+## Cloudflare Pages (Statisch)
 
 Cloudflare Pages host alleen statische bestanden. Het heeft geen `/api`, D1, login, accounts, uitnodigingen, cloudgeschiedenis of quota. Modelinstellingen, geschiedenis, favorieten, woordenschat en glossaria blijven in de huidige browser.
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 Voer eerst `npx wrangler login` uit en vervang `--project-name` door het Pages-project dat je hebt gemaakt.
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1 (Volledige editie, met backend)
+## Cloudflare Worker + D1 (Server, met backend)
 
 Dit is de enige Cloudflare-route met een backend. Eén Worker levert `dist/` en `/api`; D1 slaat accounts, uitnodigingen, geschiedenis, favorieten, woordenschat, glossaria, quota en instellingen op.
 
@@ -211,12 +211,12 @@ Zet een test-`PROVIDER_MASTER_KEY`, `ADMIN_PASSWORD` en optioneel `ADMIN_USERNAM
 
 - **Cloudflare Workers Builds (aanbevolen)**: open Worker `transstack` → **Settings → Builds & Deployments → Connect Git** (of **Workers & Pages → Create → Import a repository**), kies de GitHub-repository, productiebranch `main` en repository-root. Stel Build command in op `npm run build`, Deploy command op `npm run deploy` en voeg `NODE_VERSION=24.15.0` toe. Pushes naar `main` worden automatisch gebouwd, D1-migraties toegepast en geïmplementeerd; geef het build-API-token de machtiging `Account → D1 → Edit`.
 - **GitHub Actions**: voeg `CLOUDFLARE_API_TOKEN` en `CLOUDFLARE_ACCOUNT_ID` toe onder **Settings → Secrets and variables → Actions**. Laat een workflow bij pushes naar `main` `npm ci`, `npm run build`, `npx wrangler d1 migrations apply DB --remote` en `npx wrangler deploy` uitvoeren. Je kunt `cloudflare/wrangler-action@v3` gebruiken en het token beperken tot Workers en D1 van dit account.
-- **Statische Persoonlijke editie**: verbind dezelfde GitHub-repository met Cloudflare Pages; pushes naar `main` voeren `npm run build:local` uit en publiceren `dist-local/`. Dit maakt geen Worker of D1-backend aan.
+- **Statische editie**: verbind dezelfde GitHub-repository met Cloudflare Pages; pushes naar `main` voeren `npm run build:local` uit en publiceren `dist-local/`. Dit maakt geen Worker of D1-backend aan.
 
 <a id="vercel"></a>
-## Vercel (Persoonlijk, statisch)
+## Vercel (Statisch)
 
-Vercel bouwt alleen de statische Persoonlijke editie. Het bestand `vercel.json` in de repository stelt `npm ci`, `npm run build:local` en `dist-local` in:
+Vercel bouwt alleen de statische editie. Het bestand `vercel.json` in de repository stelt `npm ci`, `npm run build:local` en `dist-local` in:
 
 1. Importeer `Atomic994/TransStack` in Vercel, behoud de repository-root en kies Vite.
 2. Controleer Install Command `npm ci`, Build Command `npm run build:local` en Output Directory `dist-local`.
@@ -226,15 +226,15 @@ Vercel bouwt alleen de statische Persoonlijke editie. Het bestand `vercel.json` 
 Elke origin heeft aparte browseropslag. Een Vercel-implementatie heeft geen `/api`, login, uitnodigingen, cloudgeschiedenis of quota; gebruik daarvoor Cloudflare Worker + D1 of Docker Server. Volg voor een extern backend de Vercel-rewrites-instelling in de [implementatiegids](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
-## GitHub Pages (Persoonlijk, statisch)
+## GitHub Pages (Statisch)
 
-GitHub Pages publiceert ook alleen de statische frontend van de Persoonlijke editie:
+GitHub Pages publiceert ook alleen de statische frontend:
 
 1. Stel **Settings → Pages → Source** in op **GitHub Actions**.
 2. Voer **Actions → Deploy TransStack personal demo → Run workflow** uit op `main`.
 3. Open na `build` en `deploy` `https://<owner>.github.io/TransStack/`.
 
-Gebruik alleen synthetische gegevens in de openbare demo. De Docker-releaseworkflow bouwt zowel de Server-image (met backend) als de Persoonlijke image, maar GitHub Pages zelf draait geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor accounts of quota. Zie [GitHub Pages-implementatie](docs/DEPLOYMENT.md#github-pages).
+Gebruik alleen synthetische gegevens in de openbare demo. De Docker-releaseworkflow bouwt zowel de Server-image (met backend) als de statische image, maar GitHub Pages zelf draait geen backend. Gebruik Cloudflare Worker + D1 of Docker Server voor accounts of quota. Zie [GitHub Pages-implementatie](docs/DEPLOYMENT.md#github-pages).
 
 ## Referenties en licentie
 

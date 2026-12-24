@@ -31,12 +31,12 @@
 
 ---
 
-TransStack は、MIT ライセンスの Poixe Translate プロジェクトをベースに Atomic994 が維持するマルチモデル AI 翻訳ワークスペースです。サーバー版では管理者がプロバイダー、キー、クォータを設定します。個人版ではアカウント不要で、データはブラウザに保存されます。
+TransStack は、MIT ライセンスの Poixe Translate プロジェクトをベースに Atomic994 が維持するマルチモデル AI 翻訳ワークスペースです。サーバー版では管理者がプロバイダー、キー、クォータを設定します。静的版ではアカウント不要で、データはブラウザに保存されます。
 
 <a id="editions"></a>
 ## エディション
 
-| 機能 | 個人版 Local | サーバー版 |
+| 機能 | 静的版 | サーバー版 |
 | --- | --- | --- |
 | サインイン、招待、管理、クォータ | なし。そのまま開けます | ユーザー、ロール、招待、モデル、クォータ、IP 単位のログインロック、送信元 IP の記録 |
 | モデル設定 | ブラウザからアクセスできるエンドポイントとユーザーごとのセッションキー | 管理者が管理する暗号化されたプロバイダーキー |
@@ -51,12 +51,12 @@ TransStack は、MIT ライセンスの Poixe Translate プロジェクトをベ
 
 | エディション | プラットフォーム | バックエンド | 備考 |
 | --- | --- | --- | --- |
-| 個人版（静的） | Cloudflare Pages | なし | `npm run build:local` で `dist-local/` を公開。ログイン不要でデータはブラウザに保存 |
-| 個人版（静的） | Vercel、GitHub Pages、Docker Local | なし | 静的フロントエンドのみ |
-| 完全版（フロントエンド + バックエンド） | Cloudflare Worker + D1 | あり | Worker がフロントエンドと `/api` を提供し、D1 がアカウント、履歴、クォータ、設定を保存 |
-| 完全版（フロントエンド + バックエンド） | Docker Server | あり | フロントエンド、API、永続 SQLite ボリューム |
+| 静的版 | Cloudflare Pages | なし | `npm run build:local` で `dist-local/` を公開。ログイン不要でデータはブラウザに保存 |
+| 静的版 | Vercel、GitHub Pages、静的版 Docker イメージ | なし | 静的フロントエンドのみ |
+| サーバー版（バックエンドあり） | Cloudflare Worker + D1 | あり | Worker がフロントエンドと `/api` を提供し、D1 がアカウント、履歴、クォータ、設定を保存 |
+| サーバー版（バックエンドあり） | Docker Server | あり | フロントエンド、API、永続 SQLite ボリューム |
 
-Cloudflare Pages は静的個人版専用で、バックエンドはありません。ログイン、招待、クラウド履歴、クォータには Cloudflare Worker + D1 または Docker Server を使用してください。
+Cloudflare Pages は静的版専用で、バックエンドはありません。ログイン、招待、クラウド履歴、クォータには Cloudflare Worker + D1 または Docker Server を使用してください。
 
 AI エージェントに同じ手順を実行させることもできます：Vercel の [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills)、[Cloudflare Skills](https://github.com/cloudflare/skills)、GitHub の [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)。実行前に、エージェントが提案するコマンドと権限を確認してください。
 
@@ -112,10 +112,10 @@ npm run preview:local
 
 イメージは Linux `amd64` と `arm64`、ポート `8687` に対応しています。リリースでバージョンタグと `latest` が更新されます。
 
-- サーバー版: `ghcr.io/atomic994/transstack:0.9.1`
-- 個人版: `ghcr.io/atomic994/transstack-local:0.9.1`
+- サーバー版: `ghcr.io/atomic994/transstack:0.9.2`
+- 静的版: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### 個人版
+### 静的版
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-主な `.env` の値は `TRANSSTACK_VERSION=latest`（固定する場合は `0.9.1`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`、任意の `ALLOWED_PRIVATE_UPSTREAMS` です。
+主な `.env` の値は `TRANSSTACK_VERSION=latest`（固定する場合は `0.9.2`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`、任意の `ALLOWED_PRIVATE_UPSTREAMS` です。
 
 サービスを起動し、生成された一時管理者パスワードを確認します。
 
@@ -159,7 +159,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 公開アクセスや LAN アクセスには HTTPS を使用し、`PUBLIC_ORIGIN` をブラウザの URL に合わせてください。アップグレード時は SQLite とマスターキーをバックアップし、プロジェクト名、ボリューム、マスターキーを維持したままバージョンを更新して `docker compose pull && docker compose up -d --wait` を実行します。SQLite マイグレーション `0010`〜`0021` は起動時に実行されます。
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages（個人版、静的）
+## Cloudflare Pages（静的版）
 
 Cloudflare Pages は静的ファイルのみをホストします。`/api`、D1、ログイン、アカウント、招待、クラウド履歴、クォータはありません。モデル設定、履歴、お気に入り、語彙、用語集は現在のブラウザに保存されます。
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 先に `npx wrangler login` を実行し、`--project-name` は作成した Pages プロジェクト名に置き換えてください。
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1（完全版、バックエンドあり）
+## Cloudflare Worker + D1（サーバー版、バックエンドあり）
 
 バックエンドを備える Cloudflare の経路はこれだけです。1 つの Worker が `dist/` と `/api` を提供し、D1 がアカウント、招待、履歴、お気に入り、語彙、用語集、クォータ、設定を保存します。
 
@@ -211,12 +211,12 @@ npm run dev:worker
 
 - **Cloudflare Workers Builds（推奨）**：Worker `transstack` を開き、**Settings → Builds & Deployments → Connect Git**（新規なら **Workers & Pages → Create → Import a repository**）から GitHub リポジトリ、本番ブランチ `main`、リポジトリルートを選択します。Build command を `npm run build`、Deploy command を `npm run deploy` に設定し、`NODE_VERSION=24.15.0` を追加します。`main` へのプッシュで自動的にビルド、D1 マイグレーションの適用、デプロイが行われます。ビルド用 API トークンに `Account → D1 → Edit` 権限を付与してください。
 - **GitHub Actions**：**Settings → Secrets and variables → Actions** に `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を追加します。`main` へのプッシュで `npm ci`、`npm run build`、`npx wrangler d1 migrations apply DB --remote`、`npx wrangler deploy` を実行するワークフローを設定します。`cloudflare/wrangler-action@v3` を使い、トークンをこのアカウントの Workers と D1 に限定できます。
-- **静的個人版**：同じ GitHub リポジトリを Cloudflare Pages に接続します。`main` へのプッシュで `npm run build:local` が実行され、`dist-local/` が公開されます。Worker や D1 バックエンドは作成されません。
+- **静的版**：同じ GitHub リポジトリを Cloudflare Pages に接続します。`main` へのプッシュで `npm run build:local` が実行され、`dist-local/` が公開されます。Worker や D1 バックエンドは作成されません。
 
 <a id="vercel"></a>
-## Vercel（個人版、静的）
+## Vercel（静的版）
 
-Vercel は静的個人版のみをビルドします。リポジトリの `vercel.json` に `npm ci`、`npm run build:local`、`dist-local` が設定されています：
+Vercel は静的版のみをビルドします。リポジトリの `vercel.json` に `npm ci`、`npm run build:local`、`dist-local` が設定されています：
 
 1. Vercel で `Atomic994/TransStack` をインポートし、リポジトリルートを維持して Vite を選択します。
 2. Install Command `npm ci`、Build Command `npm run build:local`、Output Directory `dist-local` を確認します。
@@ -226,15 +226,15 @@ Vercel は静的個人版のみをビルドします。リポジトリの `verce
 オリジンごとにブラウザストレージは別です。Vercel のデプロイには `/api`、ログイン、招待、クラウド履歴、クォータがありません。これらには Cloudflare Worker + D1 または Docker Server を使用してください。外部バックエンドを接続する場合は、[デプロイガイド](docs/DEPLOYMENT.md#vercel) の Vercel rewrites 設定に従ってください。
 
 <a id="github-pages"></a>
-## GitHub Pages（個人版、静的）
+## GitHub Pages（静的版）
 
-GitHub Pages も静的個人版のフロントエンドのみを公開します：
+GitHub Pages も静的フロントエンドのみを公開します：
 
 1. **Settings → Pages → Source** を **GitHub Actions** に設定します。
 2. `main` で **Actions → Deploy TransStack personal demo → Run workflow** を実行します。
 3. `build` と `deploy` の完了後、`https://<owner>.github.io/TransStack/` を開きます。
 
-公開デモでは合成データのみを使用してください。Docker リリースワークフローは Server イメージ（バックエンドあり）と Personal イメージの両方をビルドしますが、GitHub Pages 自体はバックエンドを実行しません。アカウントやクォータには Cloudflare Worker + D1 または Docker Server を使用してください。詳しくは [GitHub Pages デプロイ](docs/DEPLOYMENT.md#github-pages) を参照してください。
+公開デモでは合成データのみを使用してください。Docker リリースワークフローはサーバー版イメージ（バックエンドあり）と静的版イメージの両方をビルドしますが、GitHub Pages 自体はバックエンドを実行しません。アカウントやクォータには Cloudflare Worker + D1 または Docker Server を使用してください。詳しくは [GitHub Pages デプロイ](docs/DEPLOYMENT.md#github-pages) を参照してください。
 
 ## 参考プロジェクトとライセンス
 

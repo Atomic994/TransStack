@@ -31,12 +31,12 @@
 
 ---
 
-TransStack — это рабочая область перевода на базе ИИ с несколькими моделями, основанная на проекте Poixe Translate под лицензией MIT и поддерживаемая Atomic994. В серверной редакции администраторы настраивают провайдеров, ключи и квоты; персональной редакции не нужен аккаунт, а данные хранятся в браузере.
+TransStack — это рабочая область перевода на базе ИИ с несколькими моделями, основанная на проекте Poixe Translate под лицензией MIT и поддерживаемая Atomic994. В серверной редакции администраторы настраивают провайдеров, ключи и квоты; статической редакции не нужен аккаунт, а данные хранятся в браузере.
 
 <a id="editions"></a>
 ## Редакции
 
-| Возможность | Персональная Local | Сервер |
+| Возможность | Статическая | Сервер |
 | --- | --- | --- |
 | Вход, приглашения, администрирование и квоты | Не включены; открывается сразу | Пользователи, роли, приглашения, модели, квоты, блокировка входа по IP и журналирование исходного IP |
 | Настройка моделей | Доступная браузеру конечная точка и сессионный ключ для каждого пользователя | Зашифрованные ключи провайдеров под управлением администраторов |
@@ -51,12 +51,12 @@ TransStack — это рабочая область перевода на баз
 
 | Редакция | Платформа | Бэкенд | Примечания |
 | --- | --- | --- | --- |
-| Персональная (статическая) | Cloudflare Pages | Нет | `npm run build:local` публикует `dist-local/`; вход не нужен, данные остаются в браузере |
-| Персональная (статическая) | Vercel, GitHub Pages, Docker Local | Нет | Только статический фронтенд |
-| Полная (фронтенд + бэкенд) | Cloudflare Worker + D1 | Есть | Worker обслуживает фронтенд и `/api`; D1 хранит аккаунты, историю, квоты и настройки |
-| Полная (фронтенд + бэкенд) | Docker Server | Есть | Фронтенд, API и постоянный том SQLite |
+| Статическая | Cloudflare Pages | Нет | `npm run build:local` публикует `dist-local/`; вход не нужен, данные остаются в браузере |
+| Статическая | Vercel, GitHub Pages, статический образ Docker | Нет | Только статический фронтенд |
+| Серверная (с бэкендом) | Cloudflare Worker + D1 | Есть | Worker обслуживает фронтенд и `/api`; D1 хранит аккаунты, историю, квоты и настройки |
+| Серверная (с бэкендом) | Docker Server | Есть | Фронтенд, API и постоянный том SQLite |
 
-Cloudflare Pages предназначен только для статической персональной редакции и не имеет бэкенда. Для входа, приглашений, облачной истории или квот используйте Cloudflare Worker + D1 или Docker Server.
+Cloudflare Pages предназначен только для статической редакции и не имеет бэкенда. Для входа, приглашений, облачной истории или квот используйте Cloudflare Worker + D1 или Docker Server.
 
 Также можно поручить эти шаги ИИ-агенту: [`deploy-to-vercel`](https://github.com/vercel-labs/agent-skills) от Vercel, [Cloudflare Skills](https://github.com/cloudflare/skills) и [Copilot coding agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) от GitHub. Перед запуском проверьте команды и разрешения, предложенные агентом.
 
@@ -112,10 +112,10 @@ npm run preview:local
 
 Образы поддерживают Linux `amd64` и `arm64` на порту `8687`. Релизы обновляют тег версии и `latest`:
 
-- Сервер: `ghcr.io/atomic994/transstack:0.9.1`
-- Персональная: `ghcr.io/atomic994/transstack-local:0.9.1`
+- Сервер: `ghcr.io/atomic994/transstack:0.9.2`
+- Статическая: `ghcr.io/atomic994/transstack-local:0.9.2`
 
-### Персональная редакция
+### Статическая редакция
 
 ```sh
 curl -fLO https://raw.githubusercontent.com/Atomic994/TransStack/main/docker-compose.local.yml
@@ -144,7 +144,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Ключевые значения `.env`: `TRANSSTACK_VERSION=latest` (`0.9.1` для фиксации), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` и необязательный `ALLOWED_PRIVATE_UPSTREAMS`.
+Ключевые значения `.env`: `TRANSSTACK_VERSION=latest` (`0.9.2` для фиксации), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` и необязательный `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Запустите сервис и прочитайте сгенерированный временный пароль администратора:
 
@@ -159,7 +159,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 Используйте HTTPS для публичного доступа или доступа из локальной сети и согласуйте `PUBLIC_ORIGIN` с адресом в браузере. При обновлении сделайте резервную копию SQLite и мастер-ключа, сохраните имя проекта, том и мастер-ключ, обновите версию и выполните `docker compose pull && docker compose up -d --wait`. Миграции SQLite `0010`–`0021` выполняются при запуске.
 
 <a id="cloudflare-pages"></a>
-## Cloudflare Pages (персональная, статическая)
+## Cloudflare Pages (статическая)
 
 Cloudflare Pages размещает только статические файлы. Здесь нет `/api`, D1, входа, аккаунтов, приглашений, облачной истории или квот. Настройки моделей, история, избранное, словарь и глоссарии остаются в текущем браузере.
 
@@ -182,7 +182,7 @@ npx wrangler pages deploy dist-local --project-name transstack
 Сначала выполните `npx wrangler login` и замените `--project-name` на созданное вами имя проекта Pages.
 
 <a id="cloudflare-workers-and-d1"></a>
-## Cloudflare Worker + D1 (полная редакция, с бэкендом)
+## Cloudflare Worker + D1 (серверная редакция, с бэкендом)
 
 Это единственный маршрут Cloudflare с бэкендом. Один Worker обслуживает `dist/` и `/api`; D1 хранит аккаунты, приглашения, историю, избранное, словарь, глоссарии, квоты и настройки.
 
@@ -211,12 +211,12 @@ npm run dev:worker
 
 - **Cloudflare Workers Builds (рекомендуется)**: откройте Worker `transstack` → **Settings → Builds & Deployments → Connect Git** (или **Workers & Pages → Create → Import a repository**), выберите репозиторий GitHub, производственную ветку `main` и корень репозитория. Укажите Build command `npm run build`, Deploy command `npm run deploy` и добавьте `NODE_VERSION=24.15.0`. Пуши в `main` автоматически собираются, применяют миграции D1 и разворачиваются; предоставьте токену сборки право `Account → D1 → Edit`.
 - **GitHub Actions**: добавьте `CLOUDFLARE_API_TOKEN` и `CLOUDFLARE_ACCOUNT_ID` в **Settings → Secrets and variables → Actions**. Запускайте workflow при пушах в `main`, который выполняет `npm ci`, `npm run build`, `npx wrangler d1 migrations apply DB --remote` и `npx wrangler deploy`. Можно использовать `cloudflare/wrangler-action@v3` и ограничить токен правами Workers и D1 для этого аккаунта.
-- **Статическая персональная редакция**: подключите тот же репозиторий GitHub к Cloudflare Pages; при пушах в `main` выполняются `npm run build:local` и публикация `dist-local/`. Worker и бэкенд D1 при этом не создаются.
+- **Статическая редакция**: подключите тот же репозиторий GitHub к Cloudflare Pages; при пушах в `main` выполняются `npm run build:local` и публикация `dist-local/`. Worker и бэкенд D1 при этом не создаются.
 
 <a id="vercel"></a>
-## Vercel (персональная, статическая)
+## Vercel (статическая)
 
-Vercel собирает только статическую персональную редакцию. Файл `vercel.json` в репозитории задаёт `npm ci`, `npm run build:local` и `dist-local`:
+Vercel собирает только статическую редакцию. Файл `vercel.json` в репозитории задаёт `npm ci`, `npm run build:local` и `dist-local`:
 
 1. Импортируйте `Atomic994/TransStack` в Vercel, сохраните корень репозитория и выберите Vite.
 2. Подтвердите Install Command `npm ci`, Build Command `npm run build:local` и Output Directory `dist-local`.
@@ -226,15 +226,15 @@ Vercel собирает только статическую персональн
 У каждого источника отдельное браузерное хранилище. Развёртывание Vercel не содержит `/api`, входа, приглашений, облачной истории или квот; для них используйте Cloudflare Worker + D1 или Docker Server. Чтобы подключить внешний бэкенд, следуйте настройке rewrites Vercel в [руководстве по развёртыванию](docs/DEPLOYMENT.md#vercel).
 
 <a id="github-pages"></a>
-## GitHub Pages (персональная, статическая)
+## GitHub Pages (статическая)
 
-GitHub Pages также публикует только статический фронтенд персональной редакции:
+GitHub Pages также публикует только статический фронтенд:
 
 1. Установите **Settings → Pages → Source** в **GitHub Actions**.
 2. Запустите **Actions → Deploy TransStack personal demo → Run workflow** на ветке `main`.
 3. После `build` и `deploy` откройте `https://<owner>.github.io/TransStack/`.
 
-Используйте в публичной демонстрации только синтетические данные. Workflow релиза Docker собирает и образ Server (с бэкендом), и образ Personal, но сам GitHub Pages не запускает бэкенд. Для аккаунтов или квот используйте Cloudflare Worker + D1 или Docker Server. См. [развёртывание на GitHub Pages](docs/DEPLOYMENT.md#github-pages).
+Используйте в публичной демонстрации только синтетические данные. Workflow релиза Docker собирает и серверный образ (с бэкендом), и статический образ, но сам GitHub Pages не запускает бэкенд. Для аккаунтов или квот используйте Cloudflare Worker + D1 или Docker Server. См. [развёртывание на GitHub Pages](docs/DEPLOYMENT.md#github-pages).
 
 ## Источники и лицензия
 
