@@ -75,7 +75,7 @@ Server administrators can enable voice input when needed. The self-hosted OpenAI
 
 Read aloud uses a TTS provider independent from translation and speech input, while keeping browser SpeechSynthesis as the zero-configuration fallback. The web app and browser extension support selections, paragraphs, articles, dictionary cards, the standalone translation window and popup playback, with play, pause, resume, stop, cancel, replay, segmented queues, sentence highlighting and local audio cache. Playback is always user-triggered and never starts automatically, records audio or uploads page content.
 
-Standalone mode can call oMLX/mlx-audio, Kokoro, Qwen3-TTS, OpenAI-compatible `/v1/audio/speech`, a New API gateway or native cloud APIs. In Connected mode, administrators configure server-side TTS providers; keys are encrypted on the server and usage records include characters, daily request/character quotas and device isolation. New API is a gateway, not a model runtime, so model support must be confirmed through live `/v1/models` and `/v1/audio/speech` tests. `voice`, `language`, `instructions`, `ref_audio`, `ref_text` and `stream` are capability-negotiated: unsupported fields are rejected explicitly rather than silently dropped. See [TTS documentation](docs/TTS.md) and [V13 acceptance report](docs/TTS_V13_ACCEPTANCE.md).
+Custom speech providers can call oMLX/mlx-audio, Kokoro, Qwen3-TTS, OpenAI-compatible `/v1/audio/speech`, a New API gateway or native cloud APIs. Website administrators configure server-side TTS providers; keys are encrypted on the server and usage records include characters, daily request/character quotas and device isolation. New API is a gateway, not a model runtime, so model support must be confirmed through live `/v1/models` and `/v1/audio/speech` tests. `voice`, `language`, `instructions`, `ref_audio`, `ref_text` and `stream` are capability-negotiated: unsupported fields are rejected explicitly rather than silently dropped. See [TTS documentation](docs/TTS.md) and [V13 acceptance report](docs/TTS_V13_ACCEPTANCE.md).
 
 ### Images, PDF and shared OCR
 
@@ -103,6 +103,10 @@ Available strategies are OCR API only, OCR API with AI fallback and OCR API plus
 
 TransStack has a companion browser extension. Download it from {{STORE_NAME}}: {{STORE_URL}}.
 
+Use the extension without signing in. Authorize a device on the server edition for optional vocabulary and personal settings sync. Select website models separately.
+
+[V14 ADR](docs/V14_ARCHITECTURE.md) · [Sync](docs/V14_SYNC_PROTOCOL.md) · [Migration](docs/V14_MIGRATION.md) · [Tests](docs/V14_ACCEPTANCE.md)
+
 ### Local preview
 
 With Node.js 24:
@@ -119,8 +123,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.2`
-- Static: `ghcr.io/atomic994/transstack-local:0.9.2`
+- Server: `ghcr.io/atomic994/transstack:0.9.3`
+- Static: `ghcr.io/atomic994/transstack-local:0.9.3`
 
 ### Static edition
 
@@ -151,7 +155,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.2` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.3` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 
@@ -163,7 +167,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Open `http://localhost:8687`, sign in with `ADMIN_USERNAME`, and change the password. To set an initial password, use `compose.admin-password.yml`; the [deployment guide](docs/DEPLOYMENT.md#docker-compose-与-sqlite) also covers the Docker CLI and reverse proxies.
 
-Use HTTPS for public or LAN access and match `PUBLIC_ORIGIN` to the browser URL. For upgrades, back up SQLite and the master key, keep the existing project name, volume and master key, update the version, then run `docker compose pull && docker compose up -d --wait`. SQLite migrations `0010`–`0021` run on startup; `0021_tts.sql` adds Connected TTS services, usage and quota tables. Back up SQLite and the master key before upgrading and apply remote Cloudflare migrations first; see the [deployment guide](docs/DEPLOYMENT.md).
+Use HTTPS for public or LAN access and match `PUBLIC_ORIGIN` to the browser URL. For upgrades, back up SQLite and the master key, keep the existing project name, volume and master key, update the version, then run `docker compose pull && docker compose up -d --wait`. SQLite migrations `0010`–`0022` run on startup; `0021_tts.sql` adds server TTS services, usage and quota tables. Back up SQLite and the master key before upgrading and apply remote Cloudflare migrations first; see the [deployment guide](docs/DEPLOYMENT.md).
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Static)

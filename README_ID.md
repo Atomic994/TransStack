@@ -95,6 +95,8 @@ Strategi yang tersedia adalah hanya API OCR, API OCR dengan cadangan AI, dan API
 
 TransStack memiliki ekstensi browser pendamping. Unduh dari {{STORE_NAME}}: {{STORE_URL}}.
 
+Ekstensi dapat digunakan tanpa masuk. Izinkan perangkat di server untuk menyinkronkan kosakata dan preferensi.
+
 ### Pratinjau lokal
 
 Dengan Node.js 24:
@@ -112,8 +114,8 @@ Buka `http://localhost:8687/login` dengan `admin` / `password`. Pratinjau menggu
 
 Image mendukung Linux `amd64` dan `arm64` pada port `8687`. Rilis memperbarui tag versi dan `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.2`
-- Statis: `ghcr.io/atomic994/transstack-local:0.9.2`
+- Server: `ghcr.io/atomic994/transstack:0.9.3`
+- Statis: `ghcr.io/atomic994/transstack-local:0.9.3`
 
 ### Edisi statis
 
@@ -144,7 +146,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.9.2` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
+Nilai `.env` penting: `TRANSSTACK_VERSION=latest` (`0.9.3` untuk mematok versi), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME`, dan `ALLOWED_PRIVATE_UPSTREAMS` opsional.
 
 Jalankan layanan dan baca kata sandi administrator sementara yang dibuat:
 
@@ -156,7 +158,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Buka `http://localhost:8687`, masuk dengan `ADMIN_USERNAME`, lalu ubah kata sandi. Untuk menetapkan kata sandi awal, gunakan `compose.admin-password.yml`; [panduan penerapan](docs/DEPLOYMENT.md#docker-compose-与-sqlite) juga membahas Docker CLI dan proksi terbalik.
 
-Gunakan HTTPS untuk akses publik atau LAN dan samakan `PUBLIC_ORIGIN` dengan URL browser. Saat meningkatkan versi, cadangkan SQLite dan kunci utama, pertahankan nama proyek, volume, dan kunci utama, perbarui versi, lalu jalankan `docker compose pull && docker compose up -d --wait`. Migrasi SQLite `0010`–`0021` berjalan saat mulai.
+Gunakan HTTPS untuk akses publik atau LAN dan samakan `PUBLIC_ORIGIN` dengan URL browser. Saat meningkatkan versi, cadangkan SQLite dan kunci utama, pertahankan nama proyek, volume, dan kunci utama, perbarui versi, lalu jalankan `docker compose pull && docker compose up -d --wait`. Migrasi SQLite `0010`–`0022` berjalan saat mulai.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Statis)

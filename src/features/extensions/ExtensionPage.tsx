@@ -8,7 +8,7 @@ import { useSession } from "@/features/auth/session";
 import { api, humanError } from "@/lib/api";
 import { copyText } from "@/lib/copyText";
 
-type Devices = { enabled: boolean; devices: { id: string; createdAt: number; expiresAt: number }[] };
+type Devices = { enabled: boolean; devices: { id: string; createdAt: number; expiresAt: number; configSync?: number; lastSync?: number }[] };
 const endpoint = "/extension-devices";
 
 function pairingId(hash: string) {
@@ -50,7 +50,7 @@ export default function ExtensionPage() {
     setError("");
     try {
       await api(`${endpoint}/${path}`, { method });
-      if (method === "POST") setApproved(pair);
+      if (method === "POST" && path.startsWith("pairings/")) setApproved(pair);
       retry(value => value + 1);
     } catch (failure) { setError(humanError(failure, chinese)); }
     finally { setBusy(false); }
@@ -179,6 +179,15 @@ export default function ExtensionPage() {
             <div>
               <strong>{device.id.slice(0, 8).toUpperCase()}</strong>
               <span className="muted">{l("到期", "Expires")} · {date(device.expiresAt)}</span>
+            </div>
+            <div className="form-stack">
+              <span>{l("个人同步 · 提示词、术语、语言、功能绑定与公开服务描述", "Personal sync · prompts, terms, languages, bindings and public provider descriptions")}</span>
+              <small>{device.lastSync ? date(device.lastSync) : l("尚未同步", "Never synced")}</small>
+              <small>{l("在扩展的账号与同步页处理冲突。撤销设备会同时停止生词同步和服务器调用。",
+                "Resolve conflicts in extension sync settings. Revoking the device also stops vocabulary sync and server requests.")}</small>
+              <button type="button" disabled={busy} onClick={() => void change(`${device.id}/config`, device.configSync ? "DELETE" : "POST")}>
+                {device.configSync ? l("关闭配置同步", "Disable config sync") : l("允许配置同步", "Allow config sync")}
+              </button>
             </div>
             <button type="button" disabled={busy} onClick={() => void change(device.id, "DELETE")}>{l("撤销", "Revoke")}</button>
           </div>)}

@@ -95,6 +95,8 @@ Verfügbare Strategien sind nur OCR-API, OCR-API mit KI-Fallback und OCR-API mit
 
 TransStack hat eine begleitende Browsererweiterung. Laden Sie sie von {{STORE_NAME}} herunter: {{STORE_URL}}.
 
+Die Erweiterung funktioniert ohne Anmeldung. Nach der Gerätefreigabe auf dem Server können Sie Wortschatz und Einstellungen synchronisieren.
+
 ### Lokale Vorschau
 
 Mit Node.js 24:
@@ -112,8 +114,8 @@ npm run preview:local
 
 Die Images unterstützen Linux `amd64` und `arm64` auf Port `8687`. Releases aktualisieren das Versionstag und `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.2`
-- Statisch: `ghcr.io/atomic994/transstack-local:0.9.2`
+- Server: `ghcr.io/atomic994/transstack:0.9.3`
+- Statisch: `ghcr.io/atomic994/transstack-local:0.9.3`
 
 ### Statische Edition
 
@@ -144,7 +146,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Wichtige `.env`-Werte: `TRANSSTACK_VERSION=latest` (`0.9.2` zum Festlegen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` und optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Wichtige `.env`-Werte: `TRANSSTACK_VERSION=latest` (`0.9.3` zum Festlegen), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` und optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Starten Sie den Dienst und lesen Sie das erzeugte temporäre Administratorkennwort:
 
@@ -156,7 +158,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 Öffnen Sie `http://localhost:8687`, melden Sie sich mit `ADMIN_USERNAME` an und ändern Sie das Passwort. Für ein Anfangspasswort verwenden Sie `compose.admin-password.yml`; das [Bereitstellungshandbuch](docs/DEPLOYMENT.md#docker-compose-与-sqlite) behandelt auch Docker CLI und Reverse-Proxys.
 
-Verwenden Sie HTTPS für öffentlichen oder LAN-Zugriff und stimmen Sie `PUBLIC_ORIGIN` mit der Browser-URL ab. Für Upgrades sichern Sie SQLite und den Hauptschlüssel, behalten Projektname, Volume und Hauptschlüssel, aktualisieren die Version und führen `docker compose pull && docker compose up -d --wait` aus. SQLite-Migrationen `0010`–`0021` laufen beim Start.
+Verwenden Sie HTTPS für öffentlichen oder LAN-Zugriff und stimmen Sie `PUBLIC_ORIGIN` mit der Browser-URL ab. Für Upgrades sichern Sie SQLite und den Hauptschlüssel, behalten Projektname, Volume und Hauptschlüssel, aktualisieren die Version und führen `docker compose pull && docker compose up -d --wait` aus. SQLite-Migrationen `0010`–`0022` laufen beim Start.
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages (Statisch)

@@ -1,3 +1,4 @@
+import { configSync } from "./personal-sync.ts";
 import { Hono } from "hono";
 import { z } from "zod";
 import { limit } from "./auth.ts";
@@ -88,6 +89,16 @@ async function configurationPayload(c: Ctx, user: User) {
 }
 
 export const extension = new Hono<App>();
+extension.get("/sync/capabilities", async c => {
+  const device = await currentDevice(c);
+  const grant = await first(c.env.db, "SELECT device FROM sync_grants WHERE device=?", device.device_id);
+  return c.json({ schemaVersion: 1, categories: ["action","term","binding","language","provider"], config: Boolean(grant), vocabulary: true });
+});
+extension.on(["GET","POST"], "/sync/config", async c => {
+  const device = await currentDevice(c);
+  await limit(c, [[`config-sync:${device.device_id}`, 120]]);
+  return configSync(c, device.id, device.device_id);
+});
 extension.get("/status", async c => c.json({
   version: 1, origin: c.env.origin, enabled: (await settings(c.env.db)).extensionEnabled, guideExample: true,
   schemaVersion: EXTENSION_SCHEMA_VERSION,
@@ -421,12 +432,14 @@ async function upsertVocabularyItem(c: Ctx, userId: string, item: z.output<typeo
       source_url: item.sourceUrl !== undefined ? item.sourceUrl : existing.source_url,
       origin: item.origin ?? existing.origin ?? "extension",
     };
-    await db.run(`UPDATE vocabulary SET word=?,word_normalized=?,source_lang=?,meaning_lang=?,definition=?,translation=?,
+    const updated = await db.run(`UPDATE vocabulary SET word=?,word_normalized=?,source_lang=?,meaning_lang=?,definition=?,translation=?,
       examples=?,context=?,tags=?,source_site=?,source_url=?,origin=?,revision=?,deleted_at=NULL,updated_at=?
-      WHERE id=? AND user_id=?`,
+      WHERE id=? AND user_id=? AND revision=?`,
     next.word, normalized, sourceLanguage, next.meaning_lang, next.definition, next.translation, next.examples,
-    next.context, next.tags, next.source_site, next.source_url, next.origin, nextRevision, now, existing.id, userId);
+    next.context, next.tags, next.source_site, next.source_url, next.origin, nextRevision, now, existing.id, userId, existing.revision);
     const row = await vocabularyRow(c, userId, existing.id);
+    if (!updated) return { status:"conflict", conflict:{ id:existing.id,operation:"upsert",reason:"revision_conflict",
+      local:item,server:row ? publicVocabularyRow(row) : null } };
     if (item.idempotencyKey) await recordMutation(c, userId, item.idempotencyKey, existing.id, "upsert", nextRevision, now);
     return { status: "updated", record: row ? publicVocabularyRow(row) : null };
   }
@@ -473,8 +486,13 @@ async function deleteVocabularyItem(c: Ctx, userId: string, itemId: string,
     return { status: "deleted" as const, record: publicVocabularyRow(existing) };
   }
   const revision = (existing.revision ?? 1) + 1;
-  await c.env.db.run("UPDATE vocabulary SET deleted_at=?,updated_at=?,revision=? WHERE id=? AND user_id=?",
-    now, now, revision, itemId, userId);
+  const removed = await c.env.db.run("UPDATE vocabulary SET deleted_at=?,updated_at=?,revision=? WHERE id=? AND user_id=? AND revision=?",
+    now, now, revision, itemId, userId, existing.revision);
+  if (!removed) {
+    const latest = await vocabularyRow(c,userId,itemId);
+    return { status:"conflict" as const,conflict:{ id:itemId,operation:"delete",reason:"revision_conflict",
+      local:{id:itemId,operation:"delete",baseRevision:options.baseRevision},server:latest ? publicVocabularyRow(latest) : null } };
+  }
   if (options.idempotencyKey) await recordMutation(c, userId, options.idempotencyKey, itemId, "delete", revision, now);
   const row = await vocabularyRow(c, userId, itemId);
   return { status: "deleted" as const, record: row ? publicVocabularyRow(row) : null };
@@ -692,8 +710,9 @@ extension.post("/vocabulary", async c => {
 export const extensionDevices = new Hono<App>();
 extensionDevices.get("/", async c => c.json({
   enabled: (await settings(c.env.db)).extensionEnabled,
-  devices: await c.env.db.all<{ id: string; createdAt: number; expiresAt: number }>(`SELECT id,created_at AS createdAt,expires_at AS expiresAt
-    FROM extension_devices WHERE user_id=? AND origin=? AND expires_at>? ORDER BY created_at DESC`,
+  devices: await c.env.db.all<{ id: string; createdAt: number; expiresAt: number }>(`SELECT id,created_at AS createdAt,expires_at AS expiresAt,
+    g.device IS NOT NULL AS configSync,g.last_sync AS lastSync
+    FROM extension_devices LEFT JOIN sync_grants g ON g.device=id WHERE user_id=? AND origin=? AND expires_at>? ORDER BY created_at DESC`,
   c.get("user").id, c.env.origin, Date.now()),
 }));
 extensionDevices.get("/pairings/:id", async c => {
@@ -720,5 +739,14 @@ extensionDevices.delete("/:id", async c => {
   const userId = c.get("user").id;
   await c.env.db.batch([["DELETE FROM extension_devices WHERE id=? AND user_id=?", deviceId, userId],
     [`INSERT INTO audit SELECT ?,?,'extension_revoked',?,? WHERE changes()=1`, crypto.randomUUID(), userId, deviceId, Date.now()]]);
+  return c.body(null, 204);
+});
+
+extensionDevices.on(["POST","DELETE"], "/:id/config", async c => {
+  const device = validPair(c);
+  const owner = c.get("user").id;
+  const query = "SELECT id FROM extension_devices WHERE id=? AND user_id=? AND origin=? AND expires_at>?";
+  await c.env.db.run(c.req.method === "POST" ? "INSERT OR IGNORE INTO sync_grants(device) " + query :
+    "DELETE FROM sync_grants WHERE device IN (" + query + ")", device, owner, c.env.origin, Date.now());
   return c.body(null, 204);
 });

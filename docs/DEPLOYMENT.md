@@ -388,3 +388,8 @@ CI 执行 lint、构建、单元测试、双运行时集成、Wrangler 本地迁
 `npm run build` 后运行 `npm run preview:local` 在 `http://localhost:8687/login` 预览生产构建，使用隔离的内存数据库和模拟模型。若与 Docker 同时运行，可用 `TRANSLATOR_PREVIEW_PORT` 为预览指定其他端口。手机局域网调试时，在启动前把 `TRANSLATOR_PREVIEW_LAN_IP` 设为电脑当前活动网卡的私有 IPv4 地址；Windows 上如防火墙提示请允许专用网络访问，或由管理员放行对应端口的入站 TCP。该预览使用固定测试密码，只应在可信局域网临时开启，调试完停止服务。详见[本地调试站](../README.md#本地调试站)。
 
 新增浏览器依赖的许可证随构建输出（`dist/assets/licenses`）。Tesseract.js、Tesseract.js Core 与 PDF.js 使用 Apache-2.0，KaTeX 使用 MIT，zip.js 使用 BSD-3-Clause。OCR 语言包的 npm 元数据标注 MIT，语言模型及其上游条款见 [Tesseract.js 训练数据](https://github.com/naptha/tessdata/blob/gh-pages/LICENSE) 和 [Tesseract OCR 训练数据](https://github.com/tesseract-ocr/tessdata_best/blob/main/LICENSE)。PDF 字符映射的 Adobe 版权文本位于 `dist/assets/pdf-v6/cmaps/LICENSE`。
+
+
+## V14 可选个人同步
+
+网站 0.9.3 新增 0022_personal_sync.sql。请在升级应用前先备份数据库并在隔离环境验证迁移和旧接口。已配对设备需逐台开通配置权限。详见[迁移和回滚](V14_MIGRATION.md)。

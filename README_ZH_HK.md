@@ -95,6 +95,8 @@ Cloudflare Pages 只適用於靜態版，沒有後端。需要登入、邀請碼
 
 本專案另有一個配套瀏覽器擴充功能。請提前前往 {{STORE_NAME}} 下載：{{STORE_URL}}。
 
+擴充功能毋須登入。伺服器版可授權裝置，選擇同步生詞與個人設定。
+
 ### 本機預覽
 
 使用 Node.js 24：
@@ -112,8 +114,8 @@ npm run preview:local
 
 映像檔支援 Linux `amd64` 及 `arm64`，連接埠為 `8687`。發行版本會更新版本標籤及 `latest`：
 
-- 伺服器版：`ghcr.io/atomic994/transstack:0.9.2`
-- 靜態版：`ghcr.io/atomic994/transstack-local:0.9.2`
+- 伺服器版：`ghcr.io/atomic994/transstack:0.9.3`
+- 靜態版：`ghcr.io/atomic994/transstack-local:0.9.3`
 
 ### 靜態版
 
@@ -144,7 +146,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.9.2`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
+主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.9.3`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
 
 啟動服務並讀取產生的暫時管理員密碼：
 
@@ -156,7 +158,7 @@ docker compose exec transstack npm --silent run admin:initial-password
 
 開啟 `http://localhost:8687`，以 `ADMIN_USERNAME` 登入後更改密碼。如要指定初始密碼，請使用 `compose.admin-password.yml`；[部署指南](docs/DEPLOYMENT.md#docker-compose-与-sqlite) 亦說明 Docker CLI 與反向代理的設定。
 
-公開或區內網絡存取請使用 HTTPS，並讓 `PUBLIC_ORIGIN` 與瀏覽器網址一致。升級前請備份 SQLite 與主密鑰，保留原本的項目名稱、資料磁碟區與主密鑰，更新版本後執行 `docker compose pull && docker compose up -d --wait`。SQLite 遷移 `0010`–`0021` 會在啟動時執行。
+公開或區內網絡存取請使用 HTTPS，並讓 `PUBLIC_ORIGIN` 與瀏覽器網址一致。升級前請備份 SQLite 與主密鑰，保留原本的項目名稱、資料磁碟區與主密鑰，更新版本後執行 `docker compose pull && docker compose up -d --wait`。SQLite 遷移 `0010`–`0022` 會在啟動時執行。
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages（靜態版）

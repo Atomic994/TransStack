@@ -58,6 +58,29 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   assert.equal(responses.filter(response => response.ok).length, 1);
   const device = await responses.find(response => response.ok)!.json();
   const bearer = { Authorization: `Bearer ${device.token}`, Origin: "chrome-extension://fixture" };
+  const syncPath = prefix + "/sync/config";
+  const grant = `/extension-devices/${device.deviceId}/config`;
+  assert.equal((await call(syncPath,"GET",undefined,bearer)).status,403);
+  assert.equal((await call(grant,"POST",undefined,website)).status,204);
+  const item = { mutationId:crypto.randomUUID(),id:crypto.randomUUID(),kind:"action",baseRevision:0,deleted:false,
+    payload:{ name:"Example",instruction:"Read this",order:0,pinned:false,format:"text" } };
+  const sync = (change:unknown) => call(syncPath,"POST",{schemaVersion:1,cursor:0,categories:["action","term"],changes:[change]},bearer);
+  assert.equal((await sync({...item,payload:{...item.payload,apiKey:"synthetic-canary"}})).status,400);
+  const pushed = await (await sync(item)).json();
+  assert.equal(pushed.records.length,1);
+  assert.deepEqual((await (await sync(item)).json()).acknowledgements,pushed.acknowledgements);
+  assert.equal((await (await sync({...item,mutationId:crypto.randomUUID()})).json()).conflicts.length,1);
+  await db.run("UPDATE actions SET instruction='From web' WHERE id=?",item.id);
+  const pulled = await (await call(syncPath+"?cursor="+pushed.nextCursor,"GET",undefined,bearer)).json();
+  assert.equal(pulled.records[0].payload.instruction,"From web");
+  const removed = await (await sync({id:item.id,mutationId:crypto.randomUUID(),kind:"action",baseRevision:pulled.nextCursor,deleted:true})).json();
+  assert.equal(removed.records[0].deleted,true);
+  const glossary = await (await sync({...item,id:crypto.randomUUID(),mutationId:crypto.randomUUID(),kind:"term",
+    payload:{sourceLanguage:"en",targetLanguage:"zh-CN",sourceTerm:"lamp",targetTerm:"灯",caseSensitive:false}})).json();
+  assert.equal(glossary.records[1].payload.targetTerm,"灯");
+  assert.equal((await call(grant,"DELETE",undefined,website)).status,204);
+  assert.equal((await call(syncPath,"GET",undefined,bearer)).status,403);
+
   assert.equal((await call(prefix + "/models", "GET", undefined, website)).status, 401);
   const catalog = await (await call(prefix + "/models", "GET", undefined, bearer)).json();
   assert.equal(catalog.target, "zh-CN");

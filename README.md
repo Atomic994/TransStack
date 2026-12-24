@@ -74,7 +74,7 @@ Cloudflare Pages 只用于静态版站点，没有后端。需要登录、邀请
 
 朗读使用与翻译、语音输入相互独立的 TTS Provider，并保留零配置的浏览器 SpeechSynthesis 兜底。网页与浏览器扩展现已支持选区、段落、文章、词典卡片、独立翻译窗口和弹窗朗读，以及播放、暂停、继续、停止、取消、重播、分段队列、当前句高亮与本地音频缓存；所有朗读均由用户点击触发，不会自动朗读、录音或上传网页内容。
 
-Standalone 可直连 oMLX/mlx-audio、Kokoro、Qwen3-TTS、OpenAI-compatible `/v1/audio/speech`、New API 网关及原生云端接口；Connected 由管理员在服务器配置 TTS Provider，密钥仅以加密形式保存在服务端，并记录字符 usage、每日请求/字符配额和设备隔离信息。New API 只作为网关使用，不代表模型运行时；模型支持以实际 `/v1/models` 与 `/v1/audio/speech` 测试为准。`voice`、`language`、`instructions`、`ref_audio`、`ref_text` 与 `stream` 均按声明能力协商，不支持的字段会明确拒绝而不是静默丢弃。完整说明见 [TTS 文档](docs/TTS.md)，真实验收边界见 [V13 验收报告](docs/TTS_V13_ACCEPTANCE.md)。
+自建语音服务可直连 oMLX/mlx-audio、Kokoro、Qwen3-TTS、OpenAI-compatible `/v1/audio/speech`、New API 网关及原生云端接口。网站语音由管理员在服务器配置 TTS Provider，密钥仅以加密形式保存在服务端，并记录字符 usage、每日请求/字符配额和设备隔离信息。New API 只作为网关使用，不代表模型运行时；模型支持以实际 `/v1/models` 与 `/v1/audio/speech` 测试为准。`voice`、`language`、`instructions`、`ref_audio`、`ref_text` 与 `stream` 均按声明能力协商，不支持的字段会明确拒绝而不是静默丢弃。完整说明见 [TTS 文档](docs/TTS.md)，真实验收边界见 [V13 验收报告](docs/TTS_V13_ACCEPTANCE.md)。
 
 ### 图片、PDF 与统一 OCR
 
@@ -104,6 +104,10 @@ Standalone 可直连 oMLX/mlx-audio、Kokoro、Qwen3-TTS、OpenAI-compatible `/v
 
 本项目另有一个配套浏览器插件。请提前前往 {{STORE_NAME}} 下载该插件：{{STORE_URL}}。
 
+浏览器扩展无需登录。使用服务器版账号授权设备后，可分别开启生词和个人配置同步。网站模型需单独选择。
+
+[V14 ADR](docs/V14_ARCHITECTURE.md) · [Sync](docs/V14_SYNC_PROTOCOL.md) · [Migration](docs/V14_MIGRATION.md) · [Tests](docs/V14_ACCEPTANCE.md)
+
 ### 本地预览
 
 使用 Node.js 24：
@@ -129,8 +133,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.9.2`
-- 静态版：`ghcr.io/atomic994/transstack-local:0.9.2`
+- 服务器版：`ghcr.io/atomic994/transstack:0.9.3`
+- 静态版：`ghcr.io/atomic994/transstack-local:0.9.3`
 
 ### 静态版
 
@@ -175,7 +179,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.2` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.3` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |
@@ -206,7 +210,7 @@ docker run -d --name transstack --restart unless-stopped \
 docker exec transstack npm --silent run admin:initial-password
 ```
 
-公网或局域网访问应配置 HTTPS，并把 `PUBLIC_ORIGIN` 改成实际访问地址。升级前备份 SQLite 和主密钥，沿用原 Compose 项目名、数据卷和主密钥，更新版本后执行 `docker compose pull && docker compose up -d --wait`。本版包含 `0010`–`0021` 数据库迁移，启动时自动应用；`0021_tts.sql` 增加 Connected TTS 服务、usage 与配额表，升级前请备份 SQLite 与主密钥，Cloudflare 先执行远程迁移，详见[部署手册](docs/DEPLOYMENT.md)。
+公网或局域网访问应配置 HTTPS，并把 `PUBLIC_ORIGIN` 改成实际访问地址。升级前备份 SQLite 和主密钥，沿用原 Compose 项目名、数据卷和主密钥，更新版本后执行 `docker compose pull && docker compose up -d --wait`。本版包含 `0010`–`0022` 数据库迁移，启动时自动应用；`0021_tts.sql` 增加网站 TTS 服务、usage 与配额表，升级前请备份 SQLite 与主密钥，Cloudflare 先执行远程迁移，详见[部署手册](docs/DEPLOYMENT.md)。
 
 <a id="cloudflare-pages"></a>
 ## Cloudflare Pages（静态版）
