@@ -114,8 +114,8 @@ npm run preview:local
 
 イメージは Linux `amd64` と `arm64`、ポート `8687` に対応しています。リリースでバージョンタグと `latest` が更新されます。
 
-- サーバー版: `ghcr.io/atomic994/transstack:0.9.3`
-- 静的版: `ghcr.io/atomic994/transstack-local:0.9.3`
+- サーバー版: `ghcr.io/atomic994/transstack:0.9.5`
+- 静的版: `ghcr.io/atomic994/transstack-local:0.9.5`
 
 ### 静的版
 
@@ -146,7 +146,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-主な `.env` の値は `TRANSSTACK_VERSION=latest`（固定する場合は `0.9.3`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`、任意の `ALLOWED_PRIVATE_UPSTREAMS` です。
+主な `.env` の値は `TRANSSTACK_VERSION=latest`（固定する場合は `0.9.5`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`、任意の `ALLOWED_PRIVATE_UPSTREAMS` です。
 
 サービスを起動し、生成された一時管理者パスワードを確認します。
 

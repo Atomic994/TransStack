@@ -37,6 +37,9 @@ README 提供 16 种语言版本，可在页首语言栏切换。
 
 ## 部署方式
 
+**0.9.5 · 浏览器扩展登录**  在扩展的「账号与同步」填写本站 HTTPS 根地址。自部署时请启用扩展授权，并将 `PUBLIC_ORIGIN` 设为相同地址。在网站完成登录后，扩展会自动完成设备授权，无需手动输入配对码。
+
+
 | 项目形态 | 平台 | 后端 | 说明 |
 | --- | --- | --- | --- |
 | 静态版 | Cloudflare Pages | 无 | `npm run build:local` 后发布 `dist-local/`；免登录，资料保存在浏览器 |
@@ -133,8 +136,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.9.3`
-- 静态版：`ghcr.io/atomic994/transstack-local:0.9.3`
+- 服务器版：`ghcr.io/atomic994/transstack:0.9.5`
+- 静态版：`ghcr.io/atomic994/transstack-local:0.9.5`
 
 ### 静态版
 
@@ -179,7 +182,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.3` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.5` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |

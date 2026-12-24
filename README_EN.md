@@ -37,6 +37,9 @@ This README is available in 16 languages; use the language bar at the top to swi
 
 ## Editions
 
+**0.9.5 · Extension sign-in**  Enable extension access and set `PUBLIC_ORIGIN` to the HTTPS origin entered in Account & sync. Signing in on the website completes device authorization without copying a code.
+
+
 | Feature | Static | Server |
 | --- | --- | --- |
 | Sign-in, invitations, admin and quotas | Not included; opens directly | Users, roles, invitations, models, quotas, IP-based login lockout and source IP logging |
@@ -123,8 +126,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.3`
-- Static: `ghcr.io/atomic994/transstack-local:0.9.3`
+- Server: `ghcr.io/atomic994/transstack:0.9.5`
+- Static: `ghcr.io/atomic994/transstack-local:0.9.5`
 
 ### Static edition
 
@@ -155,7 +158,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.3` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.5` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 
