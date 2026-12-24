@@ -182,6 +182,8 @@ export default function AppLayout() {
   const authPath = ["/login", "/register", "/reset-password"].includes(path);
   const extensionReturn = new URLSearchParams(search).get("extension") === "1" &&
     /^#pair=[\da-f-]{36}$/i.test(hash) ? `/extensions${hash}` : "/";
+  const extensionPair = extensionReturn === "/" ? null : hash.slice("#pair=".length);
+  const extensionReturnState = extensionPair ? { extensionPair } : undefined;
   const loginPath = (path === "/extensions" || extensionReturn !== "/") && /^#pair=[\da-f-]{36}$/i.test(hash)
     ? `/login?extension=1${hash}` : "/login";
   const adminPath = path === "/admin" || path.startsWith("/admin/");
@@ -211,7 +213,7 @@ export default function AppLayout() {
       setSession(undefined);
       setError(undefined);
       setRefresh(value => value + 1);
-      void navigate(extensionReturn, { replace: true });
+      void navigate(extensionReturn, { replace: true, state: extensionReturnState });
     }} />
   </AuthShell> : <Navigate to={loginPath} replace />;
   if (!session.prefs) return <AuthShell site={site} siteFailed={siteFailed} loadImage>
@@ -227,7 +229,7 @@ export default function AppLayout() {
       }
     }} />
   </AuthShell>;
-  if (authPath) return <Navigate to={extensionReturn} replace />;
+  if (authPath) return <Navigate to={extensionReturn} replace state={extensionReturnState} />;
 
   return <>
     {!settingsRoute && <WorkspaceHeader name={title} user={session.user} path={path} onLogout={() => void logout()} />}

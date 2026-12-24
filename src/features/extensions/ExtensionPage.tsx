@@ -17,11 +17,14 @@ function pairingId(hash: string) {
 
 export default function ExtensionPage() {
   const { i18n, t } = useTranslation();
-  const { hash } = useLocation();
+  const location = useLocation();
+  const { hash } = location;
   const { user } = useSession();
   const chinese = isChineseUi(i18n.language);
   const l = label;
   const pair = pairingId(hash);
+  const autoApprove = pair !== undefined &&
+    (location.state as { extensionPair?: string } | null)?.extensionPair === pair;
   const [devices, setDevices] = useState<Devices>();
   const [approval, setApproval] = useState<{ id: string; expiresAt: number }>();
   const [approved, setApproved] = useState<string>();
@@ -30,6 +33,7 @@ export default function ExtensionPage() {
   const [attempt, retry] = useState(0);
   const [originCopied, setOriginCopied] = useState(false);
   const copyTimer = useRef<number | undefined>(undefined);
+  const autoAttempted = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +59,20 @@ export default function ExtensionPage() {
     } catch (failure) { setError(humanError(failure, chinese)); }
     finally { setBusy(false); }
   }
+
+  useEffect(() => {
+    if (!pair || !autoApprove || approved === pair || !devices?.enabled || autoAttempted.current === pair) return;
+    autoAttempted.current = pair;
+    setBusy(true);
+    setError("");
+    api(`${endpoint}/pairings/${pair}`, { method: "POST" })
+      .then(() => {
+        setApproved(pair);
+        retry(value => value + 1);
+      })
+      .catch(cause => setError(humanError(cause, chinese)))
+      .finally(() => setBusy(false));
+  }, [approved, autoApprove, chinese, devices?.enabled, pair]);
 
   async function copyOrigin() {
     try {
@@ -92,14 +110,18 @@ export default function ExtensionPage() {
 
     {error && <p className="notice error" role="alert">{error}</p>}
     {pair && approved === pair && <p className="notice extension-pair-notice" role="status">
-      {l("已授权。回到扩展设置，完成配对。", "Approved. Return to the extension settings to finish pairing.")}
+      {l("授权已完成，可以关闭此页面。扩展会自动连接。", "Authorization is complete. You can close this page; the extension will connect automatically.")}
     </p>}
 
-    {pair && approved !== pair && approval?.id === pair && devices?.enabled && <div className="surface settings-card form-stack extension-approval-card">
+    {pair && autoApprove && approved !== pair && devices?.enabled && <p className="notice extension-pair-notice" role="status">
+      {l("已完成登录，正在为扩展授权…", "Signed in. Authorizing the extension now…")}
+    </p>}
+
+    {pair && !autoApprove && approved !== pair && approval?.id === pair && devices?.enabled && <div className="surface settings-card form-stack extension-approval-card">
       <h2><Puzzle size={17} aria-hidden="true" /> {l("确认授权", "Approve pairing")}</h2>
-      <p>{l("确认这组编号与你刚刚打开的扩展一致。扩展将以当前账号使用站点提供的公共模型。",
-        "Check that this code matches the extension you opened. The extension can use the site's public models with your current account.")}</p>
-      <p><strong>{pair.slice(0, 8).toUpperCase()}</strong> · {user.username} · {date(approval.expiresAt)}</p>
+      <p>{l("确认这是你刚刚从浏览器扩展打开的授权页面。扩展将连接当前 TransStack 账号。",
+        "Confirm this page was opened from the browser extension. The extension will connect to your current TransStack account.")}</p>
+      <p><strong>{user.username}</strong> · {date(approval.expiresAt)}</p>
       <div className="control-row">
         <button type="button" className="primary" disabled={busy} onClick={() => void change(`pairings/${pair}`, "POST")}>
           {l("授权配对", "Approve extension")}

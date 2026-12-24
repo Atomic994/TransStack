@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createHash, randomBytes } from "node:crypto";
 import { mockText, password } from "../fixtures.ts";
 import { browserAdminSession } from "../unsplash-fixture.ts";
 
@@ -276,6 +277,42 @@ test("extension page manages pairing and devices without duplicating text transl
     if (info.project.name === "chromium" && (width === 1440 || width === 390)) {
       await page.screenshot({ path: info.outputPath(`extension-page-${width}.png`), fullPage: true });
     }
+  }
+});
+
+test("browser extension login redirects through the site and authorizes without a code", async ({ page, playwright }, info) => {
+  const origin = "http://localhost:5270";
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const request = await playwright.request.newContext({ baseURL: origin });
+  try {
+    const started = await request.post("/api/extension/v1/pairings", { data: { challenge } });
+    expect(started.status()).toBe(201);
+    const pairing = await started.json() as { id: string };
+
+    await page.goto(`/login?extension=1#pair=${pairing.id}`);
+    await expect(page).toHaveURL(new RegExp(`/login\\?extension=1#pair=${pairing.id}$`));
+    await page.getByLabel("Username").fill("e2e-admin");
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/extensions#pair=${pairing.id}$`), { timeout: 25_000 });
+    await expect(page.getByText("Authorization is complete. You can close this page; the extension will connect automatically.", { exact: true }))
+      .toBeVisible({ timeout: 25_000 });
+    await expect(page.getByText(pairing.id.slice(0, 8), { exact: false })).toHaveCount(0);
+
+    const redeemed = await request.post(`/api/extension/v1/pairings/${pairing.id}/redeem`, { data: { verifier } });
+    expect(redeemed.status()).toBe(200);
+    const connected = await redeemed.json() as { token: string; deviceId: string };
+    expect(connected.token).toMatch(/^[\w-]{43}$/);
+    const revoked = await page.evaluate(async deviceId => {
+      const response = await fetch(`/api/extension-devices/${deviceId}`, { method: "DELETE" });
+      return response.status;
+    }, connected.deviceId);
+    expect(revoked).toBe(204);
+    if (info.project.name === "chromium") await page.screenshot({ path: info.outputPath("extension-login-complete.png"), fullPage: true });
+  } finally {
+    await request.dispose();
   }
 });
 
