@@ -58,6 +58,15 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   assert.equal(responses.filter(response => response.ok).length, 1);
   const device = await responses.find(response => response.ok)!.json();
   const bearer = { Authorization: `Bearer ${device.token}`, Origin: "chrome-extension://fixture" };
+  const extendPath = `/extension-devices/${device.deviceId}/extend`;
+  const extended = await call(extendPath, "POST", undefined, website);
+  assert.equal(extended.status, 200);
+  const extendedBody = await extended.json() as { expiresAt: number };
+  assert.ok(extendedBody.expiresAt >= device.expiresAt + 29 * 86_400_000);
+  device.expiresAt = extendedBody.expiresAt;
+  assert.equal((await call(`/extension-devices/${crypto.randomUUID()}/extend`, "POST", undefined, website)).status, 404);
+  const extendAudit = await db.all<{ event: string }>("SELECT event FROM audit WHERE event='extension_extended'");
+  assert.equal(extendAudit.length, 1);
   const syncPath = prefix + "/sync/config";
   const grant = `/extension-devices/${device.deviceId}/config`;
   assert.equal((await call(syncPath,"GET",undefined,bearer)).status,403);

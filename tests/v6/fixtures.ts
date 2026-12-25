@@ -45,6 +45,10 @@ if (import.meta.main) {
     response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     response.setHeader("Vary", "Origin");
     if (request.method === "OPTIONS") { response.writeHead(204).end(); return; }
+    if (request.url === "/redirect/v1/chat/completions") {
+      response.writeHead(307, { Location: localDemoOrigin + "/blocked" }).end();
+      return;
+    }
     if (request.url !== "/v1/chat/completions") { response.writeHead(404).end(); return; }
     if (request.headers.authorization !== `Bearer ${fixtureKey}`) { response.writeHead(401).end(); return; }
     let body = "";

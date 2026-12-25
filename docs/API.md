@@ -24,6 +24,7 @@
 | `/api/admin/trusted-origins/:id` | PATCH 修改或启停，DELETE 删除；仅自定义项可改，内置项只读 |
 | `/api/admin/settings`、`/api/admin/usage`、`/api/admin/audit` | GET 列表与统计，PATCH 站点设置 |
 | `/api/admin/login-attempts` | GET，最近 30 天的成功与失败登录记录（用户名、来源 IP、时间）；仅管理员可访问 |
+| `/api/extension-devices`、`/:id/extend`、`/:id/config` | GET 读取当前账号的活动扩展设备；POST `extend` 将本人同来源的活动设备顺延 30 天并记录审计；POST/DELETE `config` 授予或关闭该设备的配置同步权限；DELETE `/:id` 撤销设备。 |
 
 服务端 Session Cookie 为 HTTP-only、SameSite=Lax，HTTPS 时启用 Secure 并使用 `__Host-` 前缀。库内只保存会话和邀请码哈希。默认最长登录时长为 168 小时，连续无操作 24 小时后自动失效，任一到期都需重新登录。失败登录在统计窗口内达到阈值后会临时封禁来源 IP 和账号；成功/失败尝试记录用户名与来源 IP，保留 30 天后清理，不保存密码。注册在单个事务写入用户和核销记录，触发器校验最后一次使用。服务端按部署 origin 校验写请求。管理员接口校验当前角色。管理员查询接口不返回用户正文。
 

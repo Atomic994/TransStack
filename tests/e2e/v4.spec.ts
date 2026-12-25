@@ -306,8 +306,15 @@ test("replacing a photo during OCR prevents late results and keeps manual entry 
 test("rejects invalid photos and recognizes only the selected region of a pasted photo", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: baseURL! }]);
   await page.goto("/image");
-  const photo = await labelImage(page, "READ THIS LINE\nSKIP THIS LINE");
   const album = page.locator('input[type=file]:not([capture])');
+  // WebKit can cancel the initial preferences GET. Recover once via the session UI
+  // before generating the photo. Never retry an upload or OCR operation.
+  const retrySession = page.getByRole("alert").filter({ hasText: "The server is unavailable" })
+    .getByRole("button", { name: "Retry", exact: true });
+  await expect(album.or(retrySession).first()).toBeAttached({ timeout: 20_000 });
+  if (await retrySession.isVisible()) await retrySession.click();
+  await expect(album).toBeAttached({ timeout: 15_000 });
+  const photo = await labelImage(page, "READ THIS LINE\nSKIP THIS LINE");
   await album.setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
   await expect(page.getByRole("alert")).toContainText("Could not open this image");
 

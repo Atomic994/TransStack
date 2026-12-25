@@ -237,7 +237,9 @@ export async function translate(c: Ctx, input: z.output<typeof request>, extensi
               break;
             }
             output += event.text;
-            if (!extension) send("delta", { text: event.text });
+            if (!extension || (!extension.segments && c.req.header("X-TransStack-Stream") === "1")) {
+              send("delta", { text: event.text });
+            }
           } else if (event.type === "usage") {
             inputTokens = event.inputTokens ?? inputTokens;
             outputTokens = event.outputTokens ?? outputTokens;

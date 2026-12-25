@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Check, Copy, Languages, Monitor, Puzzle, ShieldCheck } from "lucide-react";
+import { Check, Clock, Copy, Languages, Monitor, Puzzle, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { isChineseUi, label } from "@/i18n/ui";
 import { HelpHint } from "@/components/common/HelpHint";
@@ -197,22 +197,47 @@ export default function ExtensionPage() {
             <span aria-hidden="true"><Monitor size={21} /></span>
             <p className="muted">{l("当前账号还没有配对设备。", "This account has no paired devices.")}</p>
           </div>}
-          {devices?.devices.map(device => <div className="extension-device-row" key={device.id}>
-            <div>
-              <strong>{device.id.slice(0, 8).toUpperCase()}</strong>
-              <span className="muted">{l("到期", "Expires")} · {date(device.expiresAt)}</span>
-            </div>
-            <div className="form-stack">
-              <span>{l("个人同步 · 提示词、术语、语言、功能绑定与公开服务描述", "Personal sync · prompts, terms, languages, bindings and public provider descriptions")}</span>
-              <small>{device.lastSync ? date(device.lastSync) : l("尚未同步", "Never synced")}</small>
-              <small>{l("在扩展的账号与同步页处理冲突。撤销设备会同时停止生词同步和服务器调用。",
-                "Resolve conflicts in extension sync settings. Revoking the device also stops vocabulary sync and server requests.")}</small>
-              <button type="button" disabled={busy} onClick={() => void change(`${device.id}/config`, device.configSync ? "DELETE" : "POST")}>
-                {device.configSync ? l("关闭配置同步", "Disable config sync") : l("允许配置同步", "Allow config sync")}
-              </button>
-            </div>
-            <button type="button" disabled={busy} onClick={() => void change(device.id, "DELETE")}>{l("撤销", "Revoke")}</button>
-          </div>)}
+          {devices?.devices.map(device => {
+            const deviceLabel = device.id.slice(0, 8).toUpperCase();
+            return <div className="extension-device-row" key={device.id}>
+              <div className="extension-device-top">
+                <div className="extension-device-identity">
+                  <strong className="extension-device-id">{deviceLabel}</strong>
+                  <span className="extension-device-state" data-enabled={Boolean(device.configSync)}>
+                    {device.configSync ? l("配置同步已开启", "Config sync on") : l("配置同步未开启", "Config sync off")}
+                  </span>
+                </div>
+                <span className="extension-device-expiry">
+                  <Clock size={14} aria-hidden="true" />
+                  {l("到期", "Expires")} · {date(device.expiresAt)}
+                </span>
+              </div>
+              <p className="extension-device-description">
+                {l("同步提示词、术语、语言、功能绑定与公开服务描述。", "Syncs prompts, terms, languages, bindings and public provider descriptions.")}
+              </p>
+              <div className="extension-device-meta">
+                <span><strong>{l("最近同步", "Last sync")}</strong> · {device.lastSync ? date(device.lastSync) : l("尚未同步", "Never synced")}</span>
+                <span>{l("冲突请在扩展的「账号与同步」中处理。撤销后会停止同步和服务器调用。",
+                  "Resolve conflicts in Account & sync. Revoking stops sync and server requests.")}</span>
+              </div>
+              <div className="extension-device-actions">
+                <button type="button" disabled={busy} onClick={() => void change(`${device.id}/config`, device.configSync ? "DELETE" : "POST")}>
+                  {device.configSync ? l("关闭配置同步", "Disable config sync") : l("允许配置同步", "Allow config sync")}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={l(`延长设备 ${deviceLabel} 的有效期 30 天`, `Extend device ${deviceLabel} by 30 days`)}
+                  onClick={() => void change(`${device.id}/extend`, "POST")}
+                >
+                  {l("延长 30 天", "Extend 30 days")}
+                </button>
+                <button type="button" className="danger extension-device-revoke" disabled={busy} onClick={() => void change(device.id, "DELETE")}>
+                  {l("撤销", "Revoke")}
+                </button>
+              </div>
+            </div>;
+          })}
         </article>
       </div>
     </section>

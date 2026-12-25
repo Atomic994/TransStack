@@ -112,6 +112,7 @@ test("Arabic empty textarea placeholders use RTL while user content keeps auto d
 });
 
 test("Arabic language indicator tracks the inline-start edge", async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => localStorage.setItem("i18nextLng", "ar"));
   await page.context().addCookies([{ name: "translator", value: browserAdminSession, url: baseURL! }]);
@@ -135,28 +136,27 @@ test("Arabic language indicator tracks the inline-start edge", async ({ page, ba
   });
   expect(Math.abs(origin.x - origin.width)).toBeLessThan(1);
 
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await aligned();
   const before = (await indicator.boundingBox())!;
-  const middle = await targetSide.evaluate(side => {
-    const line = side.querySelector<HTMLElement>(".language-indicator");
-    const triggerElement = side.querySelector<HTMLButtonElement>(".language-trigger");
-    if (!line || !triggerElement) return null;
-    const current = triggerElement.getAttribute("title");
-    const next = Array.from(side.querySelectorAll<HTMLButtonElement>(".language-shortcut"))
-      .find(button => button.getAttribute("title") !== current);
-    if (!next) return null;
-    next.click();
-    return new Promise<{ right: number; width: number; title: string | null } | null>(resolve => {
-      requestAnimationFrame(() => {
-        const animation = line.getAnimations()[0];
-        if (!animation) { resolve(null); return; }
+  const shortcut = targetSide.locator(".language-shortcut").first();
+  await expect(shortcut).toBeEnabled();
+  const title = await shortcut.getAttribute("title");
+  await shortcut.click();
+  const middle = await indicator.evaluate(async line => {
+    for (let frame = 0; frame < 10; frame++) {
+      const animation = line.getAnimations()[0];
+      if (animation) {
         animation.currentTime = Number(animation.effect?.getTiming().duration) / 2;
         const box = line.getBoundingClientRect();
-        resolve({ right: box.right, width: box.width, title: next.getAttribute("title") });
-      });
-    });
+        return { right: box.right, width: box.width };
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    return null;
   });
   expect(middle).not.toBeNull();
-  await expect(trigger).toHaveAttribute("title", middle!.title!);
+  await expect(trigger).toHaveAttribute("title", title!);
   await aligned();
   const after = (await indicator.boundingBox())!;
   const rightEdges = [before.x + before.width, after.x + after.width];

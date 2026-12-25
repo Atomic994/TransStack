@@ -15,7 +15,7 @@ import { cancelTts, extensionTtsCapabilities, extensionTtsCatalog, extensionTtsS
 const EXTENSION_SCHEMA_VERSION = 2;
 const extensionCapabilities = Object.freeze({
   manualTranslate: true, dictionary: true, dictionaryContext: true, analysis: true, saveVocabulary: true, glossary: true,
-  taskTypes: true, configuration: true, capabilities: true, configurationRefresh: true,
+  textDeltas: true, taskTypes: true, configuration: true, capabilities: true, configurationRefresh: true,
   vocabulary: true, vocabularySync: true, vocabularyBatch: true, vocabularyTags: true, quota: true,
   tts: true, ttsStreaming: true, ttsVoices: true,
 });
@@ -740,6 +740,21 @@ extensionDevices.delete("/:id", async c => {
   await c.env.db.batch([["DELETE FROM extension_devices WHERE id=? AND user_id=?", deviceId, userId],
     [`INSERT INTO audit SELECT ?,?,'extension_revoked',?,? WHERE changes()=1`, crypto.randomUUID(), userId, deviceId, Date.now()]]);
   return c.body(null, 204);
+});
+
+extensionDevices.post("/:id/extend", async c => {
+  const deviceId = validPair(c);
+  const userId = c.get("user").id;
+  await limit(c, [[`extension-extend:${userId}`, 60]]);
+  const now = Date.now();
+  const updated = await first<{ expiresAt: number }>(c.env.db, `UPDATE extension_devices
+    SET expires_at=MAX(expires_at,?) + ?
+    WHERE id=? AND user_id=? AND origin=? AND expires_at>?
+    RETURNING expires_at AS expiresAt`, now, deviceMs, deviceId, userId, c.env.origin, now);
+  if (!updated) throw new Fault(404, "device_unavailable");
+  const [auditSql, ...auditValues] = audit(userId, "extension_extended", deviceId);
+  await c.env.db.run(auditSql, ...auditValues);
+  return c.json(updated);
 });
 
 extensionDevices.on(["POST","DELETE"], "/:id/config", async c => {

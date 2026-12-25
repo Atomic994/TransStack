@@ -8,14 +8,15 @@ import { key, masterKey } from "./fixtures.ts";
 
 const image = { mimeType: "image/png" as const, base64: "aW1hZ2U=" };
 
-async function inspect(protocol: Protocol, base: string, response: object) {
+async function inspect(protocol: Protocol, base: string, response: object, streaming = false) {
   const providerId = crypto.randomUUID();
   const row: Resolved = {
     id: crypto.randomUUID(), provider_id: providerId, upstream_model: "vision-model", display_name: "Vision",
     max_input: 10000, max_output: 1000, protocol, base_url: base, timeout_ms: 5000,
     secret: await encryptSecret(masterKey, providerId, key),
-    capabilities: JSON.stringify({ streaming: false, systemInstruction: true, supportsUsage: true, vision: true, reasoningControl: false }),
+    capabilities: JSON.stringify({ streaming, systemInstruction: true, supportsUsage: true, vision: true, reasoningControl: false }),
   };
+  let calls = 0;
   let requestUrl = "";
   let requestHeaders = new Headers();
   let requestBody: {
@@ -31,6 +32,7 @@ async function inspect(protocol: Protocol, base: string, response: object) {
     masterKey,
     validateUpstream: (url: URL) => assert.match(url.protocol, /^https:/),
     upstream: async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls++;
       requestUrl = String(input);
       requestHeaders = new Headers(init?.headers);
       requestBody = JSON.parse(String(init?.body));
@@ -41,8 +43,17 @@ async function inspect(protocol: Protocol, base: string, response: object) {
   for await (const event of generate(runtime, row, "Transcribe only", "Read the page", new AbortController().signal, image)) {
     events.push(event);
   }
+  assert.equal(calls, 1);
   return { requestUrl, requestHeaders, requestBody, events };
 }
+
+test("a gateway returning JSON to a stream request does not cause another POST", async () => {
+  const result = await inspect("openai_completions", "https://api.openai.com", {
+    choices: [{ message: { content: "E27" }, finish_reason: "stop" }],
+  }, true);
+  assert.equal(Reflect.get(result.requestBody, "stream"), true);
+  assert.deepEqual(result.events[0], { type: "delta", text: "E27" });
+});
 
 test("vision OCR request and response adapters cover Responses, Anthropic and Gemini protocols", async () => {
   const responses = await inspect("openai_responses", "https://api.openai.com", {

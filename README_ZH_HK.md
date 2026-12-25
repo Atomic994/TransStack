@@ -114,8 +114,8 @@ npm run preview:local
 
 映像檔支援 Linux `amd64` 及 `arm64`，連接埠為 `8687`。發行版本會更新版本標籤及 `latest`：
 
-- 伺服器版：`ghcr.io/atomic994/transstack:0.9.5`
-- 靜態版：`ghcr.io/atomic994/transstack-local:0.9.5`
+- 伺服器版：`ghcr.io/atomic994/transstack:0.9.6`
+- 靜態版：`ghcr.io/atomic994/transstack-local:0.9.6`
 
 ### 靜態版
 
@@ -146,7 +146,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.9.5`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
+主要 `.env` 設定值：`TRANSSTACK_VERSION=latest`（固定版本時填 `0.9.6`）、`PUBLIC_ORIGIN`、`WEB_LISTEN` / `WEB_PORT`、`PROVIDER_MASTER_KEY_PATH`、`ADMIN_USERNAME`，以及選填的 `ALLOWED_PRIVATE_UPSTREAMS`。
 
 啟動服務並讀取產生的暫時管理員密碼：
 

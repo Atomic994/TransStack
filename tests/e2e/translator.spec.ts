@@ -278,6 +278,13 @@ test("extension page manages pairing and devices without duplicating text transl
       await page.screenshot({ path: info.outputPath(`extension-page-${width}.png`), fullPage: true });
     }
   }
+  await page.setViewportSize({ width: 1440, height: 860 });
+  const subtitle = page.locator(".extension-subtitle");
+  const subtitleLayout = await subtitle.evaluate(element => {
+    const style = getComputedStyle(element);
+    return { height: element.getBoundingClientRect().height, lineHeight: Number.parseFloat(style.lineHeight) };
+  });
+  expect(subtitleLayout.height).toBeLessThan(subtitleLayout.lineHeight * 1.6);
 });
 
 test("browser extension login redirects through the site and authorizes without a code", async ({ page, playwright }, info) => {
@@ -303,8 +310,26 @@ test("browser extension login redirects through the site and authorizes without 
 
     const redeemed = await request.post(`/api/extension/v1/pairings/${pairing.id}/redeem`, { data: { verifier } });
     expect(redeemed.status()).toBe(200);
-    const connected = await redeemed.json() as { token: string; deviceId: string };
+    const connected = await redeemed.json() as { token: string; deviceId: string; expiresAt: number };
     expect(connected.token).toMatch(/^[\w-]{43}$/);
+    await page.goto("/extensions");
+    const extend = page.getByRole("button", { name: /^Extend device [A-F0-9]{8} by 30 days$/ });
+    const revoke = page.getByRole("button", { name: "Revoke", exact: true });
+    await expect(extend).toBeVisible();
+    await expect(revoke).toBeVisible();
+    const revokeBox = await revoke.boundingBox();
+    expect(revokeBox!.width).toBeGreaterThan(56);
+    expect(revokeBox!.height).toBeLessThan(48);
+    const extensionResponse = page.waitForResponse(response =>
+      response.url().endsWith(`/api/extension-devices/${connected.deviceId}/extend`) && response.request().method() === "POST");
+    await extend.click();
+    expect((await extensionResponse).status()).toBe(200);
+    const reloaded = await page.evaluate(async deviceId => {
+      const response = await fetch("/api/extension-devices");
+      const body = await response.json() as { devices: Array<{ id: string; expiresAt: number }> };
+      return body.devices.find(device => device.id === deviceId);
+    }, connected.deviceId);
+    expect(reloaded!.expiresAt).toBeGreaterThanOrEqual(connected.expiresAt + 29 * 86_400_000);
     const revoked = await page.evaluate(async deviceId => {
       const response = await fetch(`/api/extension-devices/${deviceId}`, { method: "DELETE" });
       return response.status;

@@ -253,7 +253,7 @@ export async function* generate(rt: Runtime, row: Resolved, system: string, user
   image?: VisionImage): AsyncGenerator<ProviderEvent> {
   const config = publicModel(row).capabilities;
   const { base_url: base, protocol, upstream_model: model, max_output: max } = row;
-  const stream = config.streaming;
+  let stream = config.streaming;
   const content = config.systemInstruction ? user : `${system}\n\n<sourcedata>\n${user}\n</sourcedata>`;
   const dataUrl = image ? `data:${image.mimeType};base64,${image.base64}` : "";
   let url: URL;
@@ -287,9 +287,15 @@ export async function* generate(rt: Runtime, row: Resolved, system: string, user
       ...(config.systemInstruction ? { systemInstruction: { parts: [{ text: system }] } } : {}) };
   }
   const response = await checkedFetch(rt, url, await headers(rt, { ...row, id: row.provider_id }, stream), signal, body);
-  if (stream && !response.headers.get("Content-Type")?.includes("text/event-stream")) {
-    void response.body?.cancel().catch(() => {});
-    throw new Fault(502, "upstream_stream_expected");
+  // Some gateways accept stream=true but deliver a single JSON document.
+  // Decode that very response rather than sending another billable request.
+  const mediaType = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+  if (stream && mediaType !== "text/event-stream") {
+    if (mediaType === "application/json") stream = false;
+    else {
+      void response.body?.cancel().catch(() => {});
+      throw new Fault(502, "upstream_stream_expected");
+    }
   }
 
   let terminal: ProviderEvent | undefined;

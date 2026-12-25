@@ -8,6 +8,8 @@ import {
 } from "../../shared/personalData";
 
 export interface LocalModel {
+  mt?: import("../../shared/mt").MtProtocol;
+  region?: string;
   id: string;
   displayName: string;
   endpoint: string;
@@ -90,7 +92,7 @@ export async function localCatalog() {
   const rows = await personalDb.models.toArray();
   const models: PublicModel[] = rows.map(row => ({
     id: row.id, displayName: row.displayName, maxInput: 10_000, maxOutput: 4096,
-    capabilities: { streaming: true, systemInstruction: true, supportsUsage: false, vision: row.vision === true, reasoningControl: false },
+    capabilities: { streaming: !row.mt, systemInstruction: !row.mt, supportsUsage: false, vision: !row.mt && row.vision === true, reasoningControl: false },
   }));
   return { models, defaultId: models[0]?.id ?? null, defaultFallback: false,
     site: { maxInput: 10_000, autoTranslate: true }, quota: { requests: Infinity, chars: Infinity, concurrency: 3 } };

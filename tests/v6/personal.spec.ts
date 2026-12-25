@@ -296,3 +296,151 @@ test("server outages cannot switch an instance to browser storage", async ({ pag
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
+
+test("static MT sends only the selected text to Azure and omits a model ID", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("https://api.cognitive.microsofttranslator.com/**", async route => {
+    const req = route.request();
+    const headers = { "Access-Control-Allow-Origin": local, "Access-Control-Allow-Headers": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS" };
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    calls.push(req.url());
+    expect(req.headers()["ocp-apim-subscription-key"]).toBe(fixtureKey);
+    expect(req.headers()["ocp-apim-subscription-region"]).toBe("eastasia");
+    expect(req.postDataJSON()).toEqual([{ Text: "E27 light" }]);
+    await route.fulfill({ headers, json: [{ translations: [{ text: "E27 Lampe" }] }] });
+  });
+  await page.goto(local + "/settings?section=translation");
+  await page.getByLabel("Translation protocol").selectOption("azure_v3");
+  await expect(page.getByLabel("Upstream model ID")).toHaveCount(0);
+  await page.getByLabel("Model display name").fill("Azure fixture");
+  await page.getByLabel("Resource region").fill("eastasia");
+  await page.getByLabel("API key (current session)").fill(fixtureKey);
+  await page.getByRole("button", { name: "Save model" }).click();
+  await expect(page.getByText("Session key entered")).toBeVisible();
+  await page.getByRole("link", { name: "Close settings" }).click();
+  await selectTarget(page, "German");
+  await page.getByRole("textbox", { name: "Source text" }).fill("E27 light");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue("E27 Lampe");
+  expect(calls).toEqual(["https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=de"]);
+});
+
+const localMT = [
+  { protocol: "google_v2", origin: "https://translation.googleapis.com", path: "/language/translate/v2",
+    header: "x-goog-api-key", credentials: fixtureKey,
+    body: { q: ["E27 light"], target: "de", format: "text" },
+    reply: { data: { translations: [{ translatedText: "E27 Lampe" }] } } },
+  ...["free", "pro"].map(plan => ({
+    protocol: "deepl_" + plan, origin: plan === "free" ? "https://api-free.deepl.com" : "https://api.deepl.com",
+    path: "/v2/translate", header: "authorization", credentials: "DeepL-Auth-Key " + fixtureKey,
+    body: { text: ["E27 light"], target_lang: "DE" }, reply: { translations: [{ text: "E27 Lampe" }] },
+  })),
+];
+const cors = { "Access-Control-Allow-Origin": local, "Access-Control-Allow-Headers": "authorization,content-type,x-goog-api-key",
+  "Access-Control-Allow-Methods": "POST, OPTIONS" };
+
+async function setupInterceptedTranslation(page: Page, protocol: string, endpoint = "https://gateway.invalid/v1/chat/completions") {
+  await page.goto(local + "/settings?section=translation");
+  await page.getByLabel("Translation protocol").selectOption(protocol);
+  await page.getByLabel("Model display name").fill("Intercepted fixture");
+  if (!protocol) {
+    await page.getByLabel("Chat Completions URL").fill(endpoint);
+    await page.getByLabel("Upstream model ID").fill("demo");
+  }
+  await page.getByLabel("API key (current session)").fill(fixtureKey);
+  await page.getByRole("button", { name: "Save model" }).click();
+  await expect(page.getByText("Session key entered")).toBeVisible();
+  await page.getByRole("link", { name: "Close settings" }).click();
+  await selectTarget(page, "German");
+  // Wait for the language picker to commit and restore focus before editing in WebKit.
+  await expect(page.getByRole("button", { name: "Target language: German", exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search languages" })).toBeHidden();
+  const source = page.getByRole("textbox", { name: "Source text" });
+  await source.click();
+  await source.fill("E27 light");
+  await expect(source).toHaveValue("E27 light");
+}
+
+for (const mt of localMT) {
+  test("intercept " + mt.protocol + " text only, credentials scoped to selected host", async ({ page }) => {
+    const calls: string[] = [];
+    await page.route("https://**/*", async route => {
+      const request = route.request();
+      const url = request.url();
+      if (url !== mt.origin + mt.path) {
+        calls.push("unexpected host");
+        return route.abort();
+      }
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      calls.push(url);
+      const headers = await request.allHeaders();
+      expect(request.method()).toBe("POST");
+      expect(request.postDataJSON()).toEqual(mt.body);
+      expect(headers[mt.header]).toBe(mt.credentials);
+      expect(Object.keys(headers).filter(name => headers[name].includes(fixtureKey))).toEqual([mt.header]);
+      expect(headers.cookie).toBeUndefined();
+      expect(headers.referer).toBeUndefined();
+      await route.fulfill({ headers: cors, json: mt.reply });
+    });
+    await setupInterceptedTranslation(page, mt.protocol);
+    expect(calls).toEqual([]);
+    await page.getByRole("button", { name: "Translate", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue("E27 Lampe");
+    expect(calls).toEqual([mt.origin + mt.path]);
+    await page.reload();
+    await page.getByRole("textbox", { name: "Source text" }).fill("E27 light again");
+    await page.getByRole("button", { name: "Translate", exact: true }).click();
+    await expect(page.getByText(/needs an API key for this session/i).first()).toBeVisible();
+    expect(calls).toHaveLength(1);
+  });
+}
+
+for (const outcome of ["json", "sse", "abort", "redirect", "401", "403", "429", "503", "incomplete"]) {
+  test("intercept gateway " + outcome + " with no duplicate requests or key forwarding", async ({ page }) => {
+    const calls: string[] = [];
+    // WebKit cannot synthesize 307 via route.fulfill. Exercise real Fetch redirect handling.
+    const endpoint = outcome === "redirect" ? providerOrigin + "/redirect/v1/chat/completions"
+      : "https://gateway.invalid/v1/chat/completions";
+    page.on("request", request => {
+      if (request.url() === localDemoOrigin + "/blocked") calls.push("redirect followed");
+    });
+    await page.route(url => url.protocol === "https:" || url.href === endpoint, async route => {
+      const request = route.request();
+      if (request.url() !== endpoint) {
+        calls.push("unexpected host");
+        return route.abort();
+      }
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      calls.push(request.url());
+      expect(request.method()).toBe("POST");
+      expect(request.postDataJSON()).toMatchObject({ stream: true, model: "demo" });
+      expect(request.postData()).not.toContain(fixtureKey);
+      expect((await request.allHeaders()).authorization).toBe("Bearer " + fixtureKey);
+      if (outcome === "abort") return route.abort("failed");
+      if (outcome === "redirect") return route.continue();
+      if (outcome === "json") return route.fulfill({ headers: cors,
+        json: { choices: [{ message: { content: "E27 Lampe" }, finish_reason: "stop" }] } });
+      if (outcome === "sse" || outcome === "incomplete") {
+        const data = "data: " + JSON.stringify({ choices: [{ delta: { content: "E27 Lampe" } }] }) + "\n\n";
+        return route.fulfill({ headers: cors, contentType: "text/event-stream",
+          body: data + (outcome === "sse" ? "data: [DONE]\n\n" : "") });
+      }
+      return route.fulfill({ status: Number(outcome), headers: { ...cors, "Retry-After": "1" },
+        json: { error: { message: "must-not-render-" + fixtureKey } } });
+    });
+    await setupInterceptedTranslation(page, "", endpoint);
+    expect(calls).toEqual([]);
+    await page.getByRole("button", { name: "Translate", exact: true }).click();
+    if (["json", "sse"].includes(outcome)) {
+      await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue("E27 Lampe");
+    } else {
+      const error = ["401", "403"].includes(outcome) ? /rejected authentication/i
+        : ["429", "503"].includes(outcome) ? /model service rejected/i
+        : outcome === "incomplete" ? /connection closed unexpectedly/i : /could not connect to the provider/i;
+      await expect(page.getByText(error).first()).toBeVisible();
+    }
+    await expect(page.locator("body")).not.toContainText(fixtureKey);
+    expect(calls).toEqual([endpoint]);
+  });
+}

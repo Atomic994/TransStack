@@ -4,6 +4,7 @@ import { localDomains, localEndpoint, localPreferences, modelKeys, personalDb } 
 import { detectLanguage } from "../../../../shared/language";
 import { builtinActions, builtinPrompt } from "../../../../shared/learning";
 import { languageGuidance } from "../../../../shared/translationGuidance";
+import { mtRequest, mtResponse, mtOrigins, isMT } from "../../../../shared/mt.js";
 import { readSSE } from "../../../../shared/sse";
 import { normalizedTerm, portableHistory, type StoredHistory } from "../../../../shared/personalData";
 import {
@@ -87,8 +88,12 @@ export async function translateLocal(state: Result, signal: AbortSignal, publish
   const task = (privateAction?.instruction ?? builtinPrompt(builtin.id)).replace(/{{(text|sourceLanguage|targetLanguage)}}/g, (_, name: string) => variables[name]);
   const domain = localDomains.find(candidate => candidate.id === input.domainId)?.name ?? "General";
   let endpoint: string;
-  try { endpoint = localEndpoint(model.endpoint); } catch { throw new ApiError(400, "local_endpoint"); }
-  const lineLayout = input.preserveLineBreaks !== false && !privateAction && builtin.id === "builtin-translate" && !input.contextText && needsLineLayout(input.text)
+  const mt = model.mt;
+  if (mt && (!isMT(mt) || model.endpoint !== mtOrigins[mt])) throw new ApiError(400, "local_endpoint");
+  if (mt && (privateAction || input.actionId && input.actionId !== "builtin-translate" || input.contextText ||
+      input.domainId && input.domainId !== "general" || glossary.length)) throw new ApiError(400, "mt_capability");
+  try { endpoint = mt ? model.endpoint : localEndpoint(model.endpoint); } catch { throw new ApiError(400, "local_endpoint"); }
+  const lineLayout = !mt && input.preserveLineBreaks !== false && !privateAction && builtin.id === "builtin-translate" && !input.contextText && needsLineLayout(input.text)
     ? parseTextLayout(input.text) : null;
   const baseSystem = `${task}\nSource: ${source}. Target: ${target}. Domain: ${domain}.` +
     (guidance ? `\n${guidance}` : "") +
@@ -106,6 +111,21 @@ export async function translateLocal(state: Result, signal: AbortSignal, publish
   const combined = AbortSignal.any([signal, deadline]);
 
   async function stream(systemPrompt: string, userContent: string, streamSignal: AbortSignal, onDelta?: (text: string) => void) {
+    if (mt) {
+      let request;
+      try {
+        request = mtRequest({ protocol: mt, baseUrl: activeEndpoint, apiKey: key!, region: activeModel.region },
+          [userContent], input.sourceLanguage, input.targetLanguage);
+      } catch { throw new ApiError(400, "mt_language"); }
+      const response = await fetch(request.url, { method: "POST", headers: request.headers, body: request.body,
+        signal: streamSignal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store" });
+      if (!response.ok) throw new ApiError(response.status, [401, 403].includes(response.status) ? "local_model_rejected" : "upstream_rejected");
+      const [text] = mtResponse(mt, await response.json(), 1);
+      streamSignal.throwIfAborted();
+      if (!text) throw new ApiError(502, "upstream_error");
+      onDelta?.(text);
+      return { text, truncated: false };
+    }
     const response = await fetch(activeEndpoint, {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({ model: activeModel.upstream, stream: true, messages: [
@@ -115,6 +135,14 @@ export async function translateLocal(state: Result, signal: AbortSignal, publish
     });
     if ([401, 403].includes(response.status)) throw new ApiError(response.status, "local_model_rejected");
     if (!response.ok) throw new ApiError(response.status, "upstream_rejected");
+    if (response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() === "application/json") {
+      const choice = (await response.json())?.choices?.[0];
+      const text = choice?.message?.content;
+      streamSignal.throwIfAborted();
+      if (typeof text !== "string" || !text.trim()) throw new ApiError(502, "upstream_error");
+      onDelta?.(text.slice(0, maxOutput));
+      return { text: text.slice(0, maxOutput), truncated: text.length > maxOutput || choice.finish_reason === "length" };
+    }
     if (!response.body || !response.headers.get("Content-Type")?.includes("text/event-stream")) {
       throw new ApiError(502, "upstream_disconnected");
     }
