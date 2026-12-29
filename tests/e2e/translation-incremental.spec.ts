@@ -74,10 +74,23 @@ test("format edits during auto translation keep the request and apply the latest
   let started = () => {};
   const requestStarted = new Promise<void>(resolve => { started = resolve; });
   let count = 0;
-  let failed = 0;
-  page.on("requestfailed", request => {
-    if (new URL(request.url()).pathname === "/api/translate") failed += 1;
+  // readSSE cancels its reader after the terminal event. Chromium may report
+  // that cleanup as requestfailed even when the translation completed.
+  // Observe the application's cancellation signal independently of transport cleanup.
+  type ObservedWindow = Window & { translationSignals?: AbortSignal[] };
+  await page.addInitScript(() => {
+    const signals: AbortSignal[] = [];
+    (window as ObservedWindow).translationSignals = signals;
+    const fetch = window.fetch;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      if (new URL(url, location.href).pathname === "/api/translate" && signal) signals.push(signal);
+      return fetch(input, init);
+    };
   });
+  const aborted = () => page.evaluate(() =>
+    (window as ObservedWindow).translationSignals?.map(signal => signal.aborted));
   try {
     expect((await page.request.patch("/api/me/preferences", {
       headers: { Origin: baseURL! }, data: { autoTranslate: true },
@@ -104,13 +117,13 @@ test("format edits during auto translation keep the request and apply the latest
     await expect(source).toHaveValue("First sentence.\nSecond sentence.");
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 150)));
     expect(count).toBe(1);
-    expect(failed).toBe(0);
+    expect(await aborted()).toEqual([false]);
 
     release();
     await expect(output).toHaveValue("第一句。\n第二句。");
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1200)));
     expect(count).toBe(1);
-    expect(failed).toBe(0);
+    expect(await aborted()).toEqual([false]);
     await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   } finally {
     release();

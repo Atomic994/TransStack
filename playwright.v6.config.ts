@@ -17,7 +17,7 @@ export default defineConfig({
     reuseExistingServer: false,
   }, {
     command: "node --experimental-transform-types tests/v6/fixtures.ts",
-    url: "http://localhost:55747/health",
+    url: "http://localhost:15747/health",
     reuseExistingServer: false,
   }],
 });

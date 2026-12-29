@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
 import { getMimeType } from "hono/utils/mime";
 
-export const localDemoOrigin = "http://localhost:55746";
-export const providerOrigin = "http://localhost:55747";
-export const pagesOrigin = "http://localhost:55748";
+// Keep fixture listeners below the ephemeral port range used by CI browser connections.
+export const localDemoOrigin = "http://localhost:15746";
+export const providerOrigin = "http://localhost:15747";
+export const pagesOrigin = "http://localhost:15748";
 export const pagesPath = "/TransStack";
 export const fixtureKey = "synthetic-local-key";
 
@@ -77,7 +78,7 @@ if (import.meta.main) {
       response.write('data: {"choices":[{"delta":{"content":"Lokale "}}]}\n\n');
       setTimeout(() => response.end('data: {"choices":[{"delta":{"content":"Übersetzung"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'), 90);
     });
-  }).listen(55747, "127.0.0.1");
-  if (!process.env.TRANSLATOR_V6_LOCAL_ORIGIN || process.env.TRANSLATOR_V6_LOCAL_ORIGIN !== localDemoOrigin) serveStatic(55746, "dist-local");
-  serveStatic(55748, "dist-local-pages", pagesPath, "dist-local-pages-root");
+  }).listen(Number(new URL(providerOrigin).port), "127.0.0.1");
+  if (!process.env.TRANSLATOR_V6_LOCAL_ORIGIN || process.env.TRANSLATOR_V6_LOCAL_ORIGIN !== localDemoOrigin) serveStatic(Number(new URL(localDemoOrigin).port), "dist-local");
+  serveStatic(Number(new URL(pagesOrigin).port), "dist-local-pages", pagesPath, "dist-local-pages-root");
 }
