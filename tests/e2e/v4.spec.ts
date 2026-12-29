@@ -356,7 +356,7 @@ test("distinguishes a blank image from an unavailable OCR language and allows re
     await page.goto("/image");
     const posts: string[] = [];
     page.on("request", request => {
-      if (request.method() === "POST" && request.url().endsWith("/api/translate")) posts.push(request.url());
+      if (request.method() === "POST" && request.url().endsWith("/api/translate")) posts.push(request.postDataJSON().text);
     });
     const album = page.locator('input[type=file]:not([capture])');
     const recognize = page.getByRole("button", { name: "Recognize text" });
@@ -367,17 +367,20 @@ test("distinguishes a blank image from an unavailable OCR language and allows re
     const photo = await labelImage(page, "NETWORK RECOVERY");
     await album.setInputFiles({ name: "network.png", mimeType: "image/png", buffer: photo });
     const source = page.getByRole("textbox", { name: "Editable source" });
-    await source.fill("Keep this manual correction");
     const pack = "**/fra.traineddata.gz";
     await page.route(pack, route => route.abort("internetdisconnected"));
     await page.getByLabel("OCR language").selectOption("fra+eng");
+    // Start OCR before the manual edit's auto-translate debounce expires.
+    await source.fill("Keep this manual correction");
     await recognize.click();
     await expect(page.getByText(/Could not load the OCR language data/)).toBeVisible({ timeout: 45_000 });
     await expect(source).toHaveValue("Keep this manual correction");
+    expect(posts).toEqual([]);
     await page.unroute(pack);
     await recognize.click();
     await expect(source).toHaveValue(/NETWORK RECOVERY/i, { timeout: 45_000 });
-    expect(posts).toEqual([]);
+    await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue(mockText);
+    expect(posts).toEqual(["NETWORK RECOVERY"]);
   } finally {
     await page.request.patch("/api/me/preferences", { headers, data: { autoTranslate: current.autoTranslate } });
   }
