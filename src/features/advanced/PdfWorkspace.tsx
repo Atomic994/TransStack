@@ -1,5 +1,5 @@
 import { label, labelFill } from "@/i18n/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { localEdition } from "@/deployment";
@@ -29,6 +29,7 @@ import {
 import { normalizeForOcrCompare, type DedicatedOcrProvider } from "../../../shared/dedicatedOcr";
 
 interface Props {
+  automatic: boolean;
   file: File;
   filename: string;
   chinese: boolean;
@@ -116,7 +117,7 @@ function printMissing(paragraph: PdfParagraph, pageNumber: number) {
 }
 
 export default function PdfWorkspace({
-  file, filename, chinese, catalog, modelId, sourceLanguage, targetLanguage,
+  automatic, file, filename, chinese, catalog, modelId, sourceLanguage, targetLanguage,
   onModelChange, onSourceChange, onTargetChange, refreshCatalog,
 }: Props) {
   const l = label;
@@ -147,6 +148,8 @@ export default function PdfWorkspace({
   const [notice, setNotice] = useState("");
   const [translationNotice, setTranslationNotice] = useState("");
   const [displayMode, setDisplayMode] = useState<PdfDisplayMode>("bilingual");
+  const [paused, setPaused] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [translationStarted, setTranslationStarted] = useState(false);
   const [delta, setDelta] = useState("");
@@ -314,7 +317,7 @@ export default function PdfWorkspace({
     delete partialTranslations.current[paragraphId];
     updatePage(pageNumber, page => ({
       ...page,
-      adopted: page.kind === "needs_ocr" ? false : page.adopted,
+      adopted: page.kind === "needs_ocr" ? automatic : page.adopted,
       paragraphs: page.paragraphs.map(paragraph => paragraph.id === paragraphId ? {
         ...paragraph, ...update,
         ...(update.text !== undefined ? { translation: "", translationState: "untranslated" as const, translationError: "" } : {}),
@@ -334,7 +337,7 @@ export default function PdfWorkspace({
       return;
     }
     updatePage(pageNumber, page => ({
-      ...page, adopted: page.kind === "needs_ocr" ? false : page.adopted,
+      ...page, adopted: page.kind === "needs_ocr" ? automatic : page.adopted,
       paragraphs: [...page.paragraphs, {
         id: `${pageNumber}-manual-${++paragraphSequence.current}`, pageNumber, source, text: "",
         uncertain: false, confidence: null, bbox: null, translation: "", translationState: "untranslated", translationError: "",
@@ -347,7 +350,7 @@ export default function PdfWorkspace({
     if (busy) return;
     delete partialTranslations.current[paragraphId];
     updatePage(pageNumber, page => ({
-      ...page, adopted: page.kind === "needs_ocr" ? false : page.adopted,
+      ...page, adopted: page.kind === "needs_ocr" ? automatic : page.adopted,
       paragraphs: page.paragraphs.filter(paragraph => paragraph.id !== paragraphId),
     }));
     setTranslationStarted(false);
@@ -362,13 +365,14 @@ export default function PdfWorkspace({
       const source = page.paragraphs[0]?.source ?? (page.kind === "text" ? "text" : page.ocrMethod ?? "local");
       const paragraphs = values.map((text, index): PdfParagraph => {
         const previous = page.paragraphs[index];
+        if (previous?.text === text) return previous;
         return {
           id: previous?.id ?? `${pageNumber}-manual-${++paragraphSequence.current}`, pageNumber, source, text,
           uncertain: false, confidence: previous?.confidence ?? null, bbox: previous?.bbox ?? null,
           translation: "", translationState: "untranslated", translationError: "",
         };
       });
-      return { ...page, adopted: page.kind === "needs_ocr" ? false : page.adopted, paragraphs };
+      return { ...page, adopted: page.kind === "needs_ocr" ? automatic : page.adopted, paragraphs };
     });
     setTranslationStarted(false);
   }
@@ -412,7 +416,7 @@ export default function PdfWorkspace({
       }
       return { ...page, ocrMethod, ocrStatus: "recognized", ocrError: "",
         ocrProvider: meta?.provider, ocrStrategy: meta?.strategy, ocrAlternative: meta?.alternative,
-        adopted: false, paragraphs };
+        adopted: automatic, autoAdopted: automatic, paragraphs };
     }));
   }
 
@@ -550,7 +554,7 @@ export default function PdfWorkspace({
       for (const image of pending.images) outcomes.set(image.pageNumber, { error: "ocr_disabled" });
       return outcomes;
     }
-    const batchSize = localEdition ? 1 : Math.max(1, Math.min(4, capability.batchPages || 1));
+    const batchSize = localEdition || automatic ? 1 : Math.max(1, Math.min(4, capability.batchPages || 1));
     let processed = 0;
     for (let offset = 0; offset < pending.images.length; offset += batchSize) {
       if (signal.signal.aborted) break;
@@ -642,89 +646,105 @@ export default function PdfWorkspace({
     return outcomes;
   }
 
+  function recognitionSummary(count: number) {
+    return automatic
+      ? labelFill("已识别 {count} 页，请核对原文和译文。", "Recognized {count} pages. Check the source and translation.", { count })
+      : labelFill("已收到 {count} 页识别结果，请逐页校对并采用后再翻译。", "Received {count} recognized pages. Proofread and adopt each page before translating.", { count });
+  }
+
   async function runApiCloud(pending: CloudPending, controller: AbortController) {
-    const strategy = pending.strategy ?? "api_only";
-    const usesAi = strategy !== "api_only";
-    const apiOutcomes = await recognizeActivePages(pending, controller,
-      progress => setOcrProgress(usesAi ? Math.round(progress * 45) : Math.round(progress * 100)));
-    if (controller.signal.aborted) {
-      setNotice(l("云端识别已停止。已完成页保留，未完成页需要你再次确认后才会重试。",
-        "Cloud OCR stopped. Completed pages are kept; unfinished pages are retried only after you confirm again."));
-      return;
-    }
-    const aiImages = strategy === "collab" ? pending.images
-      : strategy === "fallback" ? pending.images.filter(image => {
-        const outcome = apiOutcomes.get(image.pageNumber);
-        return !outcome || "error" in outcome || outcome.paragraphs.length === 0;
-      }) : [];
-    let aiOutcomes = new Map<number, OcrPageOutcome>();
-    if (aiImages.length) {
-      aiOutcomes = await recognizeAiPages(pending, aiImages, controller,
-        progress => setOcrProgress(45 + Math.round(progress * 55)));
-    }
-    if (controller.signal.aborted) {
-      setNotice(l("云端识别已停止。已完成页保留，未完成页需要你再次确认后才会重试。",
-        "Cloud OCR stopped. Completed pages are kept; unfinished pages are retried only after you confirm again."));
-      return;
-    }
     let completed = 0, fallbackUsed = 0, differences = 0, unverified = 0;
     let firstError = "";
-    const aiName = pending.aiModelName ?? l("AI 视觉模型", "AI vision model");
-    for (const image of pending.images) {
-      const api = apiOutcomes.get(image.pageNumber);
-      const ai = aiOutcomes.get(image.pageNumber);
-      const apiOk = api && "paragraphs" in api && api.paragraphs.length > 0;
-      const aiOk = ai && "paragraphs" in ai && ai.paragraphs.length > 0;
-      if (apiOk) {
-        if (strategy === "collab") {
-          if (aiOk) {
-            if (normalizeForOcrCompare(api.paragraphs) === normalizeForOcrCompare(ai.paragraphs)) {
-              applyOcrResult(image.pageNumber, "api", api.paragraphs, {
-                provider: pending.provider, strategy,
-              });
-            } else {
-              const primary = api.paragraphs.map(item => ({ ...item, uncertain: true }));
-              const alternative = toParagraphs(ai.paragraphs.map(item => ({
-                text: item.text.trim().slice(0, MAX_OCR_PAGE_CHARS), uncertain: item.uncertain,
-                confidence: item.confidence, bbox: item.bbox,
-              })).filter(item => item.text), image.pageNumber, "ai", "alt");
-              applyOcrResult(image.pageNumber, "api", primary, {
-                provider: pending.provider, strategy,
-                alternative: { source: "ai", provider: aiName, paragraphs: alternative },
-              });
-              differences++;
-            }
-          } else {
-            applyOcrResult(image.pageNumber, "api", api.paragraphs, {
-              provider: pending.provider, strategy,
-            });
-            unverified++;
-          }
-        } else {
-          applyOcrResult(image.pageNumber, "api", api.paragraphs, {
-            provider: pending.provider, strategy,
-          });
-        }
-        completed++;
-      } else if (aiOk) {
-        applyOcrResult(image.pageNumber, "ai", ai.paragraphs, { provider: aiName, strategy });
-        completed++;
-        fallbackUsed++;
-      } else {
-        const code = (api && "error" in api ? api.error : "")
-          || (ai && "error" in ai ? ai.error : "") || "ocr_upstream_error";
-        if (!firstError) firstError = code;
-        failOcrPage(image.pageNumber, "api", code);
-      }
+    const size = automatic ? 1 : pending.images.length;
+    for (let offset = 0; offset < pending.images.length; offset += size) {
+      if (controller.signal.aborted) return;
+      await processBatch({ ...pending, images: pending.images.slice(offset, offset + size) },
+        percent => setOcrProgress(Math.round((offset + size * percent / 100) / pending.images.length * 100)));
     }
+    if (controller.signal.aborted) return;
     if (completed) {
-      let message = labelFill("已收到 {count} 页识别结果，请逐页校对并采用后再翻译。", "Received {count} recognized pages. Proofread and adopt each page before translating.", { count: completed });
+      let message = recognitionSummary(completed);
       if (fallbackUsed) message += " " + labelFill("其中 {count} 页由 AI 兜底。", "{count} page(s) used AI fallback.", { count: fallbackUsed });
       if (differences) message += " " + labelFill("有 {count} 页两种 OCR 结果不一致，已标为疑难并保留 AI 复核文本。", "{count} page(s) differed between the two OCRs and were marked uncertain with the AI result kept for comparison.", { count: differences });
       if (unverified) message += " " + labelFill("有 {count} 页 AI 复核未成功，保留 OCR API 结果。", "{count} page(s) could not be AI-verified; OCR API results were kept.", { count: unverified });
       setNotice(message);
     } else if (firstError) {
       setNotice(humanError(new ApiError(502, firstError), chinese));
+    }
+
+    async function processBatch(pending: CloudPending, report: (percent: number) => void) {
+      const strategy = pending.strategy ?? "api_only";
+      const usesAi = strategy !== "api_only";
+      const apiOutcomes = await recognizeActivePages(pending, controller,
+        progress => report(usesAi ? Math.round(progress * 45) : Math.round(progress * 100)));
+      if (controller.signal.aborted) {
+        setNotice(l("云端识别已停止。已完成页保留，未完成页需要你再次确认后才会重试。",
+          "Cloud OCR stopped. Completed pages are kept; unfinished pages are retried only after you confirm again."));
+        return;
+      }
+      const aiImages = strategy === "collab" ? pending.images
+        : strategy === "fallback" ? pending.images.filter(image => {
+          const outcome = apiOutcomes.get(image.pageNumber);
+          return !outcome || "error" in outcome || outcome.paragraphs.length === 0;
+        }) : [];
+      let aiOutcomes = new Map<number, OcrPageOutcome>();
+      if (aiImages.length) {
+        aiOutcomes = await recognizeAiPages(pending, aiImages, controller,
+          progress => report(45 + Math.round(progress * 55)));
+      }
+      if (controller.signal.aborted) {
+        setNotice(l("云端识别已停止。已完成页保留，未完成页需要你再次确认后才会重试。",
+          "Cloud OCR stopped. Completed pages are kept; unfinished pages are retried only after you confirm again."));
+        return;
+      }
+      const aiName = pending.aiModelName ?? l("AI 视觉模型", "AI vision model");
+      for (const image of pending.images) {
+        const api = apiOutcomes.get(image.pageNumber);
+        const ai = aiOutcomes.get(image.pageNumber);
+        const apiOk = api && "paragraphs" in api && api.paragraphs.length > 0;
+        const aiOk = ai && "paragraphs" in ai && ai.paragraphs.length > 0;
+        if (apiOk) {
+          if (strategy === "collab") {
+            if (aiOk) {
+              if (normalizeForOcrCompare(api.paragraphs) === normalizeForOcrCompare(ai.paragraphs)) {
+                applyOcrResult(image.pageNumber, "api", api.paragraphs, {
+                  provider: pending.provider, strategy,
+                });
+              } else {
+                const primary = api.paragraphs.map(item => ({ ...item, uncertain: true }));
+                const alternative = toParagraphs(ai.paragraphs.map(item => ({
+                  text: item.text.trim().slice(0, MAX_OCR_PAGE_CHARS), uncertain: item.uncertain,
+                  confidence: item.confidence, bbox: item.bbox,
+                })).filter(item => item.text), image.pageNumber, "ai", "alt");
+                applyOcrResult(image.pageNumber, "api", primary, {
+                  provider: pending.provider, strategy,
+                  alternative: { source: "ai", provider: aiName, paragraphs: alternative },
+                });
+                differences++;
+              }
+            } else {
+              applyOcrResult(image.pageNumber, "api", api.paragraphs, {
+                provider: pending.provider, strategy,
+              });
+              unverified++;
+            }
+          } else {
+            applyOcrResult(image.pageNumber, "api", api.paragraphs, {
+              provider: pending.provider, strategy,
+            });
+          }
+          completed++;
+        } else if (aiOk) {
+          applyOcrResult(image.pageNumber, "ai", ai.paragraphs, { provider: aiName, strategy });
+          completed++;
+          fallbackUsed++;
+        } else {
+          const code = (api && "error" in api ? api.error : "")
+            || (ai && "error" in ai ? ai.error : "") || "ocr_upstream_error";
+          if (!firstError) firstError = code;
+          failOcrPage(image.pageNumber, "api", code);
+        }
+      }
     }
   }
 
@@ -742,7 +762,7 @@ export default function PdfWorkspace({
         return;
       }
       const capability = capabilities.ai;
-      const batchSize = localEdition ? 1 : Math.max(1, Math.min(4, capability.batchPages || 1));
+      const batchSize = localEdition || automatic ? 1 : Math.max(1, Math.min(4, capability.batchPages || 1));
       let completed = 0;
       for (let offset = 0; offset < pending.images.length; offset += batchSize) {
         controller.signal.throwIfAborted();
@@ -776,7 +796,7 @@ export default function PdfWorkspace({
       }
       if (controller.signal.aborted) setNotice(l("云端识别已停止。已完成页保留，未完成页需要你再次确认后才会重试。",
         "Cloud OCR stopped. Completed pages are kept; unfinished pages are retried only after you confirm again."));
-      else if (completed) setNotice(labelFill("已收到 {count} 页识别结果，请逐页校对并采用后再翻译。", "Received {count} recognized pages. Proofread and adopt each page before translating.", { count: completed }));
+      else if (completed) setNotice(recognitionSummary(completed));
     } finally {
       if (ocrTask.current === controller) {
         ocrTask.current = null;
@@ -788,13 +808,14 @@ export default function PdfWorkspace({
   }
 
   function startRecognition() {
-    if (busy || !pages.length) return;
+    if (loading || ocrBusy || (translating && !automatic) || !pages.length) return;
     const targets = pendingOcrPages();
     if (!targets.length) {
       setNotice(l("所选页中没有待识别或识别失败的页面。已完成的识别不会自动重发。",
         "No selected page needs OCR or is awaiting retry. Completed recognition is not sent again."));
       return;
     }
+    setPaused(false);
     if (method === "local") void runLocal(targets);
     else void prepareCloud(method, targets);
     setTranslationStarted(false);
@@ -822,10 +843,19 @@ export default function PdfWorkspace({
     })));
   }
 
+  const startAutomatic = useEffectEvent(() => { void translatePages(); });
+  useEffect(() => {
+    if (!automatic || paused || composing || loading || translating || cloudPending ||
+      !model || !plan.targets.length || tooManyRequests || quotaShort) return;
+    const timer = window.setTimeout(startAutomatic, ocrBusy ? 0 : 350);
+    return () => window.clearTimeout(timer);
+  }, [automatic, paused, composing, loading, translating, cloudPending, model, plan, tooManyRequests, quotaShort, ocrBusy]);
+
   async function translatePages() {
-    if (busy || !model || !plan.targets.length || tooManyRequests || quotaShort) return;
+    if (translationTask.current || loading || (ocrBusy && !automatic) || !model || !plan.targets.length || tooManyRequests || quotaShort) return;
     const controller = new AbortController();
     translationTask.current = controller;
+    setPaused(false);
     setTranslating(true);
     setTranslationStarted(true);
     setTranslationNotice("");
@@ -860,6 +890,7 @@ export default function PdfWorkspace({
               ? l("已停止。已完成片段与页面均保留，可从当前片段继续。", "Stopped. Completed sections and pages are kept. Resume from this section when ready.")
               : humanError(response.failure ?? new ApiError(502, code), chinese));
             setDelta("");
+            setPaused(true);
             break outer;
           }
           outputs.push(response.output.trim());
@@ -871,6 +902,7 @@ export default function PdfWorkspace({
         delete partialTranslations.current[target.id];
       }
     } catch (error) {
+      setPaused(true);
       if (controller.signal.aborted) {
         setTranslationNotice(l("已停止。已完成片段与页面均保留，可从当前片段继续。",
           "Stopped. Completed sections and pages are kept. Resume from this section when ready."));
@@ -888,6 +920,7 @@ export default function PdfWorkspace({
   }
 
   function stopCurrent() {
+    setPaused(true);
     ocrTask.current?.abort();
     translationTask.current?.abort();
   }
@@ -951,6 +984,7 @@ export default function PdfWorkspace({
       </button>)}
     </nav>
 
+    {automatic && <p className="muted">{l("自动翻译已开启。选中页识别完成后，文字会自动发送给翻译模型。", "Auto-translate is on. Recognized text from selected pages goes to the translation model as each page completes.")}</p>}
     <section className="surface settings-card pdf-ocr-panel" aria-labelledby="pdf-ocr-heading">
       <div className="pdf-ocr-head">
         <div className="heading-with-help">
@@ -1042,7 +1076,7 @@ export default function PdfWorkspace({
             : labelFill("剩余 {remaining} / {total} 页", "{remaining} / {total} pages remaining", { remaining: capabilities.ai.remaining ?? "?", total: capabilities.ai.dailyLimit })}
         </span>}
         {ocrBusy ? <button className="primary" type="button" onClick={stopCurrent}>{l("停止", "Stop")}</button>
-          : <button className="primary" type="button" disabled={!pages.some(page => selected.has(page.number) && page.kind === "needs_ocr" && page.ocrStatus !== "recognized")}
+          : <button className="primary" type="button" disabled={(translating && !automatic) || !pages.some(page => selected.has(page.number) && page.kind === "needs_ocr" && page.ocrStatus !== "recognized")}
             onClick={startRecognition}>{l("识别所选页", "Recognize selected pages")}</button>}
         {ocrBusy && <span role="status">{l("正在准备或识别", "Preparing or recognizing")} {ocrProgress}%</span>}
       </div>
@@ -1102,7 +1136,7 @@ export default function PdfWorkspace({
               <button type="button" disabled={busy} onClick={() => removeParagraph(currentPage.number, paragraph.id)}>{l("删除", "Remove")}</button>
             </div>
             <textarea dir="auto" aria-label={labelFill("第 {page} 页第 {index} 段原文", "Page {page} paragraph {index} source", { page: currentPage.number, index: index + 1 })}
-              value={paragraph.text} maxLength={MAX_OCR_PAGE_CHARS} disabled={busy}
+              onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} value={paragraph.text} maxLength={MAX_OCR_PAGE_CHARS} disabled={busy}
               onChange={event => editParagraph(currentPage.number, paragraph.id, { text: event.target.value })} />
           </article>)}
         </div>
@@ -1122,7 +1156,7 @@ export default function PdfWorkspace({
           {currentPage.kind === "needs_ocr" && currentPage.ocrStatus === "recognized" && !currentPage.adopted &&
             <button className="primary" type="button" disabled={busy || !currentPage.paragraphs.some(item => item.text.trim())} onClick={() => adoptPage(currentPage.number)}>
               {l("校对完成，采用本页", "Proofread — adopt this page")}</button>}
-          {currentPage.kind === "needs_ocr" && currentPage.adopted && <span className="pdf-adopted">{l("已采用，可翻译", "Adopted and ready to translate")}</span>}
+          {currentPage.kind === "needs_ocr" && currentPage.adopted && <span className="pdf-adopted">{currentPage.autoAdopted ? l("已自动采用，请核对", "Automatically adopted. Please review.") : l("已采用，可翻译", "Adopted and ready to translate")}</span>}
         </div>
       </section>
     </div>}
@@ -1132,12 +1166,12 @@ export default function PdfWorkspace({
         <h2 id="pdf-translation-heading">{l("校对翻译", "Proofread and translate")}</h2>
         <HelpHint
           label={l("查看校对翻译说明", "About proofreading and translation")}
-          summary={l("仅发送已采用页的选中段落，识别与翻译分别确认。", "Only selected paragraphs on adopted pages are sent; recognition and translation are confirmed separately.")}>
+          summary={automatic ? l("选中页识别完成后自动采用并翻译，请核对疑难段落。", "Selected pages are adopted and translated as OCR completes. Review uncertain paragraphs.") : l("仅发送已采用页的选中段落，识别与翻译分别确认。", "Only selected paragraphs on adopted pages are sent; recognition and translation are confirmed separately.")}>
           <p>{l("停止或失败后，已完成的内容会保留。",
             "Completed work is kept after a stop or failure.")}</p>
         </HelpHint>
       </div>
-      <fieldset className="control-row" disabled={translating}>
+      <fieldset className="control-row" disabled={translating || ocrBusy}>
         <label>{l("模型", "Model")}<select aria-label={l("PDF 翻译模型", "PDF translation model")} value={model?.id ?? ""} onChange={event => onModelChange(event.target.value)}>
           {!model && <option value="">{localEdition ? l("暂无直连模型", "No browser-connected models") : l("暂无公共模型", "No public models")}</option>}
           {catalog?.models.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
@@ -1154,7 +1188,7 @@ export default function PdfWorkspace({
       </fieldset>
       <div className="pdf-editors">
         <label><span>{l("可编辑原文", "Editable source")}{editablePage ? ` · ${l("第", "page")} ${editablePage.number}` : ""}</span>
-          <textarea dir="auto" aria-label={l("可编辑原文", "Editable source")} value={editableSource} maxLength={MAX_DOCUMENT_CHARS}
+          <textarea dir="auto" aria-label={l("可编辑原文", "Editable source")} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} value={editableSource} maxLength={MAX_DOCUMENT_CHARS}
             disabled={busy || !editablePage} placeholder={!editablePage && selectedReady.length > 1
               ? l("当前选择了多页。请在逐页校对区分别编辑，或只选择一页使用合并编辑。", "Multiple pages are selected. Edit each page above, or select one page for combined editing.")
               : l("选择一页已采用或文字层页面后可编辑。", "Select one ready or adopted page to edit.")}
@@ -1228,6 +1262,7 @@ export default function PdfWorkspace({
     {cloudPending && <div className="pdf-confirm-backdrop" role="presentation">
       <section className="surface settings-card pdf-confirm" role="dialog" aria-modal="true" aria-labelledby="pdf-cloud-confirm">
         <h2 id="pdf-cloud-confirm">{l("确认发送页图", "Confirm page images to send")}</h2>
+        {automatic && <p>{l("每页识别后自动翻译，消耗翻译额度。", "Each recognized page will be translated automatically using translation quota.")}</p>}
         <p>{cloudPending.method === "ai"
           ? labelFill("将向 {provider} 发送 {count} 张选中页图，并计入 AI OCR 页数。", "Send {count} selected page images to {provider}, counted toward AI OCR pages.", { provider: cloudPending.provider, count: cloudPending.images.length })
           : cloudPending.strategy === "api_only"

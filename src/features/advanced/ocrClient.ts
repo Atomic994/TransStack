@@ -384,3 +384,37 @@ export function canvasToOcrDataUrl(source: HTMLCanvasElement) {
   }
   throw new ApiError(413, "ocr_image_too_large");
 }
+
+// Split only at a clear horizontal gutter between two blocks of dark text.
+export function imageReadingBands(canvas: HTMLCanvasElement): OcrImage[] | undefined {
+  const { width, height } = canvas;
+  if (height < 480 || width < 240) return;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const data = context.getImageData(0, 0, width, height).data;
+  let lines = 0, before = 0, split = 0, gap = 0, longest = 15;
+  for (let y = 0; y < height; y++) {
+    let ink = false;
+    for (let i = y * width * 4; i < (y + 1) * width * 4; i += 4) {
+      if (Math.min(data[i], data[i + 1], data[i + 2]) < 225) { ink = true; break; }
+    }
+    if (!ink) { gap++; continue; }
+    const center = y - Math.floor(gap / 2);
+    if (lines >= 2 && gap > longest && center >= height * .3 && center <= height * .7) {
+      split = center;
+      longest = gap;
+      before = lines;
+    }
+    if (gap >= 3) lines++;
+    gap = 0;
+  }
+  if (!split || lines - before < 2) return;
+  return [0, split].map((top, index) => {
+    const band = document.createElement("canvas");
+    band.width = width;
+    band.height = index ? height - split : split;
+    band.getContext("2d")!.drawImage(canvas, 0, -top);
+    try { return { pageNumber: 1, dataUrl: canvasToOcrDataUrl(band) }; }
+    finally { band.width = band.height = 0; }
+  });
+}

@@ -291,7 +291,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     prefs.historyEnabled, refresh, cacheSignature, modelNameFallback, siteHistory, zh, setResult]);
   useEffect(() => {
     if (viewingHistory || voiceReview || !ready || !prefs.autoTranslate || !catalog?.site.autoTranslate || lastRequest.current.key === requestKey) return;
-    const delay = Math.max(800, 1000 - (Date.now() - lastRequest.current.time));
+    const delay = Math.max(350, 1000 - (Date.now() - lastRequest.current.time));
     const timer = window.setTimeout(() => launch(true), delay);
     return () => clearTimeout(timer);
   }, [viewingHistory, voiceReview, ready, launch, requestKey, prefs.autoTranslate, catalog?.site.autoTranslate]);

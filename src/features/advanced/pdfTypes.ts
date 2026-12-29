@@ -53,6 +53,7 @@ export interface PdfPageState {
   ocrStrategy?: PdfOcrStrategy;
   ocrAlternative?: PdfOcrAlternative;
   adopted: boolean;
+  autoAdopted?: boolean;
 }
 
 export interface PdfInspectionPage {
@@ -98,7 +99,7 @@ export function pageStatusLabel(page: PdfPageState) {
   if (page.kind === "blank") return label("空白页（跳过）", "Blank (skipped)");
   if (page.kind === "text") return label("文字层", "Text layer");
   if (page.ocrStatus === "recognized") return page.adopted
-    ? label("已校对并采用", "Proofread and adopted")
+    ? page.autoAdopted ? label("已自动采用", "Automatically adopted") : label("已校对并采用", "Proofread and adopted")
     : label("待校对采用", "Ready to proofread");
   if (page.ocrStatus === "failed") return label("识别失败", "Recognition failed");
   return page.reason === "page_number_only" ? label("疑似仅页码", "Likely page number only")

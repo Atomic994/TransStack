@@ -1,3 +1,4 @@
+import OcrKeyField from "@/components/common/OcrKeyField";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { isChineseUi, label, labelFill } from "@/i18n/ui";
@@ -235,14 +236,14 @@ export default function AdminOcrSettings({ showHeading = true }: { showHeading?:
       {info.needsModel && <label>{label(info.modelLabelZh ?? info.modelLabelEn ?? "", info.modelLabelEn ?? "")}
         <input name="model" type="text" maxLength={200} defaultValue={selected?.model ?? ""}
           placeholder={info.modelPlaceholder} /></label>}
-      {(info.needsKey || info.optionalKey) && <label>{selected?.hasKey
+      {(info.needsKey || info.optionalKey) && <OcrKeyField key={provider + "-key"} configured={selected?.hasKey} title={selected?.hasKey
         ? l("更换密钥（留空保持）", "Replace key (leave blank to keep)")
         : label(info.keyLabelZh ?? info.keyLabelEn ?? "", info.keyLabelEn ?? "")}
-        <input name="key" type="password" maxLength={4096} autoComplete="new-password" /></label>}
-      {info.needsSecondaryKey && <label>{selected?.hasSecondaryKey
+        name="key" maxLength={4096} autoComplete="new-password" />}
+      {info.needsSecondaryKey && <OcrKeyField key={provider + "-secondaryKey"} configured={selected?.hasSecondaryKey} title={selected?.hasSecondaryKey
         ? labelFill("{label}（留空保持）", "{label} (leave blank to keep)", { label: label(info.secondaryKeyLabelZh ?? info.secondaryKeyLabelEn ?? "", info.secondaryKeyLabelEn ?? "") })
         : label(info.secondaryKeyLabelZh ?? info.secondaryKeyLabelEn ?? "", info.secondaryKeyLabelEn ?? "")}
-        <input name="secondaryKey" type="password" maxLength={4096} autoComplete="new-password" /></label>}
+        name="secondaryKey" maxLength={4096} autoComplete="new-password" />}
       {(selected?.hasKey || selected?.hasSecondaryKey) && <label className="check"><input name="clearKey" type="checkbox" />{l("清除已保存密钥", "Clear stored keys")}</label>}
       <div className="field-block">
         <div className="field-head">

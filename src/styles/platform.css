@@ -264,3 +264,6 @@ body { margin: 0; background: var(--canvas); color: var(--ink); }
   .pdf-print-paragraph > div + div { padding-inline-start: 4mm; border-inline-start: 1.5pt solid #ddd; }
   .pdf-print-document .pdf-missing { color: #a12626; font-style: italic; }
 }
+
+.ocr-key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.ocr-key-row input { min-width: 0; }

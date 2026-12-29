@@ -6,7 +6,7 @@ import type { PublicModel } from "../../../shared/contracts";
 export interface Catalog {
   models: PublicModel[];
   defaultId: string | null;
-  site: { maxInput: number };
+  site: { maxInput: number; autoTranslate: boolean };
   quota: { requests: number; chars: number; concurrency: number };
 }
 

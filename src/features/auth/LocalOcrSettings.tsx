@@ -1,3 +1,4 @@
+import OcrKeyField from "@/components/common/OcrKeyField";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { isChineseUi, label, labelFill } from "@/i18n/ui";
@@ -40,6 +41,7 @@ export default function LocalOcrSettings() {
   const [enabled, setEnabled] = useState(true);
   const [endpoint, setEndpoint] = useState("");
   const [model, setModel] = useState("");
+  const [keyRevision, setKeyRevision] = useState(0);
   const [key, setKey] = useState("");
   const [secondaryKey, setSecondaryKey] = useState("");
   const [strategy, setStrategy] = useState<OcrStrategy>("fallback");
@@ -133,6 +135,7 @@ export default function LocalOcrSettings() {
       await personalDb.ocr.put(record);
     });
     await refreshRows();
+    setKeyRevision(value => value + 1);
     setKey("");
     setSecondaryKey("");
     return record;
@@ -277,16 +280,16 @@ export default function LocalOcrSettings() {
       {info.needsModel && <label>{label(info.modelLabelZh ?? info.modelLabelEn ?? "", info.modelLabelEn ?? "")}
         <input type="text" maxLength={200} value={model} disabled={busy !== null}
           onChange={event => setModel(event.target.value)} placeholder={info.modelPlaceholder} /></label>}
-      {(info.needsKey || info.optionalKey) && <label>{label(info.keyLabelZh ?? info.keyLabelEn ?? "", info.keyLabelEn ?? "")}
-        <input type="password" maxLength={4096} autoComplete="off" value={key} disabled={busy !== null}
+      {(info.needsKey || info.optionalKey) && <OcrKeyField key={provider + keyRevision + "-key"} stored={existing?.key} title={label(info.keyLabelZh ?? info.keyLabelEn ?? "", info.keyLabelEn ?? "")}
+        maxLength={4096} autoComplete="off" value={key} disabled={busy !== null}
           onChange={event => setKey(event.target.value)}
           placeholder={existing?.key ? l("已保存，留空保持不变", "Saved — leave blank to keep")
-            : info.needsKey ? l("填写所需凭据", "Enter credential") : l("可选", "Optional")} /></label>}
-      {info.needsSecondaryKey && <label>{label(info.secondaryKeyLabelZh ?? info.secondaryKeyLabelEn ?? "", info.secondaryKeyLabelEn ?? "")}
-        <input type="password" maxLength={4096} autoComplete="off" value={secondaryKey} disabled={busy !== null}
+            : info.needsKey ? l("填写所需凭据", "Enter credential") : l("可选", "Optional")} />}
+      {info.needsSecondaryKey && <OcrKeyField key={provider + keyRevision + "-secondaryKey"} stored={existing?.secondaryKey} title={label(info.secondaryKeyLabelZh ?? info.secondaryKeyLabelEn ?? "", info.secondaryKeyLabelEn ?? "")}
+        maxLength={4096} autoComplete="off" value={secondaryKey} disabled={busy !== null}
           onChange={event => setSecondaryKey(event.target.value)}
           placeholder={existing?.secondaryKey ? l("已保存，留空保持不变", "Saved — leave blank to keep")
-            : l("填写所需凭据", "Enter credential")} /></label>}
+            : l("填写所需凭据", "Enter credential")} />}
       <div className="field-block">
         <div className="field-head">
           <label htmlFor="local-ocr-strategy">{l("识别策略", "OCR strategy")}</label>

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { password } from "../fixtures.ts";
+import { mockText, password } from "../fixtures.ts";
 import { browserAdminSession } from "../unsplash-fixture.ts";
 
 test.beforeEach(async ({ page, playwright, baseURL }, info) => {
@@ -53,7 +53,7 @@ async function scannedLanguageJpeg(page: Page, heading: string, detail: string) 
   return Buffer.from(encoded, "base64");
 }
 
-function mixedPdf(jpeg: Buffer | Buffer[]) {
+function mixedPdf(jpeg: Buffer | Buffer[], scansOnly = false) {
   const images = Array.isArray(jpeg) ? jpeg : [jpeg];
   let imageIndex = 0;
   const pageNumber = "BT /F1 24 Tf 40 90 Td (FIRST TEXT LAYER) Tj ET";
@@ -68,7 +68,7 @@ function mixedPdf(jpeg: Buffer | Buffer[]) {
   ];
   const objects: Buffer[] = [Buffer.alloc(0), Buffer.alloc(0), Buffer.from("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")];
   const pageIds: number[] = [];
-  for (const item of descriptors) {
+  for (const item of descriptors.filter(item => !scansOnly || item.image)) {
     const pageId = objects.length + 1, contentId = pageId + 1, imageId = item.image ? contentId + 1 : undefined;
     pageIds.push(pageId);
     const imageResource = imageId ? ` /XObject << /Im0 ${imageId} 0 R >>` : "";
@@ -284,6 +284,50 @@ async function uploadMixedPdf(page: Page, name = "private-customer-document.pdf"
   await page.getByRole("button", { name: "Current page", exact: true }).click();
 }
 
+test("auto-translates a document and starts the first PDF translation before the next scan finishes", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  expect((await page.request.patch("/api/me/preferences", {
+    headers: { Origin: baseURL! }, data: { autoTranslate: true },
+  })).ok()).toBeTruthy();
+  await unifiedCapabilities(page, "google", "api_only");
+  const sent: string[] = [];
+  const scans: number[] = [];
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/translate") sent.push(request.postDataJSON().text);
+  });
+  await page.route("**/api/ocr/recognize", async route => {
+    const { images } = route.request().postDataJSON();
+    const number = images[0].pageNumber;
+    scans.push(number);
+    if (number === 2) await gate;
+    await route.fulfill({ json: { status: "done", errors: [], results: [{
+      pageNumber: number, paragraphs: [{ text: "Scan " + number, uncertain: false, confidence: 0.95, bbox: null }],
+    }] } });
+  });
+  await page.goto("/document");
+  const picker = page.getByLabel("Choose file", { exact: true });
+  await picker.setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("Document text") });
+  await expect(page.getByRole("button", { name: "Export UTF-8" })).toBeEnabled();
+  expect(sent).toEqual(["Document text"]);
+  const jpeg = await scannedJpeg(page);
+  await picker.setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: mixedPdf(jpeg, true) });
+  await expect(page.getByRole("radio", { name: "OCR API", exact: true })).toBeChecked();
+  await page.getByRole("button", { name: "Recognize selected pages" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  expect(scans).toEqual([]);
+  await dialog.getByRole("button", { name: "Confirm and send images" }).click();
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  try {
+    await expect.poll(() => scans).toEqual([1, 2]);
+    await expect(output).toHaveValue(mockText);
+  } finally { release(); }
+  await expect(output).toHaveValue(mockText + "\n\n" + mockText);
+  expect(sent).toEqual(["Document text", "Scan 1", "Scan 2"]);
+});
+
 test("OCR API only sends only confirmed selected page images and never calls AI", async ({ page }) => {
   test.setTimeout(75_000);
   await unifiedCapabilities(page, "google", "api_only");
@@ -496,7 +540,15 @@ test("administrator saves OCR limits without receiving or echoing the stored key
   await page.goto("/settings?section=ocr");
   const form = page.getByRole("form", { name: "Google Cloud Vision", exact: true });
   const replacement = "synthetic-owner-key-for-ui-only";
-  await form.getByLabel("Replace key (leave blank to keep)").fill(replacement);
+  const credential = form.getByLabel("Replace key (leave blank to keep)");
+  await expect(credential).toHaveAttribute("placeholder", "********");
+  await credential.fill(replacement);
+  await expect(credential).toHaveAttribute("type", "password");
+  await form.getByRole("button", { name: "Show new key" }).click();
+  await expect(credential).toHaveAttribute("type", "text");
+  await expect(credential).toHaveValue(replacement);
+  await form.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(credential).toHaveAttribute("type", "password");
   await form.getByLabel("Available to").selectOption("all");
   await form.getByLabel("OCR pages per batch", { exact: true }).fill("3");
   await form.getByLabel("OCR daily pages / user", { exact: true }).fill("25");

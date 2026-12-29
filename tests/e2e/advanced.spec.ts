@@ -103,6 +103,7 @@ test("runs same-origin image OCR before sending any text", async ({ page, baseUR
     if (request.method() === "POST") posts.push(request.url());
   });
   await page.goto("/image");
+  await expect(page.getByRole("heading", { name: "Image translation", exact: true })).toBeVisible();
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 800;
@@ -123,6 +124,63 @@ test("runs same-origin image OCR before sending any text", async ({ page, baseUR
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.getByRole("button", { name: "Translate", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue(/^你好，世界\s*$/);
+});
+
+test("starts translation during image OCR and expands both editors", async ({ page, baseURL }) => {
+  expect((await page.request.patch("/api/me/preferences", {
+    headers: { Origin: baseURL! }, data: { autoTranslate: true },
+  })).ok()).toBeTruthy();
+  await page.route("**/api/ocr/capabilities", route => route.fulfill({ json: {
+    active: { id: "google", strategy: "api_only", available: true, remaining: 10 },
+    ai: { models: [] },
+  } }));
+  const paragraphs = Array.from({ length: 4 }, (_, i) => "Paragraph " + i + " long sentence".repeat(16));
+  const sent: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/translate") sent.push(request.postDataJSON().text);
+  });
+  let calls = 0;
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/ocr/recognize", async route => {
+    const start = calls++ * 2;
+    if (start) await gate;
+    await route.fulfill({ json: {
+      results: [{ pageNumber: 1, paragraphs: paragraphs.slice(start, start + 2).map(text => ({ text })) }], errors: [],
+    } });
+  });
+  await page.goto("/image");
+  await expect(page.getByRole("heading", { name: "Image translation", exact: true })).toBeVisible();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 800;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 800, 800);
+    ctx.fillStyle = "black";
+    ctx.font = "30px Arial";
+    for (const y of [100, 150, 600, 650]) ctx.fillText("Some sample text", 40, y);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.locator("input[type=file]:not([capture])").setInputFiles({
+    name: "long.png", mimeType: "image/png", buffer: Buffer.from(png, "base64"),
+  });
+  const source = page.getByRole("textbox", { name: "Editable source" });
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  await page.getByRole("button", { name: "Recognize text" }).click();
+  try {
+    await expect(output).toHaveValue(new RegExp(mockText));
+    expect(calls).toBe(2);
+  } finally { release(); }
+  await expect(source).toHaveValue(paragraphs.join("\n\n"));
+  await expect(output).toHaveValue(paragraphs.map(() => mockText).join("\n\n"));
+  expect(sent).toEqual(paragraphs);
+  for (const field of [source, output]) {
+    expect(await field.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  }
+  await source.press("Control+End");
+  await source.pressSequentially("!");
+  await expect.poll(() => sent).toEqual([...paragraphs, paragraphs[3] + "!"]);
 });
 
 test("uses the configured site-wide OCR API for image recognition before local OCR", async ({ page }) => {
@@ -157,6 +215,7 @@ test("uses the configured site-wide OCR API for image recognition before local O
     return route.abort();
   });
   await page.goto("/image");
+  await expect(page.getByRole("heading", { name: "Image translation", exact: true })).toBeVisible();
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 800;

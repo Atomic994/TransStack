@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isChineseUi, label } from "@/i18n/ui";
 import { Link } from "react-router-dom";
@@ -6,6 +6,7 @@ import { Upload } from "lucide-react";
 import { localEdition } from "@/deployment";
 import { HelpHint } from "@/components/common/HelpHint";
 import { useSession } from "@/features/auth/session";
+import { useAutoGrow } from "@/features/translate/hooks/useAutoGrow";
 import LanguagePairPicker from "@/features/translate/components/LanguagePairPicker";
 import { requestTranslation } from "@/features/translate/services/requestTranslation";
 import { ApiError, humanError } from "@/lib/api";
@@ -19,7 +20,7 @@ import ImageFileButtons from "./ImageFileButtons";
 import PhotoReview from "./PhotoReview";
 import PdfWorkspace from "./PdfWorkspace";
 import {
-  apiOcrLanguage, canvasToOcrDataUrl, chooseAiModel, effectiveOcrStrategy, ocrCapabilities,
+  apiOcrLanguage, canvasToOcrDataUrl, chooseAiModel, effectiveOcrStrategy, imageReadingBands, ocrCapabilities,
   recognizeAiImage, recognizeConfiguredImage, type OcrResultParagraph,
 } from "./ocrClient";
 import { normalizeForOcrCompare } from "../../../shared/dedicatedOcr";
@@ -68,14 +69,21 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
   const photoNumber = useRef(0);
   const [text, setText] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState<"reading" | "translating">();
+  const [activity, setBusy] = useState<"reading" | "translating">();
+  const [recognizing, setRecognizing] = useState(false);
+  const busy = recognizing ? "reading" : activity;
+  const recognition = useRef<AbortController>(null);
+  const [trigger, setTrigger] = useState<"ocr" | "edit">();
+  const [composing, setComposing] = useState(false);
+  const automatic = prefs.autoTranslate && !!catalog?.site.autoTranslate;
+  const [ocrNotice, setOcrNotice] = useState("");
   const [ocrProgress, setOcrProgress] = useState<number>();
   const [photoReview, setPhotoReview] = useState<"proofread" | "lowConfidence">();
   const [job, setJob] = useState<Job>();
   const [delta, setDelta] = useState("");
   const task = useRef<AbortController>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  useEffect(() => () => { task.current?.abort(); task.current = null; }, []);
+  useEffect(() => () => { recognition.current?.abort(); recognition.current = null; task.current?.abort(); task.current = null; }, []);
 
   const model = catalog?.models.find(item => item.id === modelChoice) ?? catalog?.models.find(item => item.id === catalog.defaultId);
   const chunkSize = Math.min(2500, catalog?.site.maxInput ?? 2500, model?.maxInput ?? 2500);
@@ -87,24 +95,65 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
       return { error, count: 0 };
     }
   }, [chunkSize, text]);
-  const finished = job && job.index === job.parts.length;
+  const finished = !recognizing && job && job.index === plan.parts?.length;
   const output = job?.outputs.join("") ?? "";
-  const totalSegments = job?.parts.filter(part => part.translate).length ?? plan.count;
+  const sourceRef = useAutoGrow(text, !pdfFile);
+  const outputRef = useAutoGrow(output + delta, !pdfFile);
+  const totalSegments = plan.count;
   const completedSegments = job?.parts.slice(0, job.index).filter(part => part.translate).length ?? 0;
-  const pendingChars = (job ? job.parts.slice(job.index) : plan.parts ?? [])
+  const pendingChars = (job ? plan.parts?.slice(job.index) ?? [] : plan.parts ?? [])
     .reduce((size, part) => size + (part.translate ? [...part.text].length : 0), 0);
   const lacksQuota = !!catalog && (totalSegments - completedSegments > catalog.quota.requests || pendingChars > catalog.quota.chars);
   const safeName = ((filename || (image ? "image" : "document")).replace(/\.[^.]+$/, "")
     .replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 80) || "document") + "-translated." + (/\.md$/i.test(filename) ? "md" : "txt");
 
+  const runAutomatic = useEffectEvent(() => { void translate(); });
+  useEffect(() => {
+    if (!automatic || !trigger || composing || activity || !model || !plan.count || lacksQuota || finished) return;
+    const timer = window.setTimeout(runAutomatic, trigger === "ocr" ? 0 : 350);
+    return () => window.clearTimeout(timer);
+  }, [automatic, trigger, composing, activity, model, plan, lacksQuota, finished]);
+
+  function stopAll() {
+    setTrigger(undefined);
+    recognition.current?.abort();
+    task.current?.abort();
+  }
+
   function resetResult() {
+    setTrigger(undefined);
     setJob(undefined);
     setDelta("");
     setNotice("");
   }
 
+  function editSource(value: string) {
+    if (task.current) {
+      task.current.abort();
+      task.current = null;
+      setBusy(undefined);
+    }
+    setText(value);
+    resetResult();
+    setTrigger("edit");
+    if (!job?.index) return;
+    // Reuse only the unchanged, completed prefix in this language/model pair.
+    let parts: TextPart[];
+    try { parts = splitDocument(value, chunkSize); }
+    catch { return; } // The plan displays the validation error.
+    let index = 0;
+    while (index < job.index && parts[index]?.text === job.parts[index].text &&
+      parts[index].translate === job.parts[index].translate) index++;
+    if (index && parts.some(part => part.translate)) {
+      setJob({ ...job, parts, index, outputs: job.outputs.slice(0, index) });
+    }
+  }
+
   function replacePhoto(file?: File) {
-    task.current?.abort();
+    stopAll();
+    recognition.current = null;
+    setRecognizing(false);
+    setOcrNotice("");
     task.current = null;
     setBusy(undefined);
     setPhoto(file ? { file, id: ++photoNumber.current } : undefined);
@@ -115,16 +164,28 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
   }
 
   async function readPhoto(pixels: HTMLCanvasElement, language: string) {
-    if (task.current) { pixels.width = pixels.height = 0; return; }
+    if (recognition.current || task.current) { pixels.width = pixels.height = 0; return; }
     const controller = new AbortController();
-    task.current = controller;
-    setBusy("reading");
+    recognition.current = controller;
+    setRecognizing(true);
+    setTrigger(undefined);
+    setOcrNotice("");
+    let published = false;
+    function publish(items: OcrResultParagraph[]) {
+      controller.signal.throwIfAborted();
+      const value = items.map(item => item.text.trim()).filter(Boolean).join("\n\n");
+      if (!value) throw new ApiError(502, "ocr_empty");
+      if ([...value].length > MAX_DOCUMENT_CHARS) throw new ApiError(413, "document_too_long");
+      if (!published) resetResult();
+      published = true;
+      setText(value);
+      setTrigger("ocr");
+    }
     setOcrProgress(undefined);
     setPhotoReview(undefined);
-    setNotice("");
     try {
       const progress = (percent: number) => {
-        if (task.current === controller && !controller.signal.aborted) setOcrProgress(percent);
+        if (recognition.current === controller && !controller.signal.aborted) setOcrProgress(percent);
       };
       const capabilities = await ocrCapabilities(controller.signal);
       const aiModel = chooseAiModel(capabilities, model?.id ?? modelChoice);
@@ -143,10 +204,18 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
         } else {
           progress(10);
           try {
-            const primary = await recognizeConfiguredImage(active.id, imagePayload(), apiLanguage, controller.signal);
+            const bands = automatic && model && strategy === "api_only" && (active.remaining ?? Infinity) >= 2
+              ? imageReadingBands(pixels) : undefined;
+            const primary = await recognizeConfiguredImage(active.id, bands?.[0] ?? imagePayload(), apiLanguage, controller.signal);
+            if (bands) {
+              publish(primary);
+              progress(50);
+              primary.push(...await recognizeConfiguredImage(active.id, bands[1], apiLanguage, controller.signal));
+            }
             progress(strategy === "collab" && aiModel ? 55 : 90);
             if (strategy === "collab" && aiModel) {
               try {
+                if (automatic) publish(primary);
                 const check = await recognizeAiImage(aiModel.id, imagePayload(), apiLanguage, controller.signal);
                 if (normalizeForOcrCompare(primary) === normalizeForOcrCompare(check)) {
                   paragraphs = primary;
@@ -165,7 +234,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
               paragraphs = primary;
             }
           } catch (error) {
-            if (controller.signal.aborted) throw error;
+            if (controller.signal.aborted || published) throw error;
             apiError = error;
           }
         }
@@ -193,42 +262,42 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
       } else {
         const files = await import("./files");
         const local = await files.recognizeImage(pixels, language, controller.signal, progress);
-        if (task.current !== controller || controller.signal.aborted) return;
+        if (recognition.current !== controller || controller.signal.aborted) return;
         resetResult();
         setText(local.text);
-        setNotice(l("未配置 OCR API 或视觉模型，已使用本机离线 OCR。",
+        setTrigger("ocr");
+        setOcrNotice(l("未配置 OCR API 或视觉模型，已使用本机离线 OCR。",
           "No OCR API or vision model is configured, so local offline OCR was used."));
         setPhotoReview(local.lowConfidence ? "lowConfidence" : "proofread");
         return;
       }
 
-      if (task.current !== controller || controller.signal.aborted) return;
+      if (recognition.current !== controller || controller.signal.aborted) return;
       const cleaned = paragraphs.map(item => ({ ...item, text: item.text.trim() })).filter(item => item.text);
-      const output = cleaned.map(item => item.text).join("\n\n");
-      if (!output) throw new ApiError(502, "ocr_empty");
-      if ([...output].length > MAX_DOCUMENT_CHARS) throw new ApiError(413, "document_too_long");
-      resetResult();
-      setText(output);
-      if (notice) setNotice(notice);
+      if (!published || strategy !== "collab") publish(cleaned);
+      if (notice) setOcrNotice(notice);
       setPhotoReview(cleaned.some(item => item.uncertain || (item.confidence !== null && item.confidence < 0.6))
         ? "lowConfidence" : "proofread");
     } catch (error) {
-      if (task.current !== controller) return;
-      if (controller.signal.aborted) {
-        setNotice(t("v4.camera.errors.stopped"));
+      if (recognition.current !== controller) return;
+      if (published) {
+        stopAll();
+        setOcrNotice(l("仅识别了部分图片，请重新识别。", "Only part of the image was recognized. Retry recognition."));
+      } else if (controller.signal.aborted) {
+        setOcrNotice(t("v4.camera.errors.stopped"));
       } else if (error instanceof ApiError) {
-        setNotice(humanError(error, chinese));
+        setOcrNotice(humanError(error, chinese));
       } else {
         const code = error instanceof Error
           ? error.name === "TimeoutError" ? "timeout" : error.message : "ocr_assets";
         const translated = t(`v4.camera.errors.${code}`, { defaultValue: "" });
-        setNotice(translated || humanError(error, chinese));
+        setOcrNotice(translated || humanError(error, chinese));
       }
     } finally {
       pixels.width = pixels.height = 0;
-      if (task.current === controller) {
-        task.current = null;
-        setBusy(undefined);
+      if (recognition.current === controller) {
+        recognition.current = null;
+        setRecognizing(false);
       }
     }
   }
@@ -239,6 +308,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
       setBusy(undefined);
       setFilename(file.name);
       setText("");
+      setPickerVersion(version => version + 1);
       setPdfFile(file);
       resetResult();
       return;
@@ -253,7 +323,10 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     try {
       const files = await import("./files");
       const value = await files.readDocument(file, controller.signal);
-      if (!controller.signal.aborted && task.current === controller) setText(value);
+      if (!controller.signal.aborted && task.current === controller) {
+        setText(value);
+        setTrigger("ocr");
+      }
     } catch (error) {
       if (task.current === controller) setNotice(controller.signal.aborted ? l("已取消读取。", "Reading stopped.") : fileError(error, l));
     } finally {
@@ -268,7 +341,8 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     if (task.current || !model || lacksQuota || !plan.parts || !plan.count) return;
     const controller = new AbortController();
     task.current = controller;
-    const next: Job = job && !finished ? { ...job, outputs: [...job.outputs] } : {
+    setTrigger(undefined);
+    const next: Job = job && !finished ? { ...job, parts: plan.parts, outputs: [...job.outputs] } : {
       parts: plan.parts,
       outputs: [],
       index: 0,
@@ -289,6 +363,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
             });
           if (task.current !== controller) return;
           if (controller.signal.aborted || response.status !== "done") {
+            setTrigger(undefined);
             setNotice(controller.signal.aborted
               ? l("已停止。可以从当前片段继续。", "Stopped. Resume from this section when ready.")
               : humanError(response.failure, chinese));
@@ -318,10 +393,14 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
 
   const filePrivacy = <HelpHint
     label={l("查看文件隐私说明", "About file privacy")}
-    summary={localEdition
+    summary={!image && automatic
+      ? l("开启自动翻译后，读取的文档文字和选中页的识别结果会发送给翻译模型。", "Auto-translate sends extracted text and selected OCR results to the translation model.")
+      : image
+      ? l("点击识别后，开启自动翻译会将识别文字发送给翻译模型。长图可能分两次识别并计费。", "With auto-translate enabled, recognition sends text to the translation model. Long images may use two billed OCR calls.")
+      : localEdition
       ? l("文件在本机处理，配置与密钥只保存在当前浏览器。", "Files are processed locally; settings and keys stay in this browser.")
       : l("文件在本机解析，云端识别与翻译发送前会明确确认。", "Files are parsed locally; cloud recognition and translation are confirmed before sending.")}>
-    <p>{localEdition
+    <p>{image || automatic ? l("可在翻译偏好中关闭自动翻译后先校对。", "Turn off auto-translate in preferences to proofread first.") : localEdition
       ? l("只有你在设置中启用的 OCR 服务、确认发送的页图或翻译文本会直连对应供应商。当前会话结果仅留在本页。",
         "Only the OCR service you enable in Settings, confirmed page images or translation text are sent directly to the corresponding provider. Session results stay on this page.")
       : l("云端识别会先展示页图并要求确认；翻译只发送已校对采用的文字并计入额度。当前会话内容仅留在本页。",
@@ -377,13 +456,14 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
       {busy === "reading" && <span role="status">{l("读取中…", "Extracting…")}</span>}
     </div>}
     {photo && <PhotoReview key={photo.id} file={photo.file} busy={!!busy} onRemove={() => replacePhoto()} onRead={readPhoto}
-      onStop={busy === "reading" ? () => task.current?.abort() : undefined}
+      onStop={busy === "reading" ? stopAll : undefined}
       phase={busy === "reading" ? t(ocrProgress === undefined ? "v4.camera.loading" : "v4.camera.recognizing", { percent: ocrProgress })
         : photoReview && !busy ? t(`v4.camera.${photoReview}`) : ""} />}
     {failure && <p className="notice error" role="alert">{failure} <button onClick={() => void refresh()}>{l("刷新模型", "Refresh models")}</button></p>}
     {localEdition && catalog && !model && <p className="notice"><Link to="/settings?section=translation">
       {l("先提取或校对文字，也可在设置中添加直连模型。", "You can extract and edit text now. Add a browser-connected model in Settings to translate.")}</Link></p>}
-    {!image && pdfFile ? <PdfWorkspace file={pdfFile} filename={filename} chinese={chinese} catalog={catalog}
+    {!image && automatic && !pdfFile && <span className="muted">{l("自动翻译已开启，选取文件后会将提取的文字发送给翻译模型。", "Auto-translate is on. Choosing a file sends extracted text to the translation model.")}</span>}
+    {!image && pdfFile ? <PdfWorkspace key={pickerVersion} automatic={automatic} file={pdfFile} filename={filename} chinese={chinese} catalog={catalog}
       modelId={modelChoice} sourceLanguage={source} targetLanguage={target}
       onModelChange={value => setModel(value)} onSourceChange={value => setSource(value)}
       onTargetChange={value => setTarget(value)} refreshCatalog={refresh} /> : <>
@@ -398,19 +478,22 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
         onSourceChange={value => { setSource(value); resetResult(); }} onTargetChange={value => { setTarget(value); resetResult(); }} />
       <div className="translation-columns advanced-results">
         <label className="translation-panel"><span>{l("可编辑原文", "Editable source")}</span>
-          <textarea dir="auto" value={text} disabled={!!busy} maxLength={120_000} onChange={event => { setText(event.target.value); resetResult(); }} />
+          <textarea ref={sourceRef} dir="auto" value={text} readOnly={busy === "reading"} maxLength={120_000}
+            onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
+            onChange={event => editSource(event.target.value)} />
         </label>
         <label className="translation-panel translated"><span>{l("译文", "Translation")}</span>
-          <textarea dir="auto" readOnly value={output + delta} />
+          <textarea ref={outputRef} dir="auto" readOnly value={output + delta} />
         </label>
       </div>
     </div>
     {plan.error != null && <p role="alert" className="notice error">{fileError(plan.error, l)}</p>}
     {lacksQuota && !finished && <p role="status" className="notice">{l("今日剩余额度不足以翻译剩余片段。可减少原文，或等待额度重置。", "Today's quota cannot cover the remaining sections. Shorten the text or wait for the quota to reset.")}</p>}
+    {ocrNotice && <p className="notice" role="status">{ocrNotice}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="control-row">
       {busy ? (image && busy === "reading" ? null
-        : <button className="primary" type="button" onClick={() => task.current?.abort()}>{l("停止", "Stop")}</button>)
+        : <button className="primary" type="button" onClick={stopAll}>{l("停止", "Stop")}</button>)
         : <button className="primary" type="button" disabled={!model || !plan.count || lacksQuota || !!finished} onClick={() => void translate()}>
           {job ? l("继续翻译", "Resume translation") : l("开始翻译", "Translate")}</button>}
       {finished && <button type="button" onClick={() => downloadText(output, safeName)}>{l("导出 UTF-8", "Export UTF-8")}</button>}
