@@ -9,7 +9,7 @@ function textLimit(text: string) {
   return text;
 }
 
-async function docxText(file: File, signal: AbortSignal) {
+async function docxText(file: File, signal: AbortSignal, capture?: (body: Element, paragraphs: string[]) => void) {
   const { BlobReader, ZipReader } = await import("@zip.js/zip.js");
   const zip = new ZipReader(new BlobReader(file), { useWebWorkers: false });
   try {
@@ -69,6 +69,7 @@ async function docxText(file: File, signal: AbortSignal) {
       }
       return value;
     });
+    capture?.(body, paragraphs);
     return textLimit(paragraphs.join("\n\n"));
   } finally {
     await zip.close();
@@ -259,6 +260,77 @@ export async function recognizeImage(source: HTMLCanvasElement | string, languag
     };
   } finally {
     worker?.terminate();
-    if (typeof source !== "string") source.width = source.height = 0;
+  }
+}
+
+export async function translatedWord(file: File, rows: { source: string; translation: string }[], both: boolean, color: string, preview: (body: Element) => void) {
+  const { BlobReader, BlobWriter, ZipReader, ZipWriter, TextReader } = await import("@zip.js/zip.js");
+  const signal = AbortSignal.timeout(45000);
+  let documentXml = "";
+  await docxText(file, signal, (body, values) => {
+    const xml = body.ownerDocument;
+    const ns = xml.documentElement.namespaceURI!;
+    const make = (tag: string) => xml.createElementNS(ns, "w:" + tag);
+    const paragraphs = Array.from(body.getElementsByTagNameNS(ns, "p")).filter((_, i) => values[i].trim());
+    const originals = values.filter(value => value.trim());
+    const aligned = paragraphs.length === rows.length;
+    if (!aligned) {
+      const section = Array.from(body.children).find(child => child.localName === "sectPr");
+      body.replaceChildren(...(section ? [section] : []));
+    }
+    rows.forEach((row, i) => {
+      const p = aligned ? paragraphs[i] : make("p");
+      if (!aligned) body.insertBefore(p, body.getElementsByTagNameNS(ns, "sectPr")[0] ?? null);
+      const texts = Array.from(p.getElementsByTagNameNS(ns, "t"));
+      const style = p.getElementsByTagNameNS(ns, "rPr")[0];
+      const keep = both && aligned && originals[i].trim() === row.source;
+      if (!keep) {
+        for (const node of texts) node.remove();
+        for (const tag of ["tab", "br", "cr"]) {
+          for (const node of Array.from(p.getElementsByTagNameNS(ns, tag))) {
+            if (node.parentElement?.localName === "r" && !node.hasAttributeNS(ns, "type")) node.remove();
+          }
+        }
+      }
+      function append(value: string, translated: boolean) {
+        const run = make("r");
+        const props = (style?.cloneNode(true) as Element | undefined) ?? make("rPr");
+        if (translated) {
+          props.getElementsByTagNameNS(ns, "color")[0]?.remove();
+          const ink = make("color");
+          ink.setAttributeNS(ns, "w:val", color.slice(1).toUpperCase());
+          props.append(ink);
+        }
+        run.append(props);
+        if (both && translated) run.append(make("br"));
+        for (const part of value.split(/(\n|\t)/)) {
+          if (part === "\n" || part === "\t") run.append(make(part === "\n" ? "br" : "tab"));
+          else {
+            const text = make("t");
+            text.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+            text.textContent = part;
+            run.append(text);
+          }
+        }
+        p.append(run);
+      }
+      if (both && !keep) append(row.source, false);
+      append(row.translation, true);
+    });
+    preview(body);
+    documentXml = new XMLSerializer().serializeToString(xml);
+  });
+  const reader = new ZipReader(new BlobReader(file), { useWebWorkers: false });
+  const writer = new ZipWriter(new BlobWriter("application/vnd.openxmlformats-officedocument.wordprocessingml.document"), { useWebWorkers: false });
+  try {
+    for await (const entry of reader.getEntriesGenerator()) {
+      if (entry.directory) continue;
+      const data = entry.filename === "word/document.xml" ? new TextReader(documentXml)
+        : new BlobReader(await entry.getData(new BlobWriter(), { signal, checkSignature: true }));
+      await writer.add(entry.filename, data, { signal });
+    }
+    return await writer.close();
+  } finally {
+    await reader.close();
   }
 }

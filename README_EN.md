@@ -128,8 +128,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.9`
-- Static: `ghcr.io/atomic994/transstack-local:0.9.9`
+- Server: `ghcr.io/atomic994/transstack:0.9.10`
+- Static: `ghcr.io/atomic994/transstack-local:0.9.10`
 
 ### Static edition
 
@@ -160,7 +160,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.9` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.10` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 

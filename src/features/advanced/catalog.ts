@@ -32,10 +32,6 @@ export function useCatalog(chinese: boolean) {
   return { catalog, failure, refresh };
 }
 
-export function downloadText(text: string, filename: string, type = "text/plain;charset=utf-8") {
-  downloadFile(new Blob([text], { type }), filename);
-}
-
 export function downloadFile(file: Blob, filename: string) {
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");

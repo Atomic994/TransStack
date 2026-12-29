@@ -126,13 +126,16 @@ test("personal PDF uses a CORS vision endpoint directly when no OCR API is confi
   expect(translation).not.toContain("data:image");
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export bilingual Markdown", exact: true }).click();
+  await page.getByRole("button", { name: "Preview bilingual Markdown", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Lokale Übersetzung");
+  await page.getByRole("button", { name: "Confirm download" }).click();
   const markdown = await readFile((await (await download).path())!, "utf8");
   expect(markdown).toContain("FIRST TEXT LAYER 230 V");
   expect(markdown).toContain("LOCAL VISION OCR 230 V");
   expect(markdown).toContain("Lokale Übersetzung");
   await page.evaluate("window.print = () => { window.__printed = (window.__printed || 0) + 1; }");
-  await page.getByRole("button", { name: "Print / Save as bilingual PDF", exact: true }).click();
+  await page.getByRole("button", { name: "Bilingual print preview", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm print" }).click();
   expect(await page.evaluate("window.__printed")).toBe(1);
   expect(localApi).toEqual([]);
 });

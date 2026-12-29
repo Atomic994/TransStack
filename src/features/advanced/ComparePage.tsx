@@ -10,7 +10,8 @@ import { requestTranslation, type Result } from "@/features/translate/services/r
 import { humanError } from "@/lib/api";
 import { createRequestId } from "@/lib/requestId";
 import type { Label } from "./components";
-import { downloadText, useCatalog } from "./catalog";
+import { TextPreview } from "./PreviewButton";
+import { useCatalog } from "./catalog";
 import type { PublicModel, TranslationRequest } from "../../../shared/contracts";
 
 export default function ComparePage() {
@@ -125,8 +126,7 @@ export default function ComparePage() {
             {result.output && <button onClick={() => void navigator.clipboard.writeText(result.output)
               .then(() => setNotice(l("已复制译文", "Translation copied")))
               .catch(() => setNotice(l("无法访问剪贴板", "Clipboard unavailable")))}>{l("复制", "Copy")}</button>}
-            {result.status === "done" && <button onClick={() => downloadText(result.output, "translation-" + model.id.slice(0, 8) + ".txt")}>
-              {l("导出", "Export")}</button>}
+            {result.status === "done" && <TextPreview text={result.output} name={"translation-" + model.id.slice(0, 8) + ".txt"}>{l("预览 TXT", "Preview TXT")}</TextPreview>}
           </div>
         </article>;
       })}

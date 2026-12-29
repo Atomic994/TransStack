@@ -1,7 +1,7 @@
 {
   "name": "translate",
   "private": true,
-  "version": "0.9.9",
+  "version": "0.9.10",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5170",
@@ -44,6 +44,7 @@
     "ipaddr.js": "2.5.0",
     "lucide-react": "^0.563.0",
     "mediabunny": "1.66.8",
+    "pdf-lib": "1.17.1",
     "radix-ui": "^1.4.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

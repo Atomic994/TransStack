@@ -12,10 +12,13 @@ import { requestTranslation } from "@/features/translate/services/requestTransla
 import { ApiError, humanError } from "@/lib/api";
 import { createRequestId } from "@/lib/requestId";
 import { copyText } from "@/lib/copyText";
-import { MAX_DOCUMENT_CHARS, splitDocument, type TextPart } from "../../../shared/fileLimits";
+import { pairedText } from "./pairedText";
+import TranslationDownload, { type Picture } from "./TranslationDownload";
+import { MAX_OCR_IMAGE_EDGE, MAX_DOCUMENT_CHARS, splitDocument, type TextPart } from "../../../shared/fileLimits";
 import type { TranslationRequest } from "../../../shared/contracts";
 import type { Label } from "./components";
-import { downloadText, useCatalog } from "./catalog";
+import { TextPreview } from "./PreviewButton";
+import { useCatalog } from "./catalog";
 import ImageFileButtons from "./ImageFileButtons";
 import PhotoReview from "./PhotoReview";
 import PdfWorkspace from "./PdfWorkspace";
@@ -62,6 +65,8 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
   const [source, setSource] = useState(prefs.sourceLanguage);
   const [target, setTarget] = useState(prefs.targetLanguage);
   const [modelChoice, setModel] = useState(prefs.modelId);
+  const [picture, setPicture] = useState<Picture>();
+  const [word, setWord] = useState<File>();
   const [filename, setFilename] = useState("");
   const [pdfFile, setPdfFile] = useState<File>();
   const [photo, setPhoto] = useState<{ file: File; id: number }>();
@@ -104,7 +109,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
   const pendingChars = (job ? plan.parts?.slice(job.index) ?? [] : plan.parts ?? [])
     .reduce((size, part) => size + (part.translate ? [...part.text].length : 0), 0);
   const lacksQuota = !!catalog && (totalSegments - completedSegments > catalog.quota.requests || pendingChars > catalog.quota.chars);
-  const safeName = ((filename || (image ? "image" : "document")).replace(/\.[^.]+$/, "")
+  const safeName = ((photo?.file.name || filename || (image ? "image" : "document")).replace(/\.[^.]+$/, "")
     .replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 80) || "document") + "-translated." + (/\.md$/i.test(filename) ? "md" : "txt");
 
   const runAutomatic = useEffectEvent(() => { void translate(); });
@@ -156,6 +161,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     setOcrNotice("");
     task.current = null;
     setBusy(undefined);
+    setPicture(undefined);
     setPhoto(file ? { file, id: ++photoNumber.current } : undefined);
     if (!file) setPickerVersion(version => version + 1);
     setPhotoReview(undefined);
@@ -171,12 +177,18 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     setTrigger(undefined);
     setOcrNotice("");
     let published = false;
+
+    function remember(items: Pick<OcrResultParagraph, "bbox" | "text">[]) {
+      const boxes = items.filter(item => item.text.trim()).map(item => item.bbox);
+      setPicture({ canvas: pixels, boxes });
+    }
     function publish(items: OcrResultParagraph[]) {
       controller.signal.throwIfAborted();
       const value = items.map(item => item.text.trim()).filter(Boolean).join("\n\n");
       if (!value) throw new ApiError(502, "ocr_empty");
       if ([...value].length > MAX_DOCUMENT_CHARS) throw new ApiError(413, "document_too_long");
       if (!published) resetResult();
+      remember(items);
       published = true;
       setText(value);
       setTrigger("ocr");
@@ -206,11 +218,23 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
           try {
             const bands = automatic && model && strategy === "api_only" && (active.remaining ?? Infinity) >= 2
               ? imageReadingBands(pixels) : undefined;
-            const primary = await recognizeConfiguredImage(active.id, bands?.[0] ?? imagePayload(), apiLanguage, controller.signal);
+            const readBand = async (index: number) => {
+              const band = bands?.[index];
+              const items = await recognizeConfiguredImage(active.id, band?.image ?? imagePayload(), apiLanguage, controller.signal);
+              const scale = Math.max(1, Math.max(pixels.width, band?.height ?? pixels.height) / MAX_OCR_IMAGE_EDGE);
+              return items.map(item => {
+                const box = item.bbox;
+                return { ...item, bbox: box && {
+                  x: box.x * scale, y: box.y * scale + (band?.top ?? 0),
+                  width: box.width * scale, height: box.height * scale,
+                } };
+              });
+            };
+            const primary = await readBand(0);
             if (bands) {
               publish(primary);
               progress(50);
-              primary.push(...await recognizeConfiguredImage(active.id, bands[1], apiLanguage, controller.signal));
+              primary.push(...await readBand(1));
             }
             progress(strategy === "collab" && aiModel ? 55 : 90);
             if (strategy === "collab" && aiModel) {
@@ -264,7 +288,10 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
         const local = await files.recognizeImage(pixels, language, controller.signal, progress);
         if (recognition.current !== controller || controller.signal.aborted) return;
         resetResult();
-        setText(local.text);
+        remember(local.paragraphs);
+        published = true;
+        const grouped = local.paragraphs.map(item => item.text).join("\n\n");
+        setText(grouped.replace(/\s/g, "") === local.text.replace(/\s/g, "") ? grouped : local.text);
         setTrigger("ocr");
         setOcrNotice(l("未配置 OCR API 或视觉模型，已使用本机离线 OCR。",
           "No OCR API or vision model is configured, so local offline OCR was used."));
@@ -294,7 +321,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
         setOcrNotice(translated || humanError(error, chinese));
       }
     } finally {
-      pixels.width = pixels.height = 0;
+      if (!published) pixels.width = pixels.height = 0;
       if (recognition.current === controller) {
         recognition.current = null;
         setRecognizing(false);
@@ -324,6 +351,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
       const files = await import("./files");
       const value = await files.readDocument(file, controller.signal);
       if (!controller.signal.aborted && task.current === controller) {
+        setWord(/\.docx$/i.test(file.name) ? file : undefined);
         setText(value);
         setTrigger("ocr");
       }
@@ -496,7 +524,10 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
         : <button className="primary" type="button" onClick={stopAll}>{l("停止", "Stop")}</button>)
         : <button className="primary" type="button" disabled={!model || !plan.count || lacksQuota || !!finished} onClick={() => void translate()}>
           {job ? l("继续翻译", "Resume translation") : l("开始翻译", "Translate")}</button>}
-      {finished && <button type="button" onClick={() => downloadText(output, safeName)}>{l("导出 UTF-8", "Export UTF-8")}</button>}
+      {finished && <TranslationDownload pages={[pairedText(job.parts, job.outputs)]} picture={picture} word={word}
+        format={image ? "png" : word ? "docx" : /\.md$/i.test(filename) ? "md" : "txt"}
+        name={safeName.replace(/-translated\.\w+$/, "")} />}
+      {finished && <TextPreview text={output} name={safeName}>{l("预览 UTF-8", "Preview UTF-8")}</TextPreview>}
       {image && finished && <button type="button" onClick={() => void copyText(output)
         .then(() => setNotice(t("v4.copy.done")), () => setNotice(t("v4.copy.failed")))}>{t("v4.copy.translation")}</button>}
       {text && <span className="muted" role="status">{job ? `${completedSegments} / ${totalSegments}` : totalSegments} {l("个片段", "sections")}</span>}

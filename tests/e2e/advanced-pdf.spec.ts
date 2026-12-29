@@ -173,8 +173,17 @@ test("classifies text, scanned, mixed and blank pages, runs local OCR without up
   await page.getByRole("button", { name: "Bilingual", exact: true }).click();
   expect(posts).toHaveLength(countAfterTranslation);
 
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
+  await page.getByRole("button", { name: "Bilingual print preview" }).click();
+  await expect(page.getByRole("dialog").locator(".pdf-print-document")).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-printed", "yes");
+  await page.getByRole("button", { name: "Confirm print" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+
   const markdownDownload = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export bilingual Markdown", exact: true }).click();
+  await page.getByRole("button", { name: "Preview bilingual Markdown", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("LOCAL PDF SAMPLE");
+  await page.getByRole("button", { name: "Confirm download" }).click();
   const markdown = await markdownDownload;
   const markdownText = await readFile(await markdown.path(), "utf8");
   expect(markdown.suggestedFilename()).toBe("mixed-scan-bilingual.md");
@@ -309,7 +318,7 @@ test("auto-translates a document and starts the first PDF translation before the
   await page.goto("/document");
   const picker = page.getByLabel("Choose file", { exact: true });
   await picker.setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("Document text") });
-  await expect(page.getByRole("button", { name: "Export UTF-8" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Preview UTF-8" })).toBeEnabled();
   expect(sent).toEqual(["Document text"]);
   const jpeg = await scannedJpeg(page);
   await picker.setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: mixedPdf(jpeg, true) });

@@ -386,7 +386,7 @@ export function canvasToOcrDataUrl(source: HTMLCanvasElement) {
 }
 
 // Split only at a clear horizontal gutter between two blocks of dark text.
-export function imageReadingBands(canvas: HTMLCanvasElement): OcrImage[] | undefined {
+export function imageReadingBands(canvas: HTMLCanvasElement) {
   const { width, height } = canvas;
   if (height < 480 || width < 240) return;
   const context = canvas.getContext("2d");
@@ -414,7 +414,7 @@ export function imageReadingBands(canvas: HTMLCanvasElement): OcrImage[] | undef
     band.width = width;
     band.height = index ? height - split : split;
     band.getContext("2d")!.drawImage(canvas, 0, -top);
-    try { return { pageNumber: 1, dataUrl: canvasToOcrDataUrl(band) }; }
+    try { return { image: { pageNumber: 1, dataUrl: canvasToOcrDataUrl(band) }, top, height: band.height }; }
     finally { band.width = band.height = 0; }
   });
 }

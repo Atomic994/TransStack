@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
+import { ZipReader, BlobReader, TextWriter, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { expect, test } from "@playwright/test";
 import { mockText, password } from "../fixtures.ts";
 import { browserAdminSession } from "../unsplash-fixture.ts";
@@ -76,7 +76,9 @@ test("extracts DOCX and PDF, rejects macros and translates editable Markdown sec
   await page.getByRole("button", { name: "Translate", exact: true }).click();
   await expect(output).toHaveValue(mockText + "\n\n" + mockText);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export UTF-8" }).click();
+  await page.getByRole("button", { name: "Preview UTF-8" }).click();
+  await expect(page.getByRole("dialog")).toContainText(mockText);
+  await page.getByRole("button", { name: "Confirm download" }).click();
   const exported = await download;
   expect(exported.suggestedFilename()).toBe("sample-translated.md");
   expect(await readFile(await exported.path(), "utf8")).toBe(mockText + "\n\n" + mockText);
@@ -88,9 +90,114 @@ test("extracts DOCX and PDF, rejects macros and translates editable Markdown sec
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Resume from this section" })).toBeVisible();
   await page.getByRole("button", { name: "Resume translation" }).click();
-  await expect(page.getByRole("button", { name: "Export UTF-8" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preview UTF-8" })).toBeVisible();
   await expect(output).toHaveValue(mockText + "\n\n" + mockText);
   expect(sent.slice(2)).toEqual(["Fast part", "Slow fixture", "Slow fixture"]);
+});
+
+test("exports themed Word paragraphs and a translated PDF", async ({ page }) => {
+  await page.goto("/document");
+  const file = page.locator('input[type=file]');
+  await file.setInputFiles({ name: "sample.docx", mimeType: "application/zip", buffer: await docx() });
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await page.getByLabel("Download content").selectOption("both");
+  await page.evaluate(() => document.documentElement.style.setProperty("--primary", "#0842a0"));
+  const word = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Preview DOCX" }).click();
+  await expect(page.getByRole("dialog")).toContainText(mockText);
+  await page.getByRole("button", { name: "Confirm download" }).click();
+  const zip = new ZipReader(new BlobReader(new Blob([new Uint8Array(await readFile(await (await word).path()))])));
+  const entry = (await zip.getEntries()).find(e => e.filename === "word/document.xml");
+  if (!entry || entry.directory) throw Error("Missing document");
+  const xml = await entry.getData(new TextWriter());
+  expect(xml).toContain("First paragraph");
+  expect(xml).toContain("0842A0");
+  expect(xml.split(mockText)).toHaveLength(3);
+  await zip.close();
+  await file.setInputFiles({ name: "sample.pdf", mimeType: "application/pdf", buffer: pdf() });
+  await expect(page.getByRole("textbox", { name: "Editable source" })).toHaveValue("PDF TEXT SAMPLE");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await page.getByLabel("Download content").selectOption("both");
+  const result = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Preview PDF" }).click();
+  await expect(page.getByRole("dialog").locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm download" }).click();
+  const buffer = await readFile(await (await result).path());
+  const { PDFDocument } = await import("pdf-lib");
+  expect((await PDFDocument.load(buffer)).getPageCount()).toBe(1);
+  await file.setInputFiles({ name: "roundtrip.pdf", mimeType: "application/pdf", buffer });
+  await expect(page.getByRole("textbox", { name: "Editable source" })).toHaveValue(/PDF TEXT SAMPLE\s+你好，世界/);
+  await file.setInputFiles({ name: "color.txt", mimeType: "text/plain", buffer: Buffer.from("Hello {test}") });
+  await expect(page.getByRole("textbox", { name: "Editable source" })).toHaveValue("Hello {test}");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await page.getByLabel("Download content").selectOption("both");
+  const downloads: string[] = [];
+  page.on("download", item => downloads.push(item.suggestedFilename()));
+  await page.getByRole("button", { name: "Preview TXT" }).click();
+  await expect(page.getByRole("dialog").locator("pre")).toContainText("Hello {test}");
+  await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(downloads).toEqual([]);
+  const rich = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Preview colored text (RTF)" }).click();
+  await expect(page.getByRole("dialog")).toContainText(mockText);
+  await page.getByRole("button", { name: "Confirm download" }).click();
+  const rtf = await readFile(await (await rich).path(), "ascii");
+  expect(rtf).toContain("\\red8\\green66\\blue160");
+  expect(rtf).toContain("Hello \\{test\\}");
+  expect(rtf).toContain("\\u20320?\\u22909?");
+});
+
+test("previews multiple PDF pages before download", async ({ page }) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  for (const label of ["First page sample", "Second page sample"]) doc.addPage().drawText(label);
+  await page.goto("/document");
+  await page.getByLabel("Choose file").setInputFiles({
+    name: "pages.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()),
+  });
+  await expect(page.getByText("2 pages classified locally", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await page.getByRole("button", { name: "Preview PDF", exact: true }).click();
+  const preview = page.getByRole("dialog");
+  await expect(preview).toContainText("1 / 2");
+  const confirm = preview.getByRole("button", { name: "Confirm download" });
+  await expect(confirm).toBeEnabled();
+  const downloads: string[] = [];
+  page.on("download", item => downloads.push(item.suggestedFilename()));
+  // Fail the second page twice, then recover in the same dialog.
+  await page.evaluate(() => {
+    const original = window.createImageBitmap;
+    let remaining = 2;
+    window.createImageBitmap = () => {
+      if (--remaining === 0) window.createImageBitmap = original;
+      throw new Error("Simulated decode failure");
+    };
+  });
+  await preview.getByRole("button", { name: "Next" }).click();
+  await expect(preview.getByRole("alert")).toContainText("Preview failed");
+  await expect(confirm).toBeDisabled();
+  await confirm.evaluate(button => (button as HTMLButtonElement).click());
+  await confirm.press("Enter");
+  await expect(preview.getByRole("alert")).toBeVisible();
+  const retry = preview.getByRole("button", { name: "Regenerate preview" });
+  await retry.click();
+  await expect(preview.getByRole("alert")).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await retry.click();
+  await expect(confirm).toBeEnabled();
+  await expect(preview).toContainText("2 / 2");
+  await expect(preview.locator("canvas")).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Preview PDF", exact: true }).click();
+  await expect(confirm).toBeEnabled();
+  expect(downloads).toEqual([]);
+  await preview.getByRole("button", { name: "Next" }).click();
+  await expect(preview).toContainText("2 / 2");
+  await expect(preview.locator("canvas")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
 });
 
 test("runs same-origin image OCR before sending any text", async ({ page, baseURL }) => {
@@ -124,6 +231,16 @@ test("runs same-origin image OCR before sending any text", async ({ page, baseUR
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.getByRole("button", { name: "Translate", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue(/^你好，世界\s*$/);
+  for (const mode of ["translation", "both"]) {
+    await page.getByLabel("Download content").selectOption(mode);
+    const result = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Preview PNG" }).click();
+    await expect(page.getByRole("dialog").locator("canvas")).toBeVisible();
+    await page.getByRole("button", { name: "Confirm download" }).click();
+    const bytes = await readFile(await (await result).path());
+    expect(bytes.readUInt32BE(16)).toBe(800);
+    expect(bytes.readUInt32BE(20)).toBeGreaterThanOrEqual(mode === "both" ? 141 : 140);
+  }
 });
 
 test("starts translation during image OCR and expands both editors", async ({ page, baseURL }) => {
@@ -250,6 +367,13 @@ test("compares public models, generates a vocabulary story on demand and renders
   await page.getByRole("button", { name: "Compare translations" }).click();
   await expect(page.getByRole("textbox", { name: "Fixture Translator translation", exact: true })).toHaveValue(mockText);
   await expect(page.getByRole("textbox", { name: "Fixture Translator B translation", exact: true })).toHaveValue("您好，世界！");
+  for (const name of ["Fixture Translator translation", "Fixture Translator B translation"]) {
+    const output = page.getByRole("textbox", { name, exact: true });
+    const expected = await output.inputValue();
+    await page.locator("article").filter({ has: output }).getByRole("button", { name: "Preview TXT" }).click();
+    await expect(page.getByRole("dialog").locator("pre")).toHaveText(expected);
+    await page.keyboard.press("Escape");
+  }
   expect(await (await page.request.get("/api/history")).json()).toEqual([]);
   if (info.project.name === "chromium") {
     await page.screenshot({ path: info.outputPath("model-comparison.png"), fullPage: true });
