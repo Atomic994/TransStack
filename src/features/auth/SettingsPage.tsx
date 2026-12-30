@@ -47,7 +47,7 @@ export default function SettingsPage() {
   const saveVersion = useRef(0);
   const [catalog, setCatalog] = useState<{ models: PublicModel[]; defaultId: string | null }>();
   const [modelsFailed, setModelsFailed] = useState(false);
-  const [modelAttempt, retryModels] = useState(0);
+
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [legacy, setLegacy] = useState(false);
   const [legacyTarget, setLegacyTarget] = useState<string | undefined>();
@@ -67,25 +67,30 @@ export default function SettingsPage() {
     .map(id => ({ id, name: id === "data" ? label("资料管理", "Personal data") : t(`v3.settings.groups.${id}`), icon: groups[id] }));
 
   useEffect(() => {
+    if (section !== "translation" || catalog || modelsFailed) return;
     const request = new AbortController();
     personalRequest<{ models: PublicModel[]; defaultId: string | null }>("/models", { signal: request.signal }).then(data => {
       if (!request.signal.aborted) setCatalog(data);
     }).catch(() => { if (!request.signal.aborted) setModelsFailed(true); });
     return () => request.abort();
-  }, [modelAttempt]);
+  }, [section, catalog, modelsFailed]);
   useEffect(() => {
-    let active = true;
+    if (section !== "voice") return;
     const speech = window.speechSynthesis;
     const update = () => setVoices(speech?.getVoices() ?? []);
     const timer = window.setTimeout(update, 0);
     speech?.addEventListener("voiceschanged", update);
+    return () => { window.clearTimeout(timer); speech?.removeEventListener("voiceschanged", update); };
+  }, [section]);
+  useEffect(() => {
+    let active = true;
     const databases = Promise.resolve().then(() => indexedDB.databases?.()).catch(() => undefined);
     void databases.then(rows => {
       let local = false;
       try { local = legacyStorage.some(key => !!localStorage.getItem(key)); } catch { /* Storage is optional. */ }
       if (active) setLegacy(local || !!rows?.some(row => row.name === "poixe_translate_db"));
     });
-    return () => { active = false; window.clearTimeout(timer); speech?.removeEventListener("voiceschanged", update); };
+    return () => { active = false; };
   }, []);
 
   function status(text: string, failed = false) { setMessage({ text, failed }); }
@@ -159,9 +164,9 @@ export default function SettingsPage() {
       </select></label></div>
     </>}
     {section === "translation" && <>
-    {localEdition && <LocalModels onChange={() => retryModels(value => value + 1)} />}
+    {localEdition && <LocalModels onChange={() => { setCatalog(undefined); setModelsFailed(false); }} />}
     <section className="surface settings-card form-stack">
-      {modelsFailed && <p className="notice error" role="alert">{a("modelsFailed")} <button onClick={() => { setModelsFailed(false); retryModels(value => value + 1); }}>{t("v3.navigation.retry")}</button></p>}
+      {modelsFailed && <p className="notice error" role="alert">{a("modelsFailed")} <button onClick={() => setModelsFailed(false)}>{t("v3.navigation.retry")}</button></p>}
       {!models && !modelsFailed && <p role="status" className="muted">{t("v3.navigation.loading")}</p>}
       {models && !models.length && !localEdition && <p className="notice">{a("noModels")}</p>}
       {automaticModel && <label>{a("model")}<select value={preferredModel?.id ?? ""} onChange={event => void update({ modelId: event.target.value })}>
@@ -183,7 +188,7 @@ export default function SettingsPage() {
         </HelpHint>
       </div>
     </section>
-    <PromptTemplatesPanel />
+    <PromptTemplatesPanel models={models} />
     {!localEdition && user.role === "admin" && <DomainTemplatesPanel />}
     </>}
     {section === "ocr" && (localEdition ? <LocalOcrSettings />

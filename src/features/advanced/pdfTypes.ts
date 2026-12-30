@@ -22,6 +22,7 @@ export interface PdfParagraph {
   uncertain: boolean;
   confidence: number | null;
   bbox: PdfBox | null;
+  partialOutputs?: string[];
   translation: string;
   translationState: PdfTranslationState;
   translationError: string;

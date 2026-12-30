@@ -20,10 +20,12 @@ export default function useTranslate(restored?: HistoryItem) {
     request.current = controller;
     let latest: Result | null = null;
     await requestTranslation(input, controller.signal, update => {
+      if (request.current !== controller) return;
       const mapped = transform ? transform(update) : update;
       latest = mapped;
-      if (request.current === controller) setResult(mapped);
+      setResult(mapped);
     });
+    if (request.current !== controller || controller.signal.aborted) return null;
     return latest;
   }, [stop]);
   function clear() {

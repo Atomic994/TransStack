@@ -1,6 +1,6 @@
 import TranslationDownload from "./TranslationDownload";
 import { label, labelFill } from "@/i18n/ui";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { localEdition } from "@/deployment";
@@ -10,9 +10,10 @@ import { createRequestId } from "@/lib/requestId";
 import { requestTranslation } from "@/features/translate/services/requestTranslation";
 import {
   MAX_DOCUMENT_CHARS, MAX_DOCUMENT_REQUESTS, MAX_OCR_IMAGE_BYTES, MAX_OCR_PAGE_CHARS, MAX_PDF_BYTES,
-  splitDocument,
+  type TextPart,
 } from "../../../shared/fileLimits";
 import type { TranslationRequest } from "../../../shared/contracts";
+import { createDocumentPlanner } from "./documentPlan";
 import type { Catalog } from "./catalog";
 import { PreviewButton, TextPreview } from "./PreviewButton";
 import { bilingualMarkdown, translatedTextExport } from "./pdfExport";
@@ -126,7 +127,6 @@ export default function PdfWorkspace({
   const ocrTask = useRef<AbortController | null>(null);
   const translationTask = useRef<AbortController | null>(null);
   const previewTask = useRef<AbortController | null>(null);
-  const partialTranslations = useRef<Record<string, string[]>>({});
   const paragraphSequence = useRef(0);
   const [pages, setPages] = useState<PdfPageState[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -159,11 +159,11 @@ export default function PdfWorkspace({
     ?? catalog?.models.find(item => item.id === catalog.defaultId);
   const chunkSize = Math.max(1, Math.min(2500, catalog?.site.maxInput ?? 2500, model?.maxInput ?? 2500));
   const currentPage = pages.find(page => page.number === current);
-  const selectedReady = pages.filter(page => selected.has(page.number) && pageIsReady(page));
+  const selectedReady = useMemo(() => pages.filter(page => selected.has(page.number) && pageIsReady(page)), [pages, selected]);
   const editablePage = selectedReady.length === 1 ? selectedReady[0] : undefined;
   const editableSource = editablePage?.paragraphs.map(paragraph => paragraph.text).join("\n\n") ?? "";
-  const visibleOutput = selectedReady.flatMap(page => page.paragraphs)
-    .map(paragraph => paragraph.translationState === "done" ? paragraph.translation : "").join("\n\n");
+  const visibleOutput = useMemo(() => selectedReady.flatMap(page => page.paragraphs)
+    .map(paragraph => paragraph.translationState === "done" ? paragraph.translation : "").join("\n\n"), [selectedReady]);
   const outputWithDelta = !translating || !delta ? visibleOutput : visibleOutput + (visibleOutput ? "\n\n" : "") + delta;
   const busy = loading || ocrBusy || translating;
 
@@ -315,13 +315,12 @@ export default function PdfWorkspace({
 
   function editParagraph(pageNumber: number, paragraphId: string, update: Partial<Pick<PdfParagraph, "text" | "uncertain">>) {
     if (busy) return;
-    delete partialTranslations.current[paragraphId];
     updatePage(pageNumber, page => ({
       ...page,
       adopted: page.kind === "needs_ocr" ? automatic : page.adopted,
       paragraphs: page.paragraphs.map(paragraph => paragraph.id === paragraphId ? {
         ...paragraph, ...update,
-        ...(update.text !== undefined ? { translation: "", translationState: "untranslated" as const, translationError: "" } : {}),
+        ...(update.text !== undefined ? { partialOutputs: undefined, translation: "", translationState: "untranslated" as const, translationError: "" } : {}),
       } : paragraph),
     }));
     setTranslationStarted(false);
@@ -349,7 +348,6 @@ export default function PdfWorkspace({
 
   function removeParagraph(pageNumber: number, paragraphId: string) {
     if (busy) return;
-    delete partialTranslations.current[paragraphId];
     updatePage(pageNumber, page => ({
       ...page, adopted: page.kind === "needs_ocr" ? automatic : page.adopted,
       paragraphs: page.paragraphs.filter(paragraph => paragraph.id !== paragraphId),
@@ -361,7 +359,6 @@ export default function PdfWorkspace({
     if (!editablePage || busy) return;
     const values = value.split(/\n\s*\n/u).map(item => item.trim()).filter(Boolean);
     const pageNumber = editablePage.number;
-    for (const paragraph of editablePage.paragraphs) delete partialTranslations.current[paragraph.id];
     updatePage(pageNumber, page => {
       const source = page.paragraphs[0]?.source ?? (page.kind === "text" ? "text" : page.ocrMethod ?? "local");
       const paragraphs = values.map((text, index): PdfParagraph => {
@@ -822,26 +819,54 @@ export default function PdfWorkspace({
     setTranslationStarted(false);
   }
 
+  const config = JSON.stringify([model?.id, sourceLanguage, targetLanguage, chunkSize]);
+  const previousConfig = useRef(config);
+  useLayoutEffect(() => {
+    if (previousConfig.current === config) return;
+    previousConfig.current = config;
+    if (!pages.some(page => page.paragraphs.some(p => p.translationState !== "untranslated" || p.partialOutputs))) return;
+    translationTask.current?.abort();
+    translationTask.current = null;
+    setTranslating(false);
+    setPaused(true);
+    setTranslationStarted(false);
+    setTranslationNotice("");
+    setDelta("");
+    setPages(current => current.map(page => ({
+      ...page,
+      paragraphs: page.paragraphs.map(p => ({
+        ...p, partialOutputs: undefined, translation: "", translationError: "", translationState: "untranslated" as const,
+      })),
+    })));
+  }, [config, pages]);
+
+  const makePlan = useMemo(() => createDocumentPlanner(chunkSize, MAX_DOCUMENT_REQUESTS), [chunkSize]);
   const plan = useMemo(() => {
-    const targets = readyParagraphs(pages, selected).filter(paragraph => paragraph.translationState !== "done" && paragraph.text.trim());
+    const targets: { paragraph: PdfParagraph; parts: TextPart[] }[] = [];
     let requests = 0;
+    let chars = 0;
     let tooLong = false;
-    for (const paragraph of targets) {
-      try {
-        requests += splitDocument(paragraph.text, chunkSize).filter(part => part.translate).length;
-      } catch {
+    for (const paragraph of readyParagraphs(pages, selected)) {
+      if (paragraph.translationState === "done" || !paragraph.text.trim()) continue;
+      const partPlan = makePlan(paragraph.text);
+      if (!partPlan.parts) {
         tooLong = true;
+        continue;
       }
+      const index = paragraph.partialOutputs?.length ?? 0;
+      requests += partPlan.remainingRequests[index];
+      chars += partPlan.remainingChars[index];
+      targets.push({ paragraph, parts: partPlan.parts });
     }
-    return { targets, requests, chars: targets.reduce((total, paragraph) => total + [...paragraph.text].length, 0), tooLong };
-  }, [chunkSize, pages, selected]);
+    return { targets, requests, chars, tooLong };
+  }, [makePlan, pages, selected]);
   const quotaShort = Boolean(catalog && (plan.requests > catalog.quota.requests || plan.chars > catalog.quota.chars));
   const tooManyRequests = plan.requests > MAX_DOCUMENT_REQUESTS || plan.tooLong;
 
-  function updateTranslation(paragraphId: string, update: Partial<PdfParagraph>) {
-    setPages(previous => previous.map(page => ({
-      ...page, paragraphs: page.paragraphs.map(paragraph => paragraph.id === paragraphId ? { ...paragraph, ...update } : paragraph),
-    })));
+  function updateTranslation(target: PdfParagraph, update: Partial<PdfParagraph>) {
+    updatePage(target.pageNumber, page => ({
+      ...page, paragraphs: page.paragraphs.map(p => p.id === target.id ? { ...p, ...update } : p),
+    }));
   }
 
   const startAutomatic = useEffectEvent(() => { void translatePages(); });
@@ -865,19 +890,17 @@ export default function PdfWorkspace({
       modelId: model.id, sourceLanguage, targetLanguage, saveHistory: false, preserveLineBreaks: false,
     };
     try {
-      outer: for (const target of plan.targets) {
+      outer: for (const { paragraph: target, parts } of plan.targets) {
         controller.signal.throwIfAborted();
-        const parts = splitDocument(target.text, chunkSize);
-        const outputs = [...(partialTranslations.current[target.id] ?? [])];
+        const outputs = [...(target.partialOutputs ?? [])];
         for (let index = outputs.length; index < parts.length; index++) {
           controller.signal.throwIfAborted();
           const part = parts[index];
           if (!part.translate) {
             outputs.push(part.text);
-            partialTranslations.current = { ...partialTranslations.current, [target.id]: [...outputs] };
             continue;
           }
-          updateTranslation(target.id, { translationState: "pending", translationError: "" });
+          updateTranslation(target, { translationState: "pending", translationError: "", partialOutputs: [...outputs] });
           const response = await requestTranslation({ ...request, requestId: createRequestId(), text: part.text },
             controller.signal, result => {
               if (translationTask.current === controller && !controller.signal.aborted) setDelta(result.output);
@@ -886,7 +909,7 @@ export default function PdfWorkspace({
           if (controller.signal.aborted || response.status !== "done") {
             const code = controller.signal.aborted || response.status === "cancelled"
               ? "cancelled" : response.failure?.code ?? "network_error";
-            updateTranslation(target.id, { translationState: "failed", translationError: code });
+            updateTranslation(target, { translationState: "failed", translationError: code });
             setTranslationNotice(controller.signal.aborted
               ? l("已停止。已完成片段与页面均保留，可从当前片段继续。", "Stopped. Completed sections and pages are kept. Resume from this section when ready.")
               : humanError(response.failure ?? new ApiError(502, code), chinese));
@@ -895,14 +918,13 @@ export default function PdfWorkspace({
             break outer;
           }
           outputs.push(response.output.trim());
-          partialTranslations.current = { ...partialTranslations.current, [target.id]: [...outputs] };
           setDelta("");
         }
         const translation = outputs.join("").trim();
-        updateTranslation(target.id, { translation: translation, translationState: "done", translationError: "" });
-        delete partialTranslations.current[target.id];
+        updateTranslation(target, { translation, partialOutputs: undefined, translationState: "done", translationError: "" });
       }
     } catch (error) {
+      if (translationTask.current !== controller) return;
       setPaused(true);
       if (controller.signal.aborted) {
         setTranslationNotice(l("已停止。已完成片段与页面均保留，可从当前片段继续。",

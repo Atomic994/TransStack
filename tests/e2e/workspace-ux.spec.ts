@@ -314,3 +314,23 @@ test("lazy settings route shows a content skeleton while its bundle loads", asyn
     await page.unroute("**/assets/SettingsPage-*.js");
   }
 });
+
+test("manual textarea sizing expands, reflows and shrinks without field-sizing", async ({ page, baseURL }) => {
+  await signInAdmin(page, baseURL);
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (name: string, value?: string) => name === "field-sizing" ? false
+      : value === undefined ? supports(name) : supports(name, value);
+  });
+  await page.goto("/");
+  const source = page.getByRole("textbox", { name: "Source text", exact: true });
+  const initial = await textareaMetrics(source);
+  await source.fill("Sample words ".repeat(160));
+  const large = await textareaMetrics(source);
+  expect(large.height).toBeGreaterThan(initial.height);
+  expect(await source.evaluate(e => e.style.height)).toMatch(/px$/);
+  await page.setViewportSize({ width: 360, height: 760 });
+  await expect.poll(async () => (await textareaMetrics(source)).height).toBeGreaterThan(large.height);
+  await source.fill("Short");
+  await expect.poll(async () => (await textareaMetrics(source)).height).toBeLessThan(large.height);
+});

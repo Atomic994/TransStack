@@ -92,13 +92,12 @@ function PromptTemplateEditor({ row, models, l, busy, onSave, onCancel }: {
   </SettingsEditor>;
 }
 
-export default function PromptTemplatesPanel() {
+export default function PromptTemplatesPanel({ models = [] }: { models?: PublicModel[] }) {
   const { i18n } = useTranslation();
   const { prefs, save } = useSession();
   const chinese = isChineseUi(i18n.language);
   const l: Translate = label;
   const [items, setItems] = useState<Row[]>([]);
-  const [models, setModels] = useState<PublicModel[]>([]);
   const [editing, setEditing] = useState<Row>();
   const [builtinsOpen, setBuiltinsOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -122,9 +121,6 @@ export default function PromptTemplatesPanel() {
     }).catch(error => {
       if (!request.signal.aborted) setNotice(humanError(error, chinese));
     });
-    personalRequest<{ models: PublicModel[] }>("/models", { signal: request.signal }).then(data => {
-      if (!request.signal.aborted) setModels(data.models);
-    }).catch(() => {});
     return () => request.abort();
   }, [version, chinese]);
 

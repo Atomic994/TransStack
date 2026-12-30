@@ -163,3 +163,18 @@ test("site settings card aligns actions and adapts to mobile", async ({ page, ba
   await expect.poll(() => flags.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
+
+test("only translation settings load the shared model list", async ({ page, baseURL }) => {
+  await adminPage(page, baseURL!);
+  let requests = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.endsWith("/models")) requests++;
+  });
+  await page.goto("/settings?section=appearance");
+  await expect(page.locator(".settings-content select").first()).toBeVisible();
+  expect(requests).toBe(0);
+  await page.goto("/settings?section=translation");
+  await expect(page.getByRole("button", { name: "New prompt template", exact: true })).toBeVisible();
+  await expect(page.locator(".settings-card select").first().locator("option").nth(1)).toBeAttached();
+  expect(requests).toBe(1);
+});

@@ -1,6 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 
+const nativeSizing = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
+
 export function useAutoGrow(value: string, active = true) {
+  const manual = active && !nativeSizing;
   const ref = useRef<HTMLTextAreaElement>(null);
   const resize = useCallback(() => {
     const input = ref.current;
@@ -19,13 +22,12 @@ export function useAutoGrow(value: string, active = true) {
   }, []);
 
   useLayoutEffect(() => {
-    if (active) resize();
-  }, [active, resize, value]);
+    if (manual) resize();
+  }, [manual, resize, value]);
 
   useLayoutEffect(() => {
     const input = ref.current;
-    if (!active || !input) return;
-    resize();
+    if (!manual || !input) return;
     let width = input.clientWidth;
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
       if (input.clientWidth === width) return;
@@ -33,16 +35,24 @@ export function useAutoGrow(value: string, active = true) {
       resize();
     });
     observer?.observe(input);
+    let frame = 0;
+    let disposed = false;
     const relayout = () => {
-      if (ref.current === input) resize();
+      if (disposed || frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (ref.current === input) resize();
+      });
     };
     window.addEventListener("resize", relayout);
     void document.fonts?.ready.then(relayout);
     return () => {
+      disposed = true;
+      window.cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener("resize", relayout);
     };
-  }, [active, resize]);
+  }, [manual, resize]);
 
   return ref;
 }

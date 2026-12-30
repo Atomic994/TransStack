@@ -623,3 +623,51 @@ test("German and French scans load their local language packs and translate only
   expect(JSON.stringify(sent)).not.toContain("data:image");
   expect(page.url()).toBe(baseURL + "/document");
 });
+
+test("PDF resumes only outstanding chunks and invalidates translations on configuration changes", async ({ page }) => {
+  const catalog = await (await page.request.get("/api/models")).json();
+  const model = { ...catalog.models[0], maxInput: 5 };
+  const sent: string[] = [];
+  let limited = false;
+  await page.route("**/api/models", route => route.fulfill({ json: {
+    ...catalog, defaultId: model.id, models: [model, { ...model, id: "other", displayName: "Other" }],
+    quota: limited ? { ...catalog.quota, requests: 1, chars: 5 } : catalog.quota,
+  } }));
+  await page.route("**/api/translate", async route => {
+    const { text, requestId } = route.request().postDataJSON();
+    sent.push(text);
+    if (sent.length === 2) {
+      limited = true;
+      return route.fulfill({ status: 502, json: { code: "network_error" } });
+    }
+    limited = false;
+    return route.fulfill({ contentType: "text/event-stream",
+      body: "event: done\ndata: " + JSON.stringify({ requestId, translation: text.toUpperCase() }) + "\n\n" });
+  });
+  await uploadMixedPdf(page);
+  await page.getByRole("button", { name: "Page 1: Text layer", exact: true }).click();
+  await page.getByRole("button", { name: "Current page", exact: true }).click();
+  const source = page.getByRole("textbox", { name: "Editable source", exact: true });
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  const start = page.getByRole("button", { name: "Translate", exact: true });
+  await source.fill("first last!");
+  const refreshed = page.waitForResponse("**/api/models");
+  await start.click();
+  await refreshed;
+  await expect(page.getByText(/1 paragraphs pending · 1 requests/)).toBeVisible();
+  await page.getByRole("button", { name: "Resume translation" }).click();
+  await expect(output).toHaveValue("FIRST LAST!");
+  expect(sent).toEqual(["first", "last!", "last!"]);
+  const target = page.getByRole("combobox", { name: "Target language" });
+  await target.selectOption((await target.inputValue()) === "ja" ? "de" : "ja");
+  await expect(output).toHaveValue("");
+  await expect(source).toHaveValue("first last!");
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(output).toHaveValue("FIRST LAST!");
+  await page.getByLabel("PDF translation model").selectOption("other");
+  await expect(output).toHaveValue("");
+  await expect(source).toHaveValue("first last!");
+  await expect(start).toBeEnabled();
+  expect(sent).toHaveLength(5);
+});

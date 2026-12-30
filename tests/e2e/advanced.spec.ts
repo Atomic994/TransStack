@@ -243,7 +243,9 @@ test("runs same-origin image OCR before sending any text", async ({ page, baseUR
   }
 });
 
-test("starts translation during image OCR and expands both editors", async ({ page, baseURL }) => {
+for (const failSecond of [false, true]) test(failSecond
+  ? "partial image OCR cannot be downloaded as a completed translation"
+  : "starts translation during image OCR and expands both editors", async ({ page, baseURL }) => {
   expect((await page.request.patch("/api/me/preferences", {
     headers: { Origin: baseURL! }, data: { autoTranslate: true },
   })).ok()).toBeTruthy();
@@ -262,6 +264,7 @@ test("starts translation during image OCR and expands both editors", async ({ pa
   await page.route("**/api/ocr/recognize", async route => {
     const start = calls++ * 2;
     if (start) await gate;
+    if (start && failSecond) return route.fulfill({ status: 502, json: { code: "network_error" } });
     await route.fulfill({ json: {
       results: [{ pageNumber: 1, paragraphs: paragraphs.slice(start, start + 2).map(text => ({ text })) }], errors: [],
     } });
@@ -288,7 +291,15 @@ test("starts translation during image OCR and expands both editors", async ({ pa
   try {
     await expect(output).toHaveValue(new RegExp(mockText));
     expect(calls).toBe(2);
+    if (failSecond) await expect(output).toHaveValue([mockText, mockText].join("\n\n"));
   } finally { release(); }
+  if (failSecond) {
+    await expect(page.getByText(/Only part of the image was recognized/)).toBeVisible();
+    await expect(source).toHaveValue(paragraphs.slice(0, 2).join("\n\n"));
+    await expect(page.getByLabel("Download content")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Resume translation" })).toBeDisabled();
+    return;
+  }
   await expect(source).toHaveValue(paragraphs.join("\n\n"));
   await expect(output).toHaveValue(paragraphs.map(() => mockText).join("\n\n"));
   expect(sent).toEqual(paragraphs);

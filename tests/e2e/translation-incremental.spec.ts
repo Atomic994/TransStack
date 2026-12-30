@@ -24,6 +24,8 @@ test("format-only edits reflow without requests and content edits reuse unchange
   await signIn(page, baseURL);
   const modelId = (await (await page.request.get("/api/models")).json() as { defaultId: string }).defaultId;
   const submitted: string[] = [];
+  let modelRequests = 0;
+  page.on("request", request => { if (request.url().endsWith("/api/models")) modelRequests++; });
   await page.route("**/api/translate", async route => {
     const { requestId, text } = route.request().postDataJSON() as { requestId: string; text: string };
     submitted.push(text);
@@ -51,6 +53,7 @@ test("format-only edits reflow without requests and content edits reuse unchange
   await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1100)));
   expect(submitted).toHaveLength(1);
 
+  const refresh = page.waitForResponse("**/api/models");
   await source.fill("First sentence.\nSecond sentence.\nThird sentence changed.");
   await page.getByRole("button", { name: "Translate", exact: true }).click();
   await expect(output).toHaveValue("第一句。\n第二句。\n第三句已更改。");
@@ -59,10 +62,13 @@ test("format-only edits reflow without requests and content edits reuse unchange
     "Third sentence changed.",
   ]);
 
+  await refresh;
+  const beforeReuse = modelRequests;
   await source.fill("First sentence.\nThird sentence changed.");
   await page.getByRole("button", { name: "Translate", exact: true }).click();
   await expect(output).toHaveValue("第一句。\n第三句已更改。");
   expect(submitted).toHaveLength(2);
+  expect(modelRequests).toBe(beforeReuse);
 });
 
 test("format edits during auto translation keep the request and apply the latest line layout", async ({ page, baseURL }) => {
@@ -132,4 +138,44 @@ test("format edits during auto translation keep the request and apply the latest
     }).catch(() => {});
     await page.unroute("**/api/translate");
   }
+});
+
+test("a superseded translation cannot replace the new output or seed line memory", async ({ page, baseURL }) => {
+  await signIn(page, baseURL);
+  // Simulate a transport that still delivers the first response after cancellation.
+  await page.addInitScript(() => {
+    const fetch = window.fetch;
+    window.fetch = (input, init) => fetch(input, input === "/api/translate" ? { ...init, signal: undefined } : init);
+  });
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const texts: string[] = [];
+  await page.route("**/api/translate", async route => {
+    const { text, requestId, modelId } = route.request().postDataJSON();
+    texts.push(text);
+    const first = texts.length === 1;
+    if (first) await gate;
+    await route.fulfill({ contentType: "text/event-stream",
+      body: translationStream(requestId, modelId, first ? "过期译文" : text === "New" ? "新译文" : "重新翻译") });
+  });
+  await page.goto("/");
+  const source = page.getByRole("textbox", { name: "Source text", exact: true });
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  const submit = page.getByRole("button", { name: "Translate", exact: true });
+  try {
+    await source.fill("Old");
+    await submit.click();
+    await expect.poll(() => texts.length).toBe(1);
+    await source.fill("New");
+    await source.press("Control+Enter");
+    await expect(output).toHaveValue("新译文");
+    const late = page.waitForResponse("**/api/translate");
+    release();
+    await late;
+    await expect(output).toHaveValue("新译文");
+    await source.fill("New\nOld");
+    await submit.click();
+    await expect(output).toHaveValue("新译文\n重新翻译");
+    expect(texts).toEqual(["Old", "New", "Old"]);
+  } finally { release(); }
 });

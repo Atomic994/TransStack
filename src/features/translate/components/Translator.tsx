@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Clipboard, Copy, Pause, Play, RotateCw, SlidersHorizontal, Square, Star, Volume2, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { Link, useNavigate } from "react-router-dom";
@@ -42,6 +42,8 @@ function resultMatches(result: Result | null, config: TranslationConfig): result
     result.input.targetLanguage === config.targetLanguage && result.input.domainId === config.domainId &&
     result.input.actionId === config.actionId && (!result.modelId || result.modelId === config.modelId));
 }
+
+function iconLabel(label: string) { return { "aria-label": label, title: label }; }
 
 export default function Translator({ restored }: { restored?: HistoryItem }) {
   const { i18n, t } = useTranslation();
@@ -120,7 +122,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const modelId = catalog?.models.some(model => model.id === requestedModel) ? requestedModel : catalog?.defaultId ?? "";
   const model = catalog?.models.find(model => model.id === modelId);
   const max = Math.min(catalog?.site.maxInput ?? 10_000, model?.maxInput ?? 10_000);
-  const chars = [...text].length;
+  const chars = useMemo(() => [...text].length, [text]);
   const overflow = chars - max;
   const showLimitBar = overflow > 0 && !limitDismissed;
   const sourceRef = useAutoGrow(text);
@@ -128,8 +130,12 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const detected = useMemo(() => sourceLanguage === "auto" ? detectLanguage(text) : sourceLanguage, [sourceLanguage, text]);
   const cacheSignature = useMemo(() => JSON.stringify([sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]),
     [sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]);
-  const requestKey = JSON.stringify([contentKey(text), sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]);
-  const stale = result && (contentKey(result.input.text) !== contentKey(text) || result.input.sourceLanguage !== sourceLanguage ||
+  const sourceKey = useMemo(() => contentKey(text), [text]);
+  const resultText = result?.input.text;
+  const resultKey = useMemo(() => resultText === undefined ? undefined : contentKey(resultText), [resultText]);
+  const requestKey = useMemo(() => JSON.stringify([sourceKey, sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]),
+    [sourceKey, sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]);
+  const stale = result && (resultKey !== sourceKey || result.input.sourceLanguage !== sourceLanguage ||
     result.input.targetLanguage !== targetLanguage || !viewingHistory && result.modelId && result.modelId !== modelId ||
     result.input.domainId !== domainId || result.input.actionId !== actionId);
   const ready = Boolean(modelId && text.trim() && chars <= max && !composition && !voiceBusy && (builtin || loadedActions));
@@ -167,11 +173,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
       memory.current.clear();
       memorySignature.current = cacheSignature;
     };
-    const seedMemory = (final: Result) => {
-      if (final.status !== "done" || final.input.actionId !== "builtin-translate") return;
-      syncMemory();
-      rememberAligned(memory.current, final.input.text, final.output);
-    };
+    let requested = false;
     const run = async () => {
       syncMemory();
       const forceFresh = !isAuto && matchedPrevious?.status === "done" &&
@@ -244,9 +246,9 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
               lineStructure,
             };
           };
+          requested = true;
           const final = await start(subsetInput, transform);
           if (final?.status === "done") {
-            seedMemory(final);
             if (prefs.historyEnabled && siteHistory) {
               try {
                 let historyId: string | undefined;
@@ -283,10 +285,10 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
           lineStructure: reflowed.lineStructure,
         } : update;
       };
-      const final = await start(fullInput, transform);
-      if (final) seedMemory(final);
+      requested = true;
+      await start(fullInput, transform);
     };
-    void run().then(() => refresh()).catch(() => {});
+    void run().then(() => requested ? refresh() : undefined).catch(() => {});
   }, [ready, requestKey, start, text, sourceLanguage, targetLanguage, modelId, domainId, actionId, effectiveAction,
     prefs.historyEnabled, refresh, cacheSignature, modelNameFallback, siteHistory, zh, setResult]);
   useEffect(() => {
@@ -295,16 +297,20 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     const timer = window.setTimeout(() => launch(true), delay);
     return () => clearTimeout(timer);
   }, [viewingHistory, voiceReview, ready, launch, requestKey, prefs.autoTranslate, catalog?.site.autoTranslate]);
-  useEffect(() => {
-    if (!result || result.status !== "done" || !result.output || result.input.actionId !== "builtin-translate") return;
-    if (result.input.sourceLanguage !== sourceLanguage || result.input.targetLanguage !== targetLanguage ||
-        result.input.domainId !== domainId || (result.modelId && result.modelId !== modelId)) return;
+  const completedInput = result?.status === "done" ? result.input : undefined;
+  const completedOutput = result?.status === "done" ? result.output : undefined;
+  const completedModel = result?.modelId;
+  // Seed once for completed requests, restored history and format-only edits.
+  useLayoutEffect(() => {
+    if (!completedOutput || completedInput?.actionId !== "builtin-translate") return;
+    if (completedInput.sourceLanguage !== sourceLanguage || completedInput.targetLanguage !== targetLanguage ||
+        completedInput.domainId !== domainId || (completedModel && completedModel !== modelId)) return;
     if (memorySignature.current !== cacheSignature) {
       memory.current.clear();
       memorySignature.current = cacheSignature;
     }
-    rememberAligned(memory.current, result.input.text, result.output);
-  }, [result, cacheSignature, sourceLanguage, targetLanguage, domainId, modelId]);
+    rememberAligned(memory.current, completedInput.text, completedOutput);
+  }, [completedInput, completedOutput, completedModel, cacheSignature, sourceLanguage, targetLanguage, domainId, modelId]);
 
   const label = (code: string) => {
     const language = LANGUAGES.find(language => language.code === code);
@@ -315,7 +321,8 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
     if (value === text) return;
     textRef.current = value;
     voiceDraftRevision.current++;
-    const formatOnly = contentKey(value) === contentKey(text);
+    const nextKey = contentKey(value);
+    const formatOnly = nextKey === sourceKey;
     setViewingHistory(false);
     setSelection(undefined);
     setLimitDismissed(false);
@@ -324,16 +331,11 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
         setText(value);
         return;
       }
-      if (result?.status === "done" && contentKey(result.input.text) === contentKey(text)) {
+      if (result?.status === "done" && resultKey === sourceKey) {
         const config: TranslationConfig = { sourceLanguage, targetLanguage, domainId, actionId: effectiveAction, modelId };
         const reflowed = resultMatches(result, config) ? reflowFormatOnly(result.input.text, result.output, value) : null;
         if (reflowed) {
-          if (memorySignature.current !== cacheSignature) {
-            memory.current.clear();
-            memorySignature.current = cacheSignature;
-          }
-          rememberAligned(memory.current, value, reflowed.output);
-          lastRequest.current = { key: JSON.stringify([contentKey(value), sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]), time: Date.now() };
+          lastRequest.current = { key: JSON.stringify([nextKey, sourceLanguage, targetLanguage, modelId, domainId, effectiveAction]), time: Date.now() };
           setResult({ ...result, input: { ...result.input, text: value }, output: reflowed.output, lineStructure: reflowed.lineStructure });
           setText(value);
           return;
@@ -436,7 +438,7 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const workspaceClass = ["workspace", showLimitBar ? "has-limit-bar" : ""]
     .filter(Boolean).join(" ");
   return <section className={workspaceClass} onKeyDown={event => {
-    if (event.nativeEvent.isComposing || composition || event.defaultPrevented) return;
+    if (event.repeat || event.nativeEvent.isComposing || composition || event.defaultPrevented) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); launch(); }
     if (event.key === "Escape") {
       if (running) { stop(); lastEscape.current = 0; }
@@ -520,8 +522,8 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
               });
             }}>
             <button type="button" className="quiet" disabled={!text} onClick={() => speak(text, detected)} aria-label={tts.speaking ? l("停止发音", "Stop speech") : l("朗读原文", "Speak source")}><Volume2 size={19} /></button>
-            <button type="button" className="quiet" onClick={() => void clipboard("paste")} aria-label={l("粘贴", "Paste")}><Clipboard size={18} /></button>
-            <button type="button" className="quiet" disabled={!text} onClick={clearWorkspace} aria-label={l("清空", "Clear")}><X size={18} /></button>
+            <button type="button" className="quiet" onClick={() => void clipboard("paste")} {...iconLabel(l("粘贴", "Paste"))}><Clipboard size={18} /></button>
+            <button type="button" className="quiet" disabled={!text} onClick={clearWorkspace} {...iconLabel(l("清空", "Clear"))}><X size={18} /></button>
             <span className={chars > max ? "over-limit" : "muted"}>{chars.toLocaleString()} / {max.toLocaleString()}</span>
           </VoiceInput>
         </div>
@@ -530,12 +532,12 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
             : <textarea ref={outputRef} readOnly dir="auto" aria-label={l("译文", "Translation")} placeholder={l("译文将显示在这里", "Your translation will appear here")}
               value={result?.output ?? ""} onSelect={event => selectText(event.currentTarget, result?.input.targetLanguage ?? targetLanguage)} />}
           <div className="text-tools">
-            <button type="button" className="quiet" disabled={!result?.output} onClick={() => speak(result?.output ?? "", result?.input.targetLanguage ?? targetLanguage)} aria-label={l("朗读译文", "Speak translation")}><Volume2 size={19} /></button>
-            {tts.speaking && tts.status === "playing" && <button type="button" className="quiet" onClick={tts.pause} aria-label={l("暂停朗读", "Pause speech")}><Pause size={18} /></button>}
-            {tts.status === "paused" && <button type="button" className="quiet" onClick={tts.resume} aria-label={l("继续朗读", "Resume speech")}><Play size={18} /></button>}
-            {["completed", "error"].includes(tts.status) && <button type="button" className="quiet" onClick={tts.replay} aria-label={l("重播", "Replay speech")}><RotateCw size={18} /></button>}
-            <button type="button" className="quiet" disabled={!result?.output} onClick={() => void clipboard("copy")} aria-label={l("复制译文", "Copy translation")}><Copy size={18} /></button>
-            <button type="button" className="quiet" disabled={stale || result?.status !== "done"} aria-pressed={!!result?.favorite} onClick={() => void favorite()} aria-label={l("收藏译文", "Favorite translation")}><Star size={18} fill={result?.favorite ? "currentColor" : "none"} /></button>
+            <button type="button" className="quiet" disabled={!result?.output} onClick={() => speak(result?.output ?? "", result?.input.targetLanguage ?? targetLanguage)} {...iconLabel(l("朗读译文", "Speak translation"))}><Volume2 size={19} /></button>
+            {tts.speaking && tts.status === "playing" && <button type="button" className="quiet" onClick={tts.pause} {...iconLabel(l("暂停朗读", "Pause speech"))}><Pause size={18} /></button>}
+            {tts.status === "paused" && <button type="button" className="quiet" onClick={tts.resume} {...iconLabel(l("继续朗读", "Resume speech"))}><Play size={18} /></button>}
+            {["completed", "error"].includes(tts.status) && <button type="button" className="quiet" onClick={tts.replay} {...iconLabel(l("重播", "Replay speech"))}><RotateCw size={18} /></button>}
+            <button type="button" className="quiet" disabled={!result?.output} onClick={() => void clipboard("copy")} {...iconLabel(l("复制译文", "Copy translation"))}><Copy size={18} /></button>
+            <button type="button" className="quiet" disabled={stale || result?.status !== "done"} aria-pressed={!!result?.favorite} onClick={() => void favorite()} {...iconLabel(l("收藏译文", "Favorite translation"))}><Star size={18} fill={result?.favorite ? "currentColor" : "none"} /></button>
             {result?.output && <button type="button" className="quiet" aria-pressed={markdown} onClick={() => setMarkdown(value => !value)}>Markdown</button>}
             {result && !running && !voiceReview && !["done", "preview"].includes(result.status) && <button className="quiet" type="button" disabled={!ready} onClick={() => launch()}>{l("重试", "Retry")}</button>}
           </div>
