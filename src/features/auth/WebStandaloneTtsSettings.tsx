@@ -80,8 +80,8 @@ function networkWarning(value: string) {
     const url = new URL(value);
     if (url.protocol !== "http:") return "";
     return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname)
-      ? l("回环 HTTP 地址仅应用于本机受信服务（例如 oMLX 或本机 New API）。",
-        "Loopback HTTP is for trusted local services only (such as oMLX or a local New API).")
+      ? l("回环 HTTP 地址仅应用于本机受信服务（例如 oMLX 或本机 OpenAI 兼容服务）。",
+        "Loopback HTTP is for trusted local services only (such as oMLX or a local OpenAI-compatible service).")
       : l("安全警告：这是局域网 HTTP 地址。密钥只会发送到这个地址；仅在你信任该网络和 Provider 时使用。",
         "Security warning: this is a LAN HTTP address. The key is sent only to this address; use it only when you trust the network and Provider.");
   } catch {
@@ -140,7 +140,6 @@ export default function WebStandaloneTtsSettings({
   function changeCapability(key: keyof TtsCapabilities, value: boolean) {
     setDraft(current => ({
       ...current,
-      ...(key === "voices" && !value ? { voice: "" } : {}),
       capabilities: { ...current.capabilities, [key]: value },
     }));
   }
@@ -197,9 +196,12 @@ export default function WebStandaloneTtsSettings({
     try {
       const saved = await saveWebTtsProvider(userId, {
         ...draft,
+        voice: draft.capabilities.voices ? draft.voice : "",
+        language: draft.capabilities.languages ? draft.language : "",
+        allowVoiceClone: draft.capabilities.voiceClone && draft.allowVoiceClone,
         ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
         clearKey: draft.clearKey,
-        allowRemoteReferenceAudio: draft.allowRemoteReferenceAudio && draft.capabilities.remoteReferenceAudio === true,
+        allowRemoteReferenceAudio: draft.capabilities.refAudio && draft.allowRemoteReferenceAudio && draft.capabilities.remoteReferenceAudio === true,
       });
       setSummary(saved);
       setDraft(draftFromProvider(saved));
@@ -244,8 +246,8 @@ export default function WebStandaloneTtsSettings({
   return <section className="surface settings-card form-stack">
     <h4>{l("网页 Standalone TTS（本机直连）", "Web Standalone TTS (direct)" )}</h4>
     <p className="muted">
-      {l("适用于 oMLX、mlx-audio、New API 网关、OpenAI-compatible 与云端原生接口。Provider 必须允许当前页面 CORS。",
-        "For oMLX, mlx-audio, New API gateways, OpenAI-compatible and native cloud endpoints. The Provider must allow CORS from this page.")}
+      {l("适用于 oMLX、mlx-audio、OpenAI-compatible 与云端原生接口。Provider 必须允许当前页面 CORS。",
+        "For oMLX, mlx-audio, OpenAI-compatible and native cloud endpoints. The Provider must allow CORS from this page.")}
       {" "}
       {l("语言字段未声明支持时不发送，由模型自动识别；其他未声明扩展字段会直接拒绝，不会静默丢弃。",
         "Unsupported defaults are omitted, while explicit voice, language, instructions, ref_audio and ref_text requests are rejected instead of silently dropped.")}
@@ -266,10 +268,10 @@ export default function WebStandaloneTtsSettings({
       <label>{l("协议", "Protocol")}<select value={draft.provider} onChange={event => changeProvider(event.target.value as TtsProviderId)}>
         {ttsProviders.map(provider => <option key={provider} value={provider}>{ttsPresets[provider].name}</option>)}
       </select></label>
-      <label>{l("角色（oMLX 运行模型；New API 只转发）", "Role (oMLX runs models; New API only forwards)")}
+      <label>{l("角色（oMLX 运行模型；兼容网关仅转发）", "Role (oMLX runs models; gateways only forward)")}
         <select value={draft.kind} onChange={event => setDraft(current => ({ ...current, kind: event.target.value as WebTtsKind }))}>
           <option value="omlx">oMLX / mlx-audio</option>
-          <option value="newapi">New API gateway</option>
+          <option value="newapi">OpenAI-compatible gateway</option>
           <option value="openai_compatible">OpenAI-compatible</option>
           <option value="cloud">Cloud / native</option>
         </select></label>
@@ -284,16 +286,13 @@ export default function WebStandaloneTtsSettings({
       <label>{l("模型 ID", "Model ID")}<input value={draft.modelId} required maxLength={160}
         placeholder="Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit / Kokoro-82M / gpt-4o-mini-tts"
         onChange={event => setDraft(current => ({ ...current, modelId: event.target.value }))} /></label>
-      <label>{l("声音（仅在声明支持 voice 时发送）", "Voice (sent only when voice is declared)")}
-        <input value={draft.voice} maxLength={160} disabled={!caps.voices}
-        onChange={event => setDraft(current => ({ ...current, voice: event.target.value }))} /></label>
-      <label>{l("默认语言（仅当协议声明支持 language 时发送）", "Default language (sent only when language is declared)")}
+      {caps.voices && <label>{l("声音（仅在声明支持 voice 时发送）", "Voice (sent only when voice is declared)")}
+        <input value={draft.voice} maxLength={160}
+        onChange={event => setDraft(current => ({ ...current, voice: event.target.value }))} /></label>}
+      {caps.languages && <label>{l("默认语言（仅当协议声明支持 language 时发送）", "Default language (sent only when language is declared)")}
         <input value={draft.language} maxLength={20} placeholder="zh-CN / en / ja / ko"
-          onChange={event => setDraft(current => ({ ...current, language: event.target.value }))} /></label>
-      {!caps.languages && (draft.language || values.ttsLanguage) && <p className="notice">
-        {l("当前 Provider 未声明支持 language；播放时不会发送该字段，模型将自动识别语言。",
-          "This Provider does not declare language support; playback omits the field and the model auto-detects the language.")}
-      </p>}
+          onChange={event => setDraft(current => ({ ...current, language: event.target.value }))} /></label>}
+
       <label>{l("输出格式", "Output format")}<select value={draft.responseFormat}
         onChange={event => setDraft(current => ({ ...current, responseFormat: event.target.value as TtsResponseFormat }))}>
         {ttsResponseFormats.filter(format => caps.formats.includes(format)).map(format =>
@@ -320,29 +319,31 @@ export default function WebStandaloneTtsSettings({
           onChange={event => changeCapability("voiceClone", event.target.checked)} />{l("声明支持声音克隆", "Declares voice clone support")}</label>
         <label className="check"><input type="checkbox" checked={caps.voiceDesign}
           onChange={event => changeCapability("voiceDesign", event.target.checked)} />{l("声明支持 VoiceDesign", "Declares VoiceDesign support")}</label>
-        <label className="check"><input type="checkbox" checked={caps.remoteReferenceAudio === true}
-          onChange={event => changeCapability("remoteReferenceAudio", event.target.checked)} />{l("声明支持远程参考音频", "Declares remote reference audio")}</label>
+        {caps.refAudio && <label className="check"><input type="checkbox" checked={caps.remoteReferenceAudio === true}
+          onChange={event => changeCapability("remoteReferenceAudio", event.target.checked)} />{l("声明支持远程参考音频", "Declares remote reference audio")}</label>}
       </fieldset>
-      <label className="check"><input type="checkbox" checked={draft.allowVoiceClone} disabled={!caps.voiceClone}
+      {caps.voiceClone && <label className="check"><input type="checkbox" checked={draft.allowVoiceClone}
         onChange={event => setDraft(current => ({ ...current, allowVoiceClone: event.target.checked }))} />
-        {l("允许声音克隆（确认拥有声音授权，不保存参考音频）", "Allow voice cloning (confirm rights; reference audio is not stored)")}</label>
-      <label className="check"><input type="checkbox" checked={draft.allowRemoteReferenceAudio}
-        disabled={caps.remoteReferenceAudio !== true}
+        {l("允许声音克隆（确认拥有声音授权，不保存参考音频）", "Allow voice cloning (confirm rights; reference audio is not stored)")}</label>}
+      {caps.refAudio && caps.remoteReferenceAudio && <label className="check"><input type="checkbox" checked={draft.allowRemoteReferenceAudio}
         onChange={event => setDraft(current => ({ ...current, allowRemoteReferenceAudio: event.target.checked }))} />
-        {l("允许远程引用音频（显式授权）", "Allow remote reference audio (explicit opt-in)")}</label>
+        {l("允许远程引用音频（显式授权）", "Allow remote reference audio (explicit opt-in)")}</label>}
       <label className="check"><input type="checkbox" checked={draft.enabled}
-        onChange={event => setDraft(current => ({ ...current, enabled: event.target.checked }))} />
+        onChange={event => {
+          if (!event.target.checked) setTestUrl("");
+          setDraft(current => ({ ...current, enabled: event.target.checked }));
+        }} />
         {l("启用此 Standalone TTS Provider", "Enable this Standalone TTS Provider")}</label>
       <label className="check"><input type="checkbox" checked={draft.clearKey}
         onChange={event => setDraft(current => ({ ...current, clearKey: event.target.checked }))} />
         {l("保存时清除当前 Key", "Clear the saved key when saving")}</label>
       <div className="control-row">
-        <button type="button" disabled={busy} onClick={() => void discover()}>{l("发现模型", "Discover models")}</button>
-        <button type="button" disabled={busy} onClick={() => void test()}>{l("测试 /audio/speech", "Test /audio/speech")}</button>
+        {draft.enabled && <button type="button" disabled={busy} onClick={() => void discover()}>{l("发现模型", "Discover models")}</button>}
+        {draft.enabled && <button type="button" disabled={busy} onClick={() => void test()}>{l("测试 /audio/speech", "Test /audio/speech")}</button>}
         <button type="submit" className="primary" disabled={busy}>{l("保存 Standalone TTS", "Save Standalone TTS")}</button>
       </div>
     </form>
-    {discovered.length > 0 && <div className="form-stack">
+    {draft.enabled && discovered.length > 0 && <div className="form-stack">
       <label>{l(`发现的 TTS 模型（另有 ${discoveredOther} 个非 TTS 模型已排除）`,
         `Discovered TTS models (${discoveredOther} non-TTS model(s) excluded)`)}
         <select value={selectedModel} onChange={event => setSelectedModel(event.target.value)}>
@@ -352,9 +353,9 @@ export default function WebStandaloneTtsSettings({
         {l("使用所选模型", "Use selected model")}
       </button>
     </div>}
-    <label>{l("测试文本（仅点击测试时发送）", "Test text (sent only when you click Test)")}
-      <input value={testText} maxLength={500} onChange={event => setTestText(event.target.value)} /></label>
-    {testUrl && <audio ref={testAudio} controls src={testUrl} autoPlay />}
+    {draft.enabled && <label>{l("测试文本（仅点击测试时发送）", "Test text (sent only when you click Test)")}
+      <input value={testText} maxLength={500} onChange={event => setTestText(event.target.value)} /></label>}
+    {draft.enabled && testUrl && <audio ref={testAudio} controls src={testUrl} autoPlay />}
     {status && <p className="settings-status" role="status">{status}</p>}
     {error && <p className="notice error" role="alert">{error}</p>}
   </section>;

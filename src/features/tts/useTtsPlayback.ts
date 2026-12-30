@@ -221,7 +221,7 @@ export function useTtsPlayback({
     };
     session.current = active;
     const prefs = preferencesRef.current;
-    const segments = splitTtsSegments(value, { lowMemory: prefs.ttsLowMemory });
+    const segments = splitTtsSegments(value, { lowMemory: prefs.ttsEnabled !== false && prefs.ttsProvider !== "browser" && prefs.ttsLowMemory });
     const mode = prefs.ttsEnabled === false || prefs.ttsProvider === "browser" ? "browser" : prefs.ttsProvider;
     const connectedBlocked = mode === "connected" && (!prefs.ttsAllowCloud || localEdition);
     setSegmentCount(segments.length);

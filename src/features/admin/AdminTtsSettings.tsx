@@ -74,16 +74,16 @@ function Editor({ service, save, cancel }: {
       placeholder={provider === "compatible" ? "https://tts.example.com/v1" : preset.endpoint} /></label>
     <label>{l("默认模型", "Default model")}<input name="model" required maxLength={160}
       defaultValue={service?.model || preset.models[0] || ""} /></label>
-    <label>{l("默认声音（仅声明支持 voice 时）", "Default voice (only when voice is supported)")}
-      <input key={capabilities.voices ? "voice-on" : "voice-off"} name="voice" maxLength={160}
-        disabled={!capabilities.voices} defaultValue={capabilities.voices ? service?.voice || preset.voices[0] || "" : ""} /></label>
+    {capabilities.voices && <label>{l("默认声音（仅声明支持 voice 时）", "Default voice (only when voice is supported)")}
+      <input name="voice" maxLength={160}
+        defaultValue={service?.voice || preset.voices[0] || ""} /></label>}
     <label>{l("模型列表（每行或逗号分隔）", "Models (one per line or comma-separated)")}
       <textarea name="models" rows={3} defaultValue={(service?.models ?? preset.models).join("\n")} /></label>
-    <label>{l("声音列表（每行或逗号分隔）", "Voices (one per line or comma-separated)")}
-      <textarea key={capabilities.voices ? "voices-on" : "voices-off"} name="voices" rows={3}
-        disabled={!capabilities.voices} defaultValue={capabilities.voices ? (service?.voices ?? preset.voices).join("\n") : ""} /></label>
-    <label>{l("语言列表（可选）", "Languages (optional)")}
-      <textarea name="languages" rows={2} placeholder="zh-CN, en, ja, ko" defaultValue={(service?.languages ?? []).join(", ")} /></label>
+    {capabilities.voices && <label>{l("声音列表（每行或逗号分隔）", "Voices (one per line or comma-separated)")}
+      <textarea name="voices" rows={3}
+        defaultValue={(service?.voices ?? preset.voices).join("\n")} /></label>}
+    {capabilities.languages && <label>{l("语言列表（可选）", "Languages (optional)")}
+      <textarea name="languages" rows={2} placeholder="zh-CN, en, ja, ko" defaultValue={(service?.languages ?? []).join(", ")} /></label>}
     <div>{l("输出格式", "Output formats")}
       <span className="check-row">{ttsResponseFormats.map(format => <label className="check" key={format}>
         <input type="checkbox" checked={formats.includes(format)} onChange={event => setFormats(current =>
@@ -134,6 +134,7 @@ function Editor({ service, save, cancel }: {
 }
 
 export default function AdminTtsSettings() {
+  const [allowConnected, setAllowConnected] = useState(false);
   const [state, setState] = useState<AdminState>();
   const [editing, setEditing] = useState<AdminService | "new">();
   const [busy, setBusy] = useState(false);
@@ -141,7 +142,9 @@ export default function AdminTtsSettings() {
   const [error, setError] = useState("");
 
   async function refresh() {
-    setState(await api<AdminState>("/admin/tts"));
+    const next = await api<AdminState>("/admin/tts");
+    setState(next);
+    setAllowConnected(next.settings.enabled);
   }
   useEffect(() => {
     void refresh().catch(failure => setError(humanError(failure)));
@@ -167,8 +170,8 @@ export default function AdminTtsSettings() {
     const form = new FormData(event.currentTarget);
     await api("/admin/tts/settings", { method: "PATCH", body: {
       enabled: form.has("enabled"),
-      dailyRequestLimit: Number(form.get("dailyRequestLimit")),
-      dailyCharLimit: Number(form.get("dailyCharLimit")),
+      dailyRequestLimit: allowConnected ? Number(form.get("dailyRequestLimit")) : state?.settings.dailyRequestLimit,
+      dailyCharLimit: allowConnected ? Number(form.get("dailyCharLimit")) : state?.settings.dailyCharLimit,
     } });
     await refresh();
     setNotice(l("TTS 全站设置已保存。", "Site TTS settings saved."));
@@ -181,16 +184,18 @@ export default function AdminTtsSettings() {
       <p className="muted">{l("TTS 与 ASR、文本翻译分开配置。Key 只在服务器加密保存，不返回网页或浏览器扩展。",
         "TTS is separate from ASR and text translation. Keys are encrypted on the server and never returned to the website or extension.")}</p>
       {state?.settings && <form className="form-stack" onSubmit={event => void work(() => saveSettings(event), l("已保存。", "Saved."))}>
-        <label className="check"><input name="enabled" type="checkbox" defaultChecked={state.settings.enabled} />
+        <label className="check"><input name="enabled" type="checkbox" checked={allowConnected} onChange={event => setAllowConnected(event.target.checked)} />
           {l("允许 Connected 模式使用 TTS", "Allow Connected mode to use TTS")}</label>
-        <label>{l("每用户每日请求上限", "Daily requests per user")}<input name="dailyRequestLimit" type="number" min={1}
-          defaultValue={state.settings.dailyRequestLimit} /></label>
-        <label>{l("每用户每日字符上限", "Daily characters per user")}<input name="dailyCharLimit" type="number" min={100}
-          defaultValue={state.settings.dailyCharLimit} /></label>
+        {allowConnected && <>
+          <label>{l("每用户每日请求上限", "Daily requests per user")}<input name="dailyRequestLimit" type="number" min={1}
+            defaultValue={state.settings.dailyRequestLimit} /></label>
+          <label>{l("每用户每日字符上限", "Daily characters per user")}<input name="dailyCharLimit" type="number" min={100}
+            defaultValue={state.settings.dailyCharLimit} /></label>
+        </>}
         <div className="control-row">
-          <button className="primary" type="submit" disabled={busy}>{l("保存额度", "Save limits")}</button>
-          <button type="button" disabled={busy} onClick={() => void work(() => api("/admin/tts/disable", { method: "POST", body: {} }),
-            l("Connected TTS 已关闭。", "Connected TTS disabled."))}>{l("关闭 TTS", "Disable TTS")}</button>
+          <button className="primary" type="submit" disabled={busy}>{l("保存朗读设置", "Save speech settings")}</button>
+          {allowConnected && <button type="button" disabled={busy} onClick={() => void work(() => api("/admin/tts/disable", { method: "POST", body: {} }),
+            l("Connected TTS 已关闭。", "Connected TTS disabled."))}>{l("关闭 TTS", "Disable TTS")}</button>}
         </div>
       </form>}
     </section>
