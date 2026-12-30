@@ -299,7 +299,10 @@ speech.get("/status", async c => {
   const row = await activeRow(c);
   return c.json({ service: row ? publicProfile(row) : null });
 });
-speech.get("/options", async c => {
+speech.get("/options", c => speechOptions(c));
+speech.post("/transcribe", c => speechTranscription(c, () => authenticate(c)));
+
+export async function speechOptions(c: Ctx) {
   const active = await activeRow(c);
   if (!active) return c.json({ defaultServiceId: null, services: [] });
   const rows = await c.env.db.all<Row>(
@@ -309,8 +312,9 @@ speech.get("/options", async c => {
     defaultServiceId: active.id,
     services: [active, ...rows.filter(row => row.id !== active.id)].map(publicProfile),
   });
-});
-speech.post("/transcribe", async c => {
+}
+
+export async function speechTranscription(c: Ctx, reauthenticate: () => Promise<unknown>) {
   const active = await activeRow(c);
   if (!active) throw new Fault(404, "speech_not_configured");
   const requested = c.req.header("X-Speech-Service-Id");
@@ -325,7 +329,7 @@ speech.post("/transcribe", async c => {
   }
   const revision = c.req.header("X-Speech-Revision");
   const verify = async () => {
-    await authenticate(c);
+    await reauthenticate();
     const currentActive = await activeRow(c);
     if (!currentActive) throw new Fault(409, "speech_changed");
     const current = row.id === currentActive.id ? currentActive : await savedRow(c, row.id);
@@ -335,4 +339,4 @@ speech.post("/transcribe", async c => {
   if (publicProfile(row).revision !== revision) throw new Fault(409, "speech_changed");
   const { result } = await runSpeech(c, row, verify);
   return c.json(result);
-});
+}

@@ -71,6 +71,38 @@ test("extension pairing is scoped and atomic, and admitted requests never save c
   const grant = `/extension-devices/${device.deviceId}/config`;
   assert.equal((await call(syncPath,"GET",undefined,bearer)).status,403);
   assert.equal((await call(grant,"POST",undefined,website)).status,204);
+  const vault = prefix + "/sync/vault";
+  const permission = `/extension-devices/${device.deviceId}/vault`;
+  assert.equal((await call(vault,"GET",undefined,bearer)).status,403);
+  assert.equal((await call(permission,"POST",undefined,website)).status,204);
+  const wrapped = {iv:"a".repeat(16),data:"b".repeat(64)};
+  const envelope = {header:{id:crypto.randomUUID(),version:1,iterations:600000,salt:"c".repeat(22),
+    wrapped,recovery:wrapped},payload:wrapped};
+  const upload = () => call(vault,"PUT",{revision:0,envelope},bearer);
+  assert.equal((await call(vault,"PUT",{revision:0,envelope,apiKey:"forbidden"},bearer)).status,400);
+  assert.equal((await upload()).status,200);
+  const info = await (await call(vault+"/status","GET",undefined,bearer)).json();
+  assert.equal(info.exists,true);
+  assert.equal(info.envelope,undefined);
+  assert.equal((await upload()).status,409);
+  assert.deepEqual((await (await call(vault,"GET",undefined,bearer)).json()).envelope,envelope);
+  const otherToken = token(), otherId = crypto.randomUUID();
+  await db.run(`INSERT INTO extension_devices SELECT ?,user_id,origin,?,created_at,expires_at
+    FROM extension_devices WHERE id=?`,otherId,await digest(otherToken),device.deviceId);
+  const second = {...bearer,Authorization:"Bearer "+otherToken};
+  const {code} = await (await call(vault+"/request","POST",{},second)).json();
+  assert.equal((await call(vault+"/approve","POST",{code},second)).status,403);
+  assert.equal((await call(vault+"/approve","POST",{code},bearer)).status,200);
+  assert.equal((await call(vault+"/approve","POST",{code},bearer)).status,403);
+  assert.equal((await call(vault+"/devices","GET",undefined,bearer)).status,200);
+  assert.equal((await call(vault,"PUT",{revision:1,envelope},second)).status,200);
+  assert.equal((await call(vault+"/history?revision=1","GET",undefined,bearer)).status,200);
+  assert.equal((await call(vault,"DELETE",{revision:2},bearer)).status,200);
+  assert.equal((await call(vault+"/history?revision=1","GET",undefined,bearer)).status,404);
+  await db.run("DELETE FROM extension_devices WHERE id=?",otherId);
+  assert.equal((await upload()).status,409);
+  assert.equal((await call(permission,"DELETE",undefined,website)).status,204);
+  assert.equal((await call(vault,"GET",undefined,bearer)).status,403);
   const item = { mutationId:crypto.randomUUID(),id:crypto.randomUUID(),kind:"action",baseRevision:0,deleted:false,
     payload:{ name:"Example",instruction:"Read this",order:0,pinned:false,format:"text" } };
   const sync = (change:unknown) => call(syncPath,"POST",{schemaVersion:1,cursor:0,categories:["action","term"],changes:[change]},bearer);

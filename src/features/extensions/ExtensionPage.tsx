@@ -8,7 +8,7 @@ import { useSession } from "@/features/auth/session";
 import { api, humanError } from "@/lib/api";
 import { copyText } from "@/lib/copyText";
 
-type Devices = { enabled: boolean; devices: { id: string; createdAt: number; expiresAt: number; configSync?: number; lastSync?: number }[] };
+type Devices = { enabled: boolean; devices: { id: string; createdAt: number; expiresAt: number; vaultSync?: number; vaultLastSync?: number; configSync?: number; lastSync?: number }[] };
 const endpoint = "/extension-devices";
 
 function pairingId(hash: string) {
@@ -217,10 +217,15 @@ export default function ExtensionPage() {
               </p>
               <div className="extension-device-meta">
                 <span><strong>{l("最近同步", "Last sync")}</strong> · {device.lastSync ? date(device.lastSync) : l("尚未同步", "Never synced")}</span>
+                <span><strong>{l("加密密钥库", "Encrypted vault")}</strong> · {device.vaultSync ? l("已授权", "Authorized") : l("未授权", "Not authorized")}
+                  {device.vaultLastSync ? " · "+date(device.vaultLastSync) : ""}</span>
                 <span>{l("冲突请在扩展的「账号与同步」中处理。撤销后会停止同步和服务器调用。",
                   "Resolve conflicts in Account & sync. Revoking stops sync and server requests.")}</span>
               </div>
               <div className="extension-device-actions">
+                <button type="button" disabled={busy} onClick={() => void change(`${device.id}/vault`, device.vaultSync ? "DELETE" : "POST")}>
+                  {device.vaultSync ? l("撤销密钥库授权", "Revoke vault access") : l("允许密钥库同步", "Allow vault sync")}
+                </button>
                 <button type="button" disabled={busy} onClick={() => void change(`${device.id}/config`, device.configSync ? "DELETE" : "POST")}>
                   {device.configSync ? l("关闭配置同步", "Disable config sync") : l("允许配置同步", "Allow config sync")}
                 </button>

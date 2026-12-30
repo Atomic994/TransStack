@@ -1,3 +1,4 @@
+import { speechOptions, speechTranscription } from "./speech.ts";
 import { configSync } from "./personal-sync.ts";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -243,6 +244,15 @@ extension.post("/cancel", async c => {
     WHERE user_id=? AND request_id=? AND extension_device_id=? AND status='running'`,
   Date.now(), device.id, requestId, device.device_id);
   return c.body(null, 204);
+});
+
+extension.get("/speech/options", async c => {
+  await currentDevice(c);
+  return speechOptions(c);
+});
+extension.post("/speech/transcribe", async c => {
+  await currentDevice(c);
+  return speechTranscription(c, () => currentDevice(c));
 });
 
 extension.get("/tts/capabilities", async c => {
@@ -711,8 +721,8 @@ export const extensionDevices = new Hono<App>();
 extensionDevices.get("/", async c => c.json({
   enabled: (await settings(c.env.db)).extensionEnabled,
   devices: await c.env.db.all<{ id: string; createdAt: number; expiresAt: number }>(`SELECT id,created_at AS createdAt,expires_at AS expiresAt,
-    g.device IS NOT NULL AS configSync,g.last_sync AS lastSync
-    FROM extension_devices LEFT JOIN sync_grants g ON g.device=id WHERE user_id=? AND origin=? AND expires_at>? ORDER BY created_at DESC`,
+    v.device IS NOT NULL AS vaultSync,v.last_sync AS vaultLastSync,g.device IS NOT NULL AS configSync,g.last_sync AS lastSync
+    FROM extension_devices LEFT JOIN sync_grants g ON g.device=id LEFT JOIN vault_grants v ON v.device=id WHERE user_id=? AND origin=? AND expires_at>? ORDER BY created_at DESC`,
   c.get("user").id, c.env.origin, Date.now()),
 }));
 extensionDevices.get("/pairings/:id", async c => {
@@ -764,4 +774,123 @@ extensionDevices.on(["POST","DELETE"], "/:id/config", async c => {
   await c.env.db.run(c.req.method === "POST" ? "INSERT OR IGNORE INTO sync_grants(device) " + query :
     "DELETE FROM sync_grants WHERE device IN (" + query + ")", device, owner, c.env.origin, Date.now());
   return c.body(null, 204);
+});
+extensionDevices.on(["POST","DELETE"], "/:id/vault", async c => {
+  const device = validPair(c);
+  const owner = c.get("user").id;
+  const query = "SELECT id FROM extension_devices WHERE id=? AND user_id=? AND origin=? AND expires_at>?";
+  await c.env.db.run(c.req.method === "POST" ? "INSERT OR IGNORE INTO vault_grants(device) " + query :
+    "DELETE FROM vault_grants WHERE device IN (" + query + ")", device, owner, c.env.origin, Date.now());
+  return c.body(null, 204);
+});
+
+
+const encoded = (size: number) => z.string().length(size).regex(/^[A-Za-z0-9_-]+$/);
+const wrappedKey = z.object({ iv: encoded(16), data: encoded(64) }).strict();
+const vaultEnvelope = z.object({
+  header: z.object({
+    id: z.string().uuid(), version: z.literal(1), iterations: z.literal(600000),
+    salt: encoded(22), wrapped: wrappedKey, recovery: wrappedKey,
+  }).strict(),
+  payload: z.object({ iv: encoded(16), data: z.string().min(24).max(1048576).regex(/^[A-Za-z0-9_-]+$/) }).strict(),
+}).strict();
+const vaultRevision = z.object({ revision: z.number().int().nonnegative() }).strict();
+
+extension.get("/sync/vault/status", async c => {
+  const user = await currentDevice(c);
+  await limit(c, [[`vault:${user.device_id}`, 60]]);
+  const row = await first<{revision:number|null; updated_at:number|null; present:number}>(c.env.db,
+    `SELECT revision,updated_at,envelope IS NOT NULL AS present FROM vault_grants
+     LEFT JOIN account_vaults ON owner=? WHERE device=?`, user.id, user.device_id);
+  if (!row) throw new Fault(403, "vault_denied");
+  return c.json({ owner:user.id, revision:row.revision ?? 0, updatedAt:row.updated_at, exists:!!row.present });
+});
+
+extension.on(["GET","PUT","DELETE"], "/sync/vault", async c => {
+  const user = await currentDevice(c);
+  await limit(c, [[`vault:${user.device_id}`, 60]]);
+  const db = c.env.db;
+  if (!await first(db, "SELECT device FROM vault_grants WHERE device=?", user.device_id))
+    throw new Fault(403, "vault_denied");
+  if (c.req.method === "GET") {
+    const row = await first<{revision:number; envelope:string|null; updated_at:number}>(db,
+      "SELECT revision,envelope,updated_at FROM account_vaults WHERE owner=?", user.id);
+    await db.run("UPDATE vault_grants SET last_sync=? WHERE device=?", Date.now(), user.device_id);
+    return c.json({ owner:user.id, revision:row?.revision ?? 0, updatedAt:row?.updated_at,
+      exists:!!row?.envelope, envelope:row?.envelope ? JSON.parse(row.envelope) : undefined });
+  }
+  const input = c.req.method === "PUT"
+    ? await json(c, vaultRevision.extend({ envelope:vaultEnvelope }), 1052672)
+    : await json(c, vaultRevision);
+  const data = "envelope" in input ? JSON.stringify(input.envelope) : null;
+  const now = Date.now();
+  // Keep a tombstone so stale clients cannot recreate a deleted vault.
+  const row = await first<{revision:number}>(db, `INSERT INTO account_vaults(owner,revision,envelope,updated_at)
+    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM vault_grants WHERE device=?)
+    AND (?=0 OR EXISTS(SELECT 1 FROM account_vaults WHERE owner=? AND revision=?))
+    ON CONFLICT(owner) DO UPDATE SET revision=excluded.revision,envelope=excluded.envelope,
+    updated_at=excluded.updated_at WHERE account_vaults.revision=?
+    RETURNING revision`, user.id, input.revision+1, data, now, user.device_id,
+    input.revision, user.id, input.revision, input.revision);
+  if (!row) throw new Fault(409, "sync_conflict");
+  await db.run("UPDATE vault_grants SET last_sync=? WHERE device=?", now, user.device_id);
+  return c.json({ revision:row.revision });
+});
+
+// The QR challenge grants access to ciphertext only. It never contains vault keys.
+extension.post("/sync/vault/request", async c => {
+  const user = await currentDevice(c);
+  await limit(c, [[`vault-request:${user.device_id}`, 6]]);
+  const code = token().slice(0, 16);
+  const expiresAt = Date.now()+300000;
+  const issued = await c.env.db.run(`INSERT OR REPLACE INTO vault_requests(device,proof,expires_at)
+    SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM vault_grants WHERE device=?)`,
+    user.device_id, await digest(code), expiresAt, user.device_id);
+  if (!issued) throw new Fault(409, "vault_already_granted");
+  return c.json({ code, expiresAt, device:user.device_id });
+});
+
+extension.post("/sync/vault/approve", async c => {
+  const user = await currentDevice(c);
+  await limit(c, [[`vault-approve:${user.device_id}`, 10]]);
+  const input = await json(c,z.object({code:encoded(16)}).strict());
+  const now = Date.now();
+  const approved = await first<{device:string}>(c.env.db,`INSERT OR IGNORE INTO vault_grants(device)
+    SELECT d.id FROM vault_requests r JOIN extension_devices d ON d.id=r.device
+    WHERE r.proof=? AND r.expires_at>? AND d.user_id=? AND d.origin=? AND d.expires_at>?
+      AND d.id<>? AND EXISTS(SELECT 1 FROM vault_grants WHERE device=?)
+    RETURNING device`,await digest(input.code),now,user.id,c.env.origin,now,user.device_id,user.device_id);
+  if (!approved) throw new Fault(403,"vault_request_invalid");
+  return c.json({device:approved.device});
+});
+
+extension.get("/sync/vault/devices", async c => {
+  const user = await currentDevice(c);
+  await limit(c, [[`vault-devices:${user.device_id}`, 30]]);
+  const devices = await c.env.db.all<{id:string; paired:number; granted:number}>(`
+    SELECT d.id, d.created_at AS paired, g.device IS NOT NULL AS granted
+    FROM extension_devices d LEFT JOIN vault_grants g ON g.device=d.id
+    WHERE d.user_id=? AND d.origin=? AND d.expires_at>? AND d.id<>?
+      AND EXISTS(SELECT 1 FROM vault_grants WHERE device=?)
+    ORDER BY d.created_at DESC`,user.id,c.env.origin,Date.now(),user.device_id,user.device_id);
+  return c.json({devices});
+});
+
+extension.get("/sync/vault/history", async c => {
+  const user = await currentDevice(c);
+  await limit(c, [[`vault-history:${user.device_id}`, 30]]);
+  const db = c.env.db;
+  if (!await first(db,"SELECT device FROM vault_grants WHERE device=?",user.device_id))
+    throw new Fault(403,"vault_denied");
+  const revision = c.req.query("revision");
+  if (revision === undefined) {
+    const versions = await db.all<{revision:number; updatedAt:number}>(
+      "SELECT revision,updated_at AS updatedAt FROM vault_history WHERE owner=? ORDER BY revision DESC LIMIT 10",user.id);
+    return c.json({versions});
+  }
+  if (!/^[1-9]\d{0,14}$/.test(revision)) throw new Fault(400,"invalid_input");
+  const row = await first<{envelope:string}>(db,
+    "SELECT envelope FROM vault_history WHERE owner=? AND revision=?",user.id,Number(revision));
+  if (!row) throw new Fault(404,"vault_history_missing");
+  return c.json({envelope:JSON.parse(row.envelope)});
 });

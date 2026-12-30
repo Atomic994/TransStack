@@ -1,3 +1,4 @@
+import { digest, token } from "../../server/src/security.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -82,6 +83,22 @@ test("speech is opt-in, same-origin, session-only, bound to the active revision 
   assert.deepEqual(await response.json(), { text: "Do you eat tonight?", language: "en" });
   assert.equal(response.headers.get("cache-control"), "no-store");
 
+  const value = token();
+  const now = Date.now();
+  await db.run("INSERT INTO extension_devices(id,user_id,origin,token_hash,created_at,expires_at) SELECT ?,id,?,?,?,? FROM users WHERE username='owner'",
+    crypto.randomUUID(), origin, await digest(value), now, now + 60000);
+  const bearer = { Authorization: "Bearer " + value, Origin: "chrome-extension://fixture" };
+  const path = "/extension/v1/speech";
+  assert.equal((await call(path + "/options")).status, 401);
+  const options = await (await call(path + "/options", "GET", undefined, bearer)).json();
+  assert.deepEqual(options.services, [config.service]);
+  assert.equal((await call(path + "/transcribe", "POST", waveform, headers)).status, 401);
+  const upload = await call(path + "/transcribe", "POST", waveform, {
+    ...headers, ...bearer, "X-Speech-Service-Id": config.service.id,
+  });
+  assert.equal(upload.status, 200, await upload.clone().text());
+  assert.deepEqual(await upload.json(), { text: "Do you eat tonight?", language: "en" });
+
   const entered = new Promise<void>(resolve => { seen = resolve; });
   const running = call("/speech/transcribe", "POST", waveform, headers);
   await entered;
@@ -89,7 +106,7 @@ test("speech is opt-in, same-origin, session-only, bound to the active revision 
   assert.equal((await call("/admin/speech/active", "PUT", { serviceId: null })).status, 204);
   finishPending!();
   assert.equal((await running).status, 409);
-  assert.equal(requests, 2);
+  assert.equal(requests, 3);
   assert.equal((await first<{ total: number }>(db, "SELECT count(*) AS total FROM history"))?.total, 0);
   assert.ok((await db.all<{ lease_until: number }>("SELECT lease_until FROM speech_attempts")).every(attempt => attempt.lease_until === 0));
 
