@@ -10,7 +10,9 @@ test.beforeEach(async ({ page, playwright, baseURL }, info) => {
   try {
     const [invite] = await (await admin.post("/api/admin/invites", { data: {} })).json();
     const username = `p2-${info.project.name}-${info.repeatEachIndex}-${crypto.randomUUID().slice(0, 8)}`;
-    expect((await page.request.post("/api/auth/register", { headers: { Origin: baseURL }, data: {
+    // The fixture server uses User-Agent as the client IP. Isolate registrations by suite and browser.
+    const headers = { Origin: baseURL, "User-Agent": "TransStack-E2E/advanced/" + info.project.name };
+    expect((await page.request.post("/api/auth/register", { headers, data: {
       username, password, confirmPassword: password, inviteCode: invite.code,
     } })).ok()).toBeTruthy();
   } finally { await admin.dispose(); }
