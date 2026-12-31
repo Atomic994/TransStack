@@ -128,8 +128,8 @@ Open `http://localhost:8687/login` with `admin` / `password`. The preview uses i
 
 Images support Linux `amd64` and `arm64` on port `8687`. Releases update the version tag and `latest`:
 
-- Server: `ghcr.io/atomic994/transstack:0.9.19`
-- Static: `ghcr.io/atomic994/transstack-local:0.9.19`
+- Server: `ghcr.io/atomic994/transstack:0.9.20`
+- Static: `ghcr.io/atomic994/transstack-local:0.9.20`
 
 ### Static edition
 
@@ -160,7 +160,7 @@ fi
 sudo chown 1000 secrets/provider_master_key
 ```
 
-Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.19` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
+Key `.env` values: `TRANSSTACK_VERSION=latest` (`0.9.20` to pin), `PUBLIC_ORIGIN`, `WEB_LISTEN` / `WEB_PORT`, `PROVIDER_MASTER_KEY_PATH`, `ADMIN_USERNAME` and optional `ALLOWED_PRIVATE_UPSTREAMS`.
 
 Start and read the generated temporary administrator password:
 
@@ -258,4 +258,4 @@ Functionality references [poixeai/translate](https://github.com/poixeai/translat
 
 ## Release naming
 
-The web app and extension are versioned independently. Use only `v0.9.xx` (for example, `v0.9.19`) for Git tags, GitHub release titles and release note headings. Put descriptions in the body. Keep numeric versions in manifests, image tags and artifact paths.
+The web app and extension are versioned independently. Use only `v0.9.xx` (for example, `v0.9.20`) for Git tags, GitHub release titles and release note headings. Put descriptions in the body. Keep numeric versions in manifests, image tags and artifact paths.

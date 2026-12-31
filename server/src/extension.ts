@@ -9,7 +9,7 @@ import { digest, token } from "./security.ts";
 import { modelCatalog, translate } from "./translation.ts";
 import { detectLanguage } from "../../shared/language.ts";
 import { glossaryVersion } from "./learning.ts";
-import { extensionOcr } from "./ocr.ts";
+import { extensionOcr, extensionOcrOptions } from "./ocr.ts";
 import { translationTaskTypes } from "../../shared/contracts.ts";
 import { cancelTts, extensionTtsCapabilities, extensionTtsCatalog, extensionTtsSpeech } from "./tts.ts";
 
@@ -232,6 +232,10 @@ extension.post("/batch", async c => {
     actionId: "builtin-translate", domainId: "general" },
   { deviceId: device.device_id, segments, useGlossary: input.useGlossary, validate: async () => { await currentDevice(c); } });
 });
+extension.get("/ocr/options", async c => {
+  await currentDevice(c);
+  return extensionOcrOptions(c);
+});
 extension.post("/ocr", async c => {
   const device = await currentDevice(c);
   await limit(c, [[`extension-ocr:${device.device_id}`, 30]]);
@@ -264,7 +268,7 @@ extension.get("/tts/models", async c => {
   const catalog = await extensionTtsCatalog(c);
   return c.json({
     schemaVersion: EXTENSION_SCHEMA_VERSION, enabled: catalog.capabilities.tts,
-    models: catalog.models, provider: catalog.provider, capabilities: catalog.capabilities,
+    models: catalog.models, provider: catalog.provider, providers: catalog.providers, capabilities: catalog.capabilities,
   });
 });
 extension.get("/tts/voices", async c => {

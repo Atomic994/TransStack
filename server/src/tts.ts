@@ -227,8 +227,12 @@ function validateSpeech(row: ActiveTtsRow, input: TtsSpeechRequest) {
   return { ...input, model, voice, responseFormat };
 }
 
-export async function synthesizeTts(c: Ctx, raw: unknown, deviceId: string | null = null) {
-  const row = await activeRow(c);
+export async function synthesizeTts(c: Ctx, raw: unknown, deviceId: string | null = null, serviceId?: string) {
+  const row = serviceId ? await first<ActiveTtsRow>(c.env.db,
+    `SELECT s.*,t.active_id,t.daily_request_limit,t.daily_char_limit
+     FROM tts_settings t JOIN tts_services active ON active.id=t.active_id AND active.enabled=1
+     JOIN tts_services s ON s.id=? AND s.enabled=1 WHERE t.id=1 AND t.enabled=1`, serviceId)
+    : await activeRow(c);
   if (!row) throw new Fault(404, "tts_not_configured");
   const input = validateSpeech(row, speechInput.parse(raw));
   await reserveUsage(c, row, input, deviceId);
@@ -488,9 +492,12 @@ export async function extensionTtsCapabilities(c: Ctx) {
 
 export async function extensionTtsCatalog(c: Ctx) {
   const row = await activeRow(c);
+  const others = row ? await c.env.db.all<TtsServiceRow>(
+    "SELECT * FROM tts_services WHERE enabled=1 AND id<>? ORDER BY name,id", row.id) : [];
   const capabilities = row ? parsed<TtsCapabilities>(row.capabilities, ttsPresets[row.provider].capabilities) : null;
   return {
     capabilities: await extensionTtsCapabilities(c),
+    providers: row ? [row, ...others].map(publicProfile) : [],
     models: row ? parsed<string[]>(row.models, [row.model]) : [],
     voices: row && capabilities?.voices ? parsed<string[]>(row.voices, row.voice ? [row.voice] : []) : [],
     languages: row ? parsed<string[]>(row.languages, []) : [],
@@ -499,6 +506,6 @@ export async function extensionTtsCatalog(c: Ctx) {
 }
 
 export async function extensionTtsSpeech(c: Ctx, deviceId: string) {
-  const input = await json(c, speechInput, 512 * 1024);
-  return audioResponse(c, await synthesizeTts(c, input, deviceId));
+  const { serviceId, ...input } = await json(c, speechInput.extend({ serviceId: id.optional() }), 512 * 1024);
+  return audioResponse(c, await synthesizeTts(c, input, deviceId, serviceId));
 }

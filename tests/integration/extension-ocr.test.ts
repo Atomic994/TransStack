@@ -154,4 +154,24 @@ test("extension OCR uses the active dedicated service, AI fallback and collabora
     ...payload, requestId: crypto.randomUUID(), images: [image, { ...image, pageNumber: 1 }],
   }, bearer)).status, 400);
   assert.equal(aiCalls, aiCallsBeforeInvalid);
+  googleFailure = false;
+  assert.equal((await call(ocrPath + "/options")).status, 401);
+  assert.equal((await call("/admin/ocr/google", "PATCH", { ...googleSettings, makeDefault: false }, admin)).status, 200);
+  const options = await (await call(ocrPath + "/options", "GET", undefined, bearer)).json();
+  assert.equal(options.defaultProviderId, null);
+  assert.equal((await call("/admin/ocr/ocrspace", "PATCH",
+    { ...googleSettings, makeDefault: true, key: "space-fixture-key" }, admin)).status, 200);
+  const multiple = await (await call(ocrPath + "/options", "GET", undefined, bearer)).json();
+  assert.equal(multiple.defaultProviderId, "ocrspace");
+  assert.deepEqual(multiple.providers.map((item: { id: string }) => item.id).sort(), ["google", "ocrspace"]);
+  assert.equal(options.providers[0].id, "google");
+  assert.equal(options.visionModels[0].id, modelId);
+  assert.doesNotMatch(JSON.stringify(options), /google-fixture-key|secret|endpoint/);
+  const recognize = (fields: Record<string, unknown>) => call(ocrPath, "POST",
+    { ...payload, requestId: crypto.randomUUID(), ...fields }, bearer);
+  assert.equal((await (await recognize({ providerId: "google" })).json()).providerId, "google");
+  assert.equal((await (await call(ocrPath + "/options", "GET", undefined, bearer)).json()).defaultProviderId, "ocrspace");
+  assert.equal((await recognize({ providerId: "baidu", modelId })).status, 403);
+  assert.equal((await recognize({ visionOnly: true })).status, 400);
+  assert.equal((await (await recognize({ visionOnly: true, modelId })).json()).usedAi, true);
 });

@@ -33,6 +33,7 @@ interface AdminOcrConfig {
 
 interface AdminOcrPayload {
   enabled: boolean;
+  makeDefault: boolean;
   userScope: string;
   batchPages: number;
   dailyPages: number;
@@ -114,6 +115,7 @@ export default function AdminOcrSettings({ showHeading = true }: { showHeading?:
     }
     return {
       enabled,
+      makeDefault: enabled && data.has("makeDefault"),
       userScope: String(data.get("userScope")),
       batchPages: Number(data.get("batchPages")),
       dailyPages: Number(data.get("dailyPages")),
@@ -148,7 +150,8 @@ export default function AdminOcrSettings({ showHeading = true }: { showHeading?:
       await refreshConfig();
       if (!silent) {
         setNote(payload.enabled
-          ? labelFill("{name} 已启用并设为全站 OCR；密钥不会回显。", "{name} is enabled as the site-wide OCR service; the key is never returned.", { name: providerDisplayName(provider, zh) })
+          ? !payload.makeDefault ? l("已启用，可在插件中选择。", "Enabled for extension selection.")
+          : labelFill("{name} 已启用并设为全站 OCR；密钥不会回显。", "{name} is enabled as the site-wide OCR service; the key is never returned.", { name: providerDisplayName(provider, zh) })
           : labelFill("{name} 配置已保存，但未启用。", "{name} was saved but is not enabled.", { name: providerDisplayName(provider, zh) }));
       }
       return true;
@@ -198,10 +201,10 @@ export default function AdminOcrSettings({ showHeading = true }: { showHeading?:
       {showHeading ? <h2>{l("OCR 服务", "OCR services")}</h2> : <h3>{l("全站 OCR 服务", "Site-wide OCR service")}</h3>}
       <HelpHint
         label={l("查看全站 OCR 说明", "About site-wide OCR")}
-        summary={l("全站只启用一个 OCR 服务，切换会保留旧配置。", "One OCR service is active site-wide; switching keeps saved settings.")}>
+        summary={l("可启用多个 OCR 服务，最多指定一个全站默认服务。", "Enable multiple services with one site-wide default.")}>
         <p>{l(
-          "启用后，图片识别、PDF 扫描页以及所有需要 OCR 的功能都会统一调用它。未启用时可使用带视觉能力的 AI 模型；同一时间只有一个服务商处于全站启用状态。",
-          "When enabled, image OCR, scanned PDF pages and every other OCR feature use it. When none is enabled, an available vision-capable AI model can be used; only one provider is active at a time.",
+          "插件可单独选择已启用的服务。未指定服务时沿用全站默认策略。",
+          "Extensions can select enabled services individually. Unspecified requests use the site-wide strategy.",
         )}</p>
         <p>{labelFill("当前全站 OCR：{name}。密钥加密保存，不回显到浏览器、导出或日志。切换服务商不会删除已保存的配置。", "Current site-wide OCR: {name}. Keys are encrypted and never returned to the browser, exports or logs. Switching providers keeps saved configurations.", { name: activeName ?? label("未启用", "not enabled") })}</p>
       </HelpHint>
@@ -220,7 +223,8 @@ export default function AdminOcrSettings({ showHeading = true }: { showHeading?:
         {dedicatedOcrProviders.map(id => {
           const item = config.providers.find(entry => entry.id === id);
           const saved = Boolean(item?.hasKey || item?.hasSecondaryKey || item?.endpoint || item?.model);
-          return <option key={id} value={id}>{providerDisplayName(id, zh)}{item?.active ? l("（当前全站）", " (site-wide)") : saved ? l("（已保存）", " (saved)") : ""}</option>;
+          return <option key={id} value={id}>{providerDisplayName(id, zh)}{item?.active ? l("（当前全站）", " (site-wide)")
+            : item?.enabled ? l("（已启用）", " (enabled)") : saved ? l("（已保存）", " (saved)") : ""}</option>;
         })}
       </select>
     </div>
@@ -228,8 +232,10 @@ export default function AdminOcrSettings({ showHeading = true }: { showHeading?:
       ? labelFill("最近测试：{time} · {result}", "Last test: {time} · {result}", { time: new Date(selected.lastTestAt).toLocaleString(i18n.language), result: selected.lastTestOk ? label("成功", "passed") : label("失败", "failed") })
       : l("尚未测试连接。", "Connection not tested yet.")}</p>}
     <form ref={formRef} key={`${provider}-${revision}`} className="form-stack" aria-label={providerDisplayName(provider, zh)} onSubmit={save} autoComplete="off">
-      <label className="check"><input name="enabled" type="checkbox" defaultChecked={selected?.active ?? false} />
-        {l("启用并设为全站当前 OCR", "Enable and use as site-wide OCR")}</label>
+      <label className="check"><input name="enabled" type="checkbox" defaultChecked={selected?.enabled ?? false} />
+        {l("启用 OCR 服务", "Enable OCR service")}</label>
+      <label className="check"><input name="makeDefault" type="checkbox" defaultChecked={selected?.active || !config.activeId} />
+        {l("启用时设为全站默认 OCR", "Use as site-wide default when enabled")}</label>
       {info.needsEndpoint && <label>{label(info.endpointLabelZh ?? info.endpointLabelEn ?? "", info.endpointLabelEn ?? "")}
         <input name="endpoint" type="url" maxLength={1000} defaultValue={selected?.endpoint ?? ""}
           placeholder={info.endpointPlaceholder} /></label>}

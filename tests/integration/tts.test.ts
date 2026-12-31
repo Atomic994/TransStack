@@ -196,6 +196,19 @@ test("Connected extension TTS requires a paired device and isolates cancellation
     ["fixture-tts"]);
   assert.deepEqual((await (await call("/extension/v1/tts/voices", "GET", undefined, bearer(firstDevice.token))).json()).voices,
     ["alloy"]);
+  const extra = await (await call("/admin/tts/services", "POST",
+    ttsDraft({ name: "Extra", models: ["fixture-tts", "extra"] }))).json();
+  const disabled = await (await call("/admin/tts/services", "POST",
+    ttsDraft({ name: "Disabled", enabled: false }))).json();
+  const catalog = await (await call("/extension/v1/tts/models", "GET", undefined, bearer(firstDevice.token))).json();
+  assert.deepEqual(catalog.providers.map((item: { id: string }) => item.id), [catalog.provider.id, extra.id]);
+  assert.doesNotMatch(JSON.stringify(catalog.providers), /fixture-tts-key-never-returned|endpoint|secret/);
+  for (const [serviceId, expected] of [[extra.id, 200], [disabled.id, 404]]) {
+    const response = await call("/extension/v1/tts/speech", "POST", {
+      requestId: crypto.randomUUID(), input: "多服务商", serviceId, model: "extra", responseFormat: "wav",
+    }, bearer(firstDevice.token));
+    assert.equal(response.status, expected, await response.text());
+  }
 
   const entered = fixture.holdNext();
   const requestId = crypto.randomUUID();

@@ -181,6 +181,7 @@ test("speech services can be renamed, cloned and selected without changing the a
   })).json();
   const second = await (await call("/admin/speech", "POST", {
     ...base, name: "Second", model: "model-b", key: "key-b", selectable: true,
+    models: ["model-b", "语音/large", "语音/large"],
   })).json();
   const hidden = await (await call("/admin/speech", "POST", {
     ...base, name: "Hidden", model: "model-c", key: "key-c",
@@ -190,6 +191,8 @@ test("speech services can be renamed, cloned and selected without changing the a
   const options = await (await call("/speech/options")).json();
   assert.equal(options.defaultServiceId, first.id);
   assert.deepEqual(options.services.map((item: { id: string }) => item.id), [first.id, second.id]);
+  assert.deepEqual(options.services[0].models, ["model-a"]);
+  assert.deepEqual(options.services[1].models, ["model-b", "语音/large"]);
   assert.doesNotMatch(JSON.stringify(options), /key-a|key-b|"endpoint"|\/v1/);
 
   const renamed = await call("/admin/speech/" + first.id + "/name", "PATCH", {
@@ -218,6 +221,13 @@ test("speech services can be renamed, cloned and selected without changing the a
     "X-Speech-Service-Id": hidden.id, "X-Speech-Revision": hidden.revision, "X-Speech-Language": "en",
   })).status, 404);
   assert.deepEqual(calls, ["model-a", "model-b"]);
+  const transcribeWith = (model: string) => call("/speech/transcribe", "POST", waveform, {
+    "X-Speech-Service-Id": second.id, "X-Speech-Revision": second.revision,
+    "X-Speech-Language": "en", "X-Speech-Model-Id": encodeURIComponent(model),
+  });
+  assert.equal((await transcribeWith("model-a")).status, 400);
+  assert.equal((await transcribeWith("语音/large")).status, 200);
+  assert.deepEqual(calls, ["model-a", "model-b", "语音/large"]);
 
   const clone = await call("/admin/speech/" + first.id + "/clone", "POST", { name: "Clone" });
   assert.equal(clone.status, 201, await clone.clone().text());

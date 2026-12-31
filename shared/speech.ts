@@ -45,6 +45,7 @@ export type SpeechProfile = {
   name: string;
   provider: SpeechProvider;
   model: string;
+  models?: string[];
   origin: string;
   destination: SpeechDestination;
   processor: string;

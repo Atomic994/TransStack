@@ -16,6 +16,7 @@ import {
 import { inspectSpeech, readSpeechBytes } from "./speech-audio.ts";
 
 type Options = {
+  models?: string[];
   languageHints: boolean; cantoneseHint: boolean; disableVendorLogging: boolean; wavOnly?: boolean;
   appId?: string; resourceId?: string;
 };
@@ -31,6 +32,7 @@ const profileInput = z.strictObject({
     "iflytek", "google", "amazon", "assemblyai", "speechmatics", "soniox", "revai",
   ]),
   endpoint: z.string().trim().max(500).default(""), model: z.string().trim().max(160).default(""),
+  models: z.array(text(160)).max(500).optional(),
   destination: z.enum(["self_hosted", "gateway", "cloud"]).default("self_hosted"), processor: z.string().trim().max(120).default(""),
   languageHints: z.boolean().default(false), cantoneseHint: z.boolean().default(false),
   wavOnly: z.boolean().optional(),
@@ -53,12 +55,13 @@ export const speech = new Hono<App>();
 export const adminSpeech = new Hono<App>();
 
 function publicProfile(row: Row): SpeechProfile {
-  const { languageHints, cantoneseHint, wavOnly } = JSON.parse(row.options) as Options;
+  const { languageHints, cantoneseHint, wavOnly, models } = JSON.parse(row.options) as Options;
   const capabilities = speechProviderCapabilities(row.provider);
   const useWav = row.provider === "compatible" && (wavOnly ?? row.destination === "gateway");
   return {
     id: row.id, revision: row.activation ? row.activation + "." + row.revision : row.revision,
     name: row.name, provider: row.provider, model: row.model, origin: new URL(row.endpoint).origin,
+    models: [...new Set([row.model, ...(models ?? [])])],
     destination: row.destination, processor: row.processor, languageHints, cantoneseHint,
     ...capabilities, formats: useWav ? ["audio/wav"] : capabilities.formats,
   };
@@ -97,7 +100,7 @@ function validateSpeechUpstream(c: Ctx, url: URL) {
 }
 
 async function saveProfile(c: Ctx, serviceId?: string) {
-  const input = await json(c, profileInput);
+  const input = await json(c, profileInput, 512 * 1024);
   const previous = serviceId ? await savedRow(c, serviceId) : undefined;
   if (serviceId && !previous) throw new Fault(404, "speech_missing");
   if (previous && input.revision !== previous.revision) throw new Fault(409, "speech_changed");
@@ -114,6 +117,9 @@ async function saveProfile(c: Ctx, serviceId?: string) {
   const languageHints = compatible ? input.languageHints : true;
   const selectable = input.selectable ?? previous?.selectable ?? false;
   const previousOptions = previous ? JSON.parse(previous.options) as Options : undefined;
+  const models = input.models ?? (previous?.provider === input.provider && previous.endpoint === endpoint.href
+    ? previousOptions?.models : undefined) ?? [];
+  if (new Set([model, ...models]).size > 500) throw new Fault(400, "invalid_input");
   const appId = input.provider === "iflytek" ? input.appId || previousOptions?.appId : undefined;
   if (input.provider === "iflytek" && !appId) throw new Fault(400, "invalid_input");
   const resourceId = input.provider === "doubao"
@@ -129,6 +135,7 @@ async function saveProfile(c: Ctx, serviceId?: string) {
       (compatible && languageHints && input.cantoneseHint),
     disableVendorLogging: input.provider === "elevenlabs" && input.disableVendorLogging,
     wavOnly: compatible && (input.wavOnly ?? destination === "gateway"),
+    ...(compatible ? { models: [...new Set(models)].filter(value => value !== model) } : {}),
     ...(appId ? { appId } : {}),
     ...(resourceId ? { resourceId } : {}),
   };
@@ -389,6 +396,13 @@ export async function speechTranscription(c: Ctx, reauthenticate: () => Promise<
         publicProfile(current).revision !== revision) throw new Fault(409, "speech_changed");
   };
   if (publicProfile(row).revision !== revision) throw new Fault(409, "speech_changed");
-  const { result } = await runSpeech(c, row, verify);
+  const requestedModel = c.req.header("X-Speech-Model-Id");
+  let model = row.model;
+  if (requestedModel !== undefined) {
+    try { model = decodeURIComponent(requestedModel); }
+    catch { throw new Fault(400, "invalid_input"); }
+    if (!publicProfile(row).models?.includes(model)) throw new Fault(400, "model_unavailable");
+  }
+  const { result } = await runSpeech(c, { ...row, model }, verify);
   return c.json(result);
 }

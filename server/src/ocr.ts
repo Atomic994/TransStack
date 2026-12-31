@@ -9,6 +9,7 @@ import { first, type Query } from "./db/index.ts";
 import { generate, publicModel, type Model, type Resolved } from "./providers.ts";
 import { decryptSecret, encryptSecret } from "./security.ts";
 import { limit } from "./auth.ts";
+import { modelCatalog } from "./translation.ts";
 import {
   dedicatedOcrProviders, executeDedicatedOcr, normalizeOcrEndpoint, ocrProviderInfo,
   ocrStrategies, OcrProviderError, providerConfigReason, providerDisplayName, type DedicatedOcrParagraph,
@@ -51,6 +52,7 @@ const ocrRequest = z.strictObject({
 const activeOcrRequest = ocrRequest.extend({ providerId: z.enum(dedicatedOcrProviders).optional() });
 const adminOcrSchema = z.strictObject({
   enabled: flag,
+  makeDefault: flag.optional(),
   key: z.string().trim().max(4096).optional(),
   secondaryKey: z.string().trim().max(4096).optional(),
   clearKey: flag.optional(),
@@ -384,9 +386,32 @@ function mergedStatus(results: unknown[], errors: unknown[]) {
 // Extension OCR uses the same active service, quotas and AI fallback rules as
 // document OCR. The first provider call reserves the outer requestId so a
 // client retry with the same id cannot be billed twice.
+export async function extensionOcrOptions(c: Ctx) {
+  const rows = await Promise.all(dedicatedOcrProviders.map(provider => service(c.env.db, provider)));
+  const providers = rows.filter(row => !serviceAvailableReason(c, row)).map(row => ({
+    id: row.id, name: providerDisplayName(row.id, false), model: row.model, strategy: row.strategy,
+    batchPages: row.batch_pages, active: Boolean(row.active),
+  }));
+  const visionModels = (await modelCatalog(c)).models.filter(model => model.capabilities.vision);
+  return c.json({ defaultProviderId: providers.find(item => item.active)?.id ?? null, providers, visionModels });
+}
+
 export async function extensionOcr(c: Ctx) {
-  const input = await json(c, activeOcrRequest.extend({ modelId: id.optional() }), REQUEST_LIMIT);
-  const active = await activeService(c.env.db);
+  const input = await json(c, activeOcrRequest.extend({ modelId: id.optional(), visionOnly: flag.optional() }), REQUEST_LIMIT);
+  if (input.visionOnly) {
+    if (!input.modelId || input.providerId) throw new Fault(400, "invalid_input");
+    const output = await processAi(c, { ...input, modelId: input.modelId });
+    return c.json({ ...output, strategy: "api_only", usedAi: true, fallback: false });
+  }
+  const active = input.providerId ? await service(c.env.db, input.providerId) : await activeService(c.env.db);
+  if (active && input.providerId) {
+    const reason = serviceAvailableReason(c, active);
+    if (reason) throw new Fault(403, reason);
+    if (!input.modelId) {
+      const output = await processProvider(c, active, input);
+      return c.json({ ...output, strategy: "api_only", usedAi: false, fallback: false });
+    }
+  }
   let model: Resolved | null = null;
   try { model = await visionModel(c, input.modelId); }
   catch (error) {
@@ -549,12 +574,15 @@ adminOcr.patch("/:provider", async c => {
     ? await encryptSecret(c.env.masterKey, `${provider}:secondary`, input.secondaryKey) : null;
   const strategy = input.strategy ?? current.strategy;
   const queries: Query[] = [];
-  if (input.enabled) queries.push(["UPDATE ocr_services SET enabled=0,active=0 WHERE id<>?", provider]);
+  const makeDefault = input.enabled && (input.makeDefault ?? true);
+  if (makeDefault) queries.push([input.makeDefault === undefined
+    ? "UPDATE ocr_services SET enabled=0,active=0 WHERE id<>?"
+    : "UPDATE ocr_services SET active=0 WHERE id<>?", provider]);
   queries.push([
     `UPDATE ocr_services SET enabled=?,active=?,user_scope=?,batch_pages=?,daily_pages=?,endpoint=?,model=?,strategy=?,
       secret=CASE WHEN ? THEN NULL ELSE coalesce(?,secret) END,
       secret_secondary=CASE WHEN ? THEN NULL ELSE coalesce(?,secret_secondary) END,updated_at=? WHERE id=?`,
-    Number(input.enabled), input.enabled ? 1 : 0, input.userScope, input.batchPages, input.dailyPages,
+    Number(input.enabled), Number(makeDefault), input.userScope, input.batchPages, input.dailyPages,
     endpoint, model, strategy, Number(!!input.clearKey), secret,
     Number(!!input.clearSecondaryKey), secondarySecret, Date.now(), provider,
   ]);

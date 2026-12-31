@@ -39,6 +39,14 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
   const [selectable, setSelectable] = useState(profile?.selectable ?? false);
   const [keyShown, setKeyShown] = useState(false);
   const [model, setModel] = useState(profile?.provider === "compatible" ? profile.model : "");
+  const [modelList, setModelList] = useState(profile?.provider === "compatible" ? profile.models?.join("\n") ?? profile.model : "");
+  const modelIds = [...new Set(modelList.split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
+  function importModels(items: string[]) {
+    const ids = [...new Set([model.trim(), ...modelIds, ...items].filter(Boolean))];
+    setModelList(ids.join("\n"));
+    if (!model.trim()) setModel(ids[0] ?? "");
+    setImported(items.length === 1 ? items[0] : l(items.length + " 个候选", items.length + " candidates"));
+  }
   const [discovery, setDiscovery] = useState<SpeechModelDiscovery>();
   const [selectedModel, setSelectedModel] = useState("");
   const [discoverBusy, setDiscoverBusy] = useState(false);
@@ -83,6 +91,7 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
     void save({
       revision: profile?.revision, name: value("name"), provider,
       ...(compatible ? { endpoint: value("endpoint"), model: value("model"), destination: value("destination"),
+        models: modelIds,
         processor: value("processor"), languageHints: hints, cantoneseHint: form.has("cantoneseHint"), wavOnly } : {}),
       ...(!compatible && endpointEditable ? { endpoint: value("endpoint") } : {}),
       selectable,
@@ -101,6 +110,7 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
         setProvider(event.target.value as SpeechProvider);
         setKeyShown(false);
         setModel("");
+        setModelList("");
         setDiscovery(undefined);
         setDiscoverError("");
         setImported("");
@@ -130,8 +140,11 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
       <small id="speech-endpoint-help">{l("可填以 /v1 结尾的基址或完整 /v1/audio/transcriptions 端点。",
         "Enter a base ending in /v1 or the full /v1/audio/transcriptions endpoint.")}</small>
       <div className="control-row">
-        <label>{l("实际模型 ID", "Upstream model ID")}<input name="model" required maxLength={160}
+        <label>{l("默认模型 ID", "Default model ID")}<input name="model" required maxLength={160} list="speech-model-ids"
           value={model} onChange={event => setModel(event.target.value)} /></label>
+        <datalist id="speech-model-ids">{modelIds.map(item => <option key={item} value={item} />)}</datalist>
+        <label>{l("可选模型 ID（每行一个，默认模型自动包含）", "Available models (one per line, default always included)")}
+          <textarea rows={4} value={modelList} onChange={event => setModelList(event.target.value)} /></label>
         <button type="button" disabled={busy || discoverBusy} onClick={event => void discover(event)}>
           {discoverBusy ? l("正在发现…", "Discovering…") : l("发现模型", "Discover models")}</button>
       </div>
@@ -152,8 +165,10 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
               </optgroup>}
             </select></label>
           <div className="control-row">
-            <button type="button" disabled={!selectedModel} onClick={() => { setModel(selectedModel); setImported(selectedModel); }}>
+            <button type="button" disabled={!selectedModel} onClick={() => importModels([selectedModel])}>
               {l("导入模型", "Import model")}</button>
+            <button type="button" disabled={!discovery.asrModels.length} onClick={() => importModels(discovery.asrModels)}>
+              {l("导入全部 ASR 候选", "Import all ASR candidates")}</button>
             {imported && <small role="status">{l(`已导入 ${imported}，保存并测试后生效。`, `Imported ${imported}; save and test to activate it.`)}</small>}
           </div>
         </>}
@@ -193,7 +208,7 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
     {profile?.hasKey && <label className="switch-line"><input name="clearKey" type="checkbox" />
       {l("清除存储的密钥（填写新密钥时改为替换）", "Clear stored credentials unless a replacement is entered")}</label>}
     <label className="switch-line"><input type="checkbox" checked={selectable} onChange={event => setSelectable(event.target.checked)} />
-      {l("允许用户在翻译页选择此服务", "Allow users to select this service on the translate page")}</label>
+      {l("允许用户在翻译页和插件中选择此服务", "Allow selection on the translate page and in extensions")}</label>
     {provider === "elevenlabs" && <label className="switch-line"><input name="disableVendorLogging" type="checkbox"
       defaultChecked={profile?.disableVendorLogging} />{l("请求 ElevenLabs 零留存模式（仅限有资格的 Enterprise 账户）",
       "Request ElevenLabs zero retention (eligible Enterprise accounts only)")}</label>}
