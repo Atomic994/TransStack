@@ -1,3 +1,4 @@
+import { changePin } from "../../shared/pinnedModels.ts";
 import { Hono } from "hono";
 import { z } from "zod";
 import { DAY, Fault, flag, id, json, page, preferences, settings, source, target, text, type App, type Ctx } from "./common.ts";
@@ -29,9 +30,25 @@ function preferenceAccount(c: Ctx) {
 data.get("/me/preferences", async c => c.json(await preferences(c.env.db, preferenceAccount(c))));
 data.patch("/me/preferences", async c => {
   const user = preferenceAccount(c);
-  const diff = await json(c, pref.partial().refine(value => value.themeExplicit === undefined ||
+  const { pin, ...diff } = await json(c, pref.partial().extend({
+    pin: z.strictObject({ id, checked: flag }).optional(),
+  }).refine(value => !value.pin || value.pinned === undefined).refine(value => value.themeExplicit === undefined ||
     !!value.theme && (value.themeExplicit || value.theme === "light")));
   if (diff.theme && diff.themeExplicit === undefined) diff.themeExplicit = true;
+  // Retry only when another tab changed the same collection.
+  if (pin) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const current = await preferences(c.env.db, user);
+      const pinned = changePin(current.pinned, pin);
+      if (pinned.length > 50) throw new Fault(400, "invalid_request");
+      const written = await c.env.db.run(
+        "INSERT INTO preferences VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET value=json_patch(preferences.value,?) " +
+        "WHERE coalesce(json_extract(preferences.value,'$.pinned'),'[]')=?",
+        user, JSON.stringify({ ...current, ...diff, pinned }), JSON.stringify({ ...diff, pinned }), JSON.stringify(current.pinned));
+      if (written) return c.json(await preferences(c.env.db, user));
+    }
+    throw new Fault(409, "conflict");
+  }
   const baseline = await preferences(c.env.db, user);
   await c.env.db.run(`INSERT INTO preferences VALUES (?,?) ON CONFLICT(user_id)
     DO UPDATE SET value=json_patch(preferences.value,?)`, user, JSON.stringify({ ...baseline, ...diff }), JSON.stringify(diff));

@@ -178,3 +178,34 @@ test("only translation settings load the shared model list", async ({ page, base
   await expect(page.locator(".settings-card select").first().locator("option").nth(1)).toBeAttached();
   expect(requests).toBe(1);
 });
+
+test("two tabs merge model pins and receive preference changes without reloading", async ({ page, baseURL }) => {
+  await adminPage(page, baseURL!);
+  const other = await page.context().newPage();
+  const initial = await (await page.request.get("/api/me/preferences")).json();
+  const pin = (tab: Page, suffix = "") => tab.getByRole("checkbox", { name: "Fixture Translator" + suffix, exact: true });
+  const auto = (tab: Page) => tab.getByRole("checkbox", { name: "Auto-translate after typing" });
+  const save = (data: object) => page.request.patch("/api/me/preferences", { headers: { Origin: baseURL! }, data });
+  try {
+    await save({ pinned: [], autoTranslate: false });
+    for (const tab of [page, other]) {
+      await tab.goto("/settings?section=translation");
+      await expect(pin(tab)).toBeVisible();
+    }
+    await Promise.all([pin(page).check(), pin(other, " B").check()]);
+    for (const tab of [page, other]) {
+      await expect(pin(tab)).toBeChecked();
+      await expect(pin(tab, " B")).toBeChecked();
+    }
+    await pin(page).uncheck();
+    await expect(pin(other)).not.toBeChecked();
+    await auto(other).check();
+    await expect(auto(page)).toBeChecked();
+    await page.reload();
+    await expect(pin(page, " B")).toBeChecked();
+    await expect(pin(page)).not.toBeChecked();
+  } finally {
+    await other.close();
+    await save({ pinned: initial.pinned, autoTranslate: initial.autoTranslate });
+  }
+});

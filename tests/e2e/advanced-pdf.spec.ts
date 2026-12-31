@@ -673,3 +673,76 @@ test("PDF resumes only outstanding chunks and invalidates translations on config
   await expect(start).toBeEnabled();
   expect(sent).toHaveLength(5);
 });
+
+test("PDF translates two paragraphs out of order but presents the original order", async ({ page }) => {
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/translate", async route => {
+    const { text, requestId } = route.request().postDataJSON();
+    if (text === "first") await gate;
+    await route.fulfill({ contentType: "text/event-stream", body: "event: done\ndata: " +
+      JSON.stringify({ requestId, translation: text.toUpperCase() }) + "\n\n" });
+  });
+  await uploadMixedPdf(page);
+  await page.getByRole("button", { name: "Page 1: Text layer", exact: true }).click();
+  await page.getByRole("button", { name: "Current page", exact: true }).click();
+  await page.getByRole("textbox", { name: "Editable source", exact: true }).fill("first\n\nsecond");
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  try {
+    await expect(output).toHaveValue("\n\nSECOND");
+  } finally { release(); }
+  await expect(output).toHaveValue("FIRST\n\nSECOND");
+});
+
+test("PDF releases failed and cancelled preview canvases and destroys workers on replacement", async ({ page }) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("Preview cleanup sample");
+  const buffer = Buffer.from(await pdf.save());
+  await page.addInitScript(() => {
+    const data = () => document.documentElement.dataset;
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function(callback, type, quality) {
+      if (type !== "image/jpeg") return original.call(this, callback, type, quality);
+      const count = Number(data().attempts ?? 0) + 1;
+      data().attempts = String(count);
+      const timer = setInterval(() => {
+        if (!this.width && !this.height) {
+          data().released = String(count);
+          clearInterval(timer);
+        }
+      }, 20);
+      if (count === 1) throw new Error("Simulated encoding exception");
+      if (count === 2) return;
+      original.call(this, callback, type, quality);
+    };
+  });
+  await page.goto("/document");
+  const choose = page.getByLabel("Choose file", { exact: true });
+  const workers = () => page.workers().filter(worker => worker.url().includes("pdf.worker")).length;
+  const load = async () => choose.setInputFiles({ name: "preview.pdf", mimeType: "application/pdf", buffer });
+  const replace = async () => choose.setInputFiles({ name: "reset.txt", mimeType: "text/plain", buffer: Buffer.from("Reset") });
+  const html = page.locator("html");
+  await load();
+  await expect(html).toHaveAttribute("data-released", "1");
+  await expect.poll(workers).toBe(1);
+  await replace();
+  await expect.poll(workers).toBe(0);
+  await load();
+  await expect(html).toHaveAttribute("data-attempts", "2");
+  await replace();
+  await expect(html).toHaveAttribute("data-released", "2");
+  await expect.poll(workers).toBe(0);
+  await load();
+  await expect(page.locator(".pdf-preview img")).toBeVisible();
+  await page.getByRole("textbox", { name: "Editable source", exact: true }).fill("Updated sample");
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue(mockText);
+  await expect(html).toHaveAttribute("data-attempts", "3");
+  await replace();
+  for (let i = 1; i < 41; i++) pdf.addPage();
+  await choose.setInputFiles({ name: "too-many.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await expect(page.getByRole("heading", { name: "Could not open the PDF" })).toBeVisible();
+  await expect.poll(workers).toBe(0);
+});

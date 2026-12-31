@@ -1,3 +1,4 @@
+import { changePin, type PinChange } from "../../../shared/pinnedModels";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Archive, AudioLines, Database, ExternalLink, Info, Languages, LockKeyhole, ScanText, Settings, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -95,14 +96,14 @@ export default function SettingsPage() {
   }, []);
 
   function status(text: string, failed = false) { setMessage({ text, failed }); }
-  async function update(change: Partial<Preferences>, palette?: Palette) {
+  async function update(change: Partial<Preferences>, palette?: Palette, pin?: PinChange) {
     const version = ++saveVersion.current;
     const keys = Object.keys(change) as PreferenceKey[];
     for (const key of keys) revisions.current.set(key, version);
     setPending(current => ({ ...current, ...change }));
     status(t("v3.settings.saving"));
     try {
-      await save(change, palette);
+      await save(change, palette, pin);
       if (version === saveVersion.current) status(t("v3.settings.saved"));
       return true;
     } catch (failure) {
@@ -176,7 +177,10 @@ export default function SettingsPage() {
       </select></label>}
       {!!models?.length && <fieldset><legend>{a("pinned")}</legend>
         {models.map(model => <label className="check" key={model.id}><input type="checkbox" checked={values.pinned.includes(model.id)}
-          onChange={event => void update({ pinned: event.target.checked ? [...values.pinned, model.id] : values.pinned.filter(id => id !== model.id) })} />{model.displayName}</label>)}
+          onChange={event => {
+            const pin = { id: model.id, checked: event.target.checked };
+            void update({ pinned: changePin(values.pinned, pin) }, undefined, pin);
+          }} />{model.displayName}</label>)}
       </fieldset>}
       <div className="check-row">
         <label className="check"><input type="checkbox" checked={values.autoTranslate} onChange={event => void update({ autoTranslate: event.target.checked })} />{a("autoTranslate")}</label>

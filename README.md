@@ -138,8 +138,8 @@ npm run preview:local
 
 镜像支持 Linux `amd64` 和 `arm64`，默认端口为 `8687`。每次发布同步更新 `latest` 和对应版本号：
 
-- 服务器版：`ghcr.io/atomic994/transstack:0.9.17`
-- 静态版：`ghcr.io/atomic994/transstack-local:0.9.17`
+- 服务器版：`ghcr.io/atomic994/transstack:0.9.18`
+- 静态版：`ghcr.io/atomic994/transstack-local:0.9.18`
 
 ### 静态版
 
@@ -184,7 +184,7 @@ sudo chown 1000 secrets/provider_master_key
 
 | 变量 | 默认值与用途 |
 | --- | --- |
-| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.17` 固定版本 |
+| `TRANSSTACK_VERSION` | `latest`，可改为 `0.9.18` 固定版本 |
 | `PUBLIC_ORIGIN` | `http://localhost:8687`，填写浏览器实际访问的完整地址 |
 | `WEB_LISTEN` / `WEB_PORT` | `127.0.0.1` / `8687` |
 | `PROVIDER_MASTER_KEY_PATH` | `./secrets/provider_master_key`，用于加密模型和 OCR 密钥 |
@@ -304,3 +304,7 @@ GitHub Pages 也只发布静态版前端，没有后端：
 ## 许可证
 
 本项目采用 [MIT License](LICENSE)。分发本软件或其重要部分时，请保留原始版权声明和许可声明；完整条款以 [LICENSE](LICENSE) 为准。
+
+## 发布版本号
+
+网页端和浏览器扩展分别递增版本。Git 标签、GitHub Release 标题和发布说明一级标题只写 `v0.9.xx`（如 `v0.9.18`），不加项目名、通道或摘要。说明写在正文。包清单、浏览器 manifest、镜像标签和归档路径按工具要求使用纯数字版本。

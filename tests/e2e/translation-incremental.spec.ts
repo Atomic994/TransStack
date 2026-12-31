@@ -209,3 +209,49 @@ test("a late catalog response cannot overwrite a newer manual refresh", async ({
     await expect(model).toContainText("Catalog 3");
   } finally { release(); }
 });
+
+test("translation timeouts distinguish an empty stream from stalled partial text and never resend", async ({ page, baseURL }) => {
+  await signIn(page, baseURL);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    let calls = 0;
+    window.fetch = async (input, init) => {
+      if (input !== "/api/translate") return original(input, init);
+      const { requestId } = JSON.parse(String(init?.body));
+      document.documentElement.dataset.translations = String(++calls);
+      const encoder = new TextEncoder();
+      return new Response(new ReadableStream({
+        start(controller) {
+          function send(text: string) {
+            controller.enqueue(encoder.encode("event: delta\ndata: " + JSON.stringify({ requestId, text }) + "\n\n"));
+          }
+          if (calls === 2) {
+            send("Part");
+            window.setTimeout(() => send(" two"), 40_000);
+          }
+          init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), { once: true });
+        },
+      }), { headers: { "Content-Type": "text/event-stream" } });
+    };
+  });
+  await page.goto("/");
+  const submit = page.getByRole("button", { name: "Translate", exact: true });
+  const output = page.getByRole("textbox", { name: "Translation", exact: true });
+  await page.getByRole("textbox", { name: "Source text", exact: true }).fill("Test a silent stream");
+  await submit.click();
+  await expect(page.locator("html")).toHaveAttribute("data-translations", "1");
+  await page.clock.fastForward(66_000);
+  await expect(page.getByText(/Timed out waiting for the model/)).toBeVisible();
+  await submit.click();
+  await expect(output).toHaveValue("Part");
+  await page.clock.fastForward(41_000);
+  await expect(output).toHaveValue("Part two");
+  await page.clock.fastForward(22_000);
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await page.clock.fastForward(40_000);
+  await expect(page.getByText(/The translation timed out/)).toBeVisible();
+  await expect(output).toHaveValue("Part two");
+  await expect(submit).toBeEnabled();
+  await expect(page.locator("html")).toHaveAttribute("data-translations", "2");
+});

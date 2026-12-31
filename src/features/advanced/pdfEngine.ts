@@ -34,9 +34,11 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal) {
   try {
     const document = await task.promise;
     if (document.numPages > MAX_PDF_PAGES) throw new Error("too_many_pdf_pages");
-    return { document, task, pdf, cleanup: () => signal.removeEventListener("abort", cancel) };
+    signal.throwIfAborted();
+    return { document, pdf };
   } catch (error) {
     signal.removeEventListener("abort", cancel);
+    if (!signal.aborted) cancel();
     if (error instanceof Error && error.name === "PasswordException") throw new Error("encrypted_pdf");
     if (error instanceof Error && error.name === "InvalidPDFException") throw new Error("invalid_pdf");
     throw error;
@@ -127,11 +129,16 @@ function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number, si
   return new Promise<Blob>((resolve, reject) => {
     const abort = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
     signal.addEventListener("abort", abort, { once: true });
-    canvas.toBlob(blob => {
+    try {
+      canvas.toBlob(blob => {
+        signal.removeEventListener("abort", abort);
+        if (blob) resolve(blob);
+        else reject(new Error("photo_prepare_failed"));
+      }, type, quality);
+    } catch (error) {
       signal.removeEventListener("abort", abort);
-      if (blob) resolve(blob);
-      else reject(new Error("photo_prepare_failed"));
-    }, type, quality);
+      reject(error);
+    }
   });
 }
 
@@ -156,29 +163,29 @@ export async function renderPdfPage(document: PdfDocument, pageNumber: number, u
       width = Math.max(1, Math.floor(viewport.width));
       height = Math.max(1, Math.floor(viewport.height));
       const canvas = documentCanvas(width, height);
-      const context = canvas.getContext("2d", { alpha: false });
-      if (!context) throw new Error("photo_prepare_failed");
-      context.fillStyle = "#ffffff";
-      context.fillRect(0, 0, width, height);
-      const task = page.render({ canvas, canvasContext: context, viewport, background: "#ffffff" });
-      const cancel = () => task.cancel();
-      options.signal.addEventListener("abort", cancel, { once: true });
-      try { await task.promise; }
-      finally { options.signal.removeEventListener("abort", cancel); }
-      for (const quality of qualities) {
-        options.signal.throwIfAborted();
-        const candidate = await canvasBlob(canvas, mimeType, quality, options.signal);
-        if (!blob || candidate.size < blob.size) blob = candidate;
-        if (!options.limitBytes || candidate.size <= options.limitBytes) {
-          blob = candidate;
-          break;
+      try {
+        const context = canvas.getContext("2d", { alpha: false });
+        if (!context) throw new Error("photo_prepare_failed");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, width, height);
+        const task = page.render({ canvas, canvasContext: context, viewport, background: "#ffffff" });
+        const cancel = () => task.cancel();
+        options.signal.addEventListener("abort", cancel, { once: true });
+        try { await task.promise; }
+        finally { options.signal.removeEventListener("abort", cancel); }
+        for (const quality of qualities) {
+          options.signal.throwIfAborted();
+          const candidate = await canvasBlob(canvas, mimeType, quality, options.signal);
+          if (!blob || candidate.size < blob.size) blob = candidate;
+          if (!options.limitBytes || candidate.size <= options.limitBytes) {
+            blob = candidate;
+            break;
+          }
         }
-      }
-      if (!blob || !options.limitBytes || blob.size <= options.limitBytes) {
+      } finally {
         canvas.width = canvas.height = 0;
-        break;
       }
-      canvas.width = canvas.height = 0;
+      if (!blob || !options.limitBytes || blob.size <= options.limitBytes) break;
       scale *= 0.84;
     }
     if (!blob || (options.limitBytes && blob.size > options.limitBytes)) throw new Error("ocr_image_too_large");

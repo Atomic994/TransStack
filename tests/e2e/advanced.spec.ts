@@ -488,3 +488,81 @@ test("a changed document input limit invalidates partial progress before retry",
   await expect(page.getByLabel("Download content")).toBeVisible();
   expect(sent).toEqual(["abcde", "fghij", "abc", "def", "ghi", "j"]);
 });
+
+test("parallel sections pause on quota errors and resume only missing indices", async ({ page }) => {
+  const catalog = await (await page.request.get("/api/models")).json();
+  const sent: string[] = [];
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/models", route => route.fulfill({ json: {
+    ...catalog, site: { ...catalog.site, autoTranslate: false },
+    quota: { ...catalog.quota, concurrency: 2, requests: sent.length ? 2 : 3, chars: sent.length ? 2 : 3 },
+  } }));
+  await page.route("**/api/translate", async route => {
+    const { requestId, text } = route.request().postDataJSON();
+    sent.push(text);
+    if (sent.length === 1) return route.fulfill({ status: 429, json: { error: { code: "quota_exceeded" } } });
+    if (text === "b") await gate;
+    return route.fulfill({ contentType: "text/event-stream", body: "event: done\ndata: " +
+      JSON.stringify({ requestId, translation: text.toUpperCase() }) + "\n\n" });
+  });
+  await page.goto("/document");
+  await page.getByRole("textbox", { name: "Editable source" }).fill("a\n\nb\n\nc");
+  const failed = page.waitForResponse(r => r.status() === 429);
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  try {
+    await failed;
+    await expect.poll(() => sent).toEqual(["a", "b"]);
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  } finally { release(); }
+  const resume = page.getByRole("button", { name: "Resume translation" });
+  await expect(resume).toBeEnabled();
+  expect(sent).toEqual(["a", "b"]);
+  await resume.click();
+  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue("A\n\nB\n\nC");
+  expect(sent).toEqual(["a", "b", "a", "c"]);
+});
+
+test("document stop aborts both active requests, and a one-slot model runs serially", async ({ page }) => {
+  const catalog = await (await page.request.get("/api/models")).json();
+  let concurrency = 2;
+  await page.route("**/api/models", route => route.fulfill({ json: {
+    ...catalog, site: { ...catalog.site, autoTranslate: false }, quota: { ...catalog.quota, concurrency },
+  } }));
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    let active = 0, peak = 0, stopped = 0;
+    window.fetch = async (input, init) => {
+      if (input !== "/api/translate") return original(input, init);
+      const data = document.documentElement.dataset;
+      peak = Math.max(peak, ++active);
+      data.peak = String(peak);
+      if (!stopped) return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          data.stopped = String(++stopped);
+          active--;
+          peak = 0;
+          reject(init.signal?.reason);
+        }, { once: true });
+      });
+      const { requestId, text } = JSON.parse(String(init?.body));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      active--;
+      return new Response("event: done\ndata: " + JSON.stringify({ requestId, translation: text }) + "\n\n",
+        { headers: { "Content-Type": "text/event-stream" } });
+    };
+  });
+  await page.goto("/document");
+  const text = "one\n\ntwo\n\nthree";
+  await page.getByRole("textbox", { name: "Editable source" }).fill(text);
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-peak", "2");
+  concurrency = 1;
+  const refreshed = page.waitForResponse("**/api/models");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await (await refreshed).finished();
+  await expect(page.locator("html")).toHaveAttribute("data-stopped", "2");
+  await page.getByRole("button", { name: "Resume translation" }).click();
+  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue(text);
+  await expect(page.locator("html")).toHaveAttribute("data-peak", "1");
+});

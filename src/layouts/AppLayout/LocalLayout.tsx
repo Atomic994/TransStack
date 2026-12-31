@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import type { PinChange } from "../../../shared/pinnedModels";
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ApiError, humanError } from "@/lib/api";
@@ -23,6 +24,17 @@ export default function LocalLayout() {
   const [prefs, setPrefs] = useState<Preferences>();
   const [failure, setFailure] = useState(false);
   const [revision, setRevision] = useState(0);
+  const channel = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const sync = new BroadcastChannel("translator-preferences:" + profile.id);
+    channel.current = sync;
+    sync.onmessage = event => {
+      if (event.data.language) void i18n.changeLanguage(event.data.language);
+      setRevision(n => n + 1);
+    };
+    return () => { sync.close(); channel.current = null; };
+  }, [i18n]);
   const title = siteTitle(undefined, i18n.language);
 
   useEffect(() => {
@@ -45,14 +57,15 @@ export default function LocalLayout() {
     document.title = title;
   }, [i18n, i18n.language, title]);
 
-  async function save(update: Partial<Preferences>, palette?: Palette) {
+  async function save(update: Partial<Preferences>, palette?: Palette, pin?: PinChange) {
     try {
-      const value = await saveLocalPreferences(update.theme ? { ...update, themeExplicit: palette !== "classic" } : update);
+      const value = await saveLocalPreferences(update.theme ? { ...update, themeExplicit: palette !== "classic" } : update, pin);
       if (palette) saveAccountPalette(profile.id, palette);
       useThemeStore.getState().activate(profile.id, value.theme, undefined, value.themeExplicit ?? false);
       if (update.uiLanguage !== undefined) void i18n.changeLanguage(value.uiLanguage || navigator.language);
       setPrefs(value);
       setFailure(false);
+      channel.current?.postMessage({ language: update.uiLanguage === undefined ? undefined : value.uiLanguage || navigator.language });
     } catch { throw new ApiError(503, "local_storage_failed"); }
   }
   const settings = path === "/settings";

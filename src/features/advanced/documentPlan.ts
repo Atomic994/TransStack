@@ -42,3 +42,16 @@ export function createDocumentPlanner(chunkSize: number, capacity = 1) {
     return plan;
   };
 }
+
+export function pendingCost(plan: DocumentPlan, outputs?: string[]) {
+  let requests = plan.count;
+  let chars = plan.remainingChars[0];
+  if (outputs && plan.parts) {
+    for (let i = 0; i < outputs.length && i < plan.parts.length; i++) {
+      if (outputs[i] === undefined || !plan.parts[i].translate) continue;
+      requests--;
+      chars -= plan.remainingChars[i] - plan.remainingChars[i + 1];
+    }
+  }
+  return { requests, chars };
+}

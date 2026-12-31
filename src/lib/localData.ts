@@ -1,3 +1,4 @@
+import { changePin, type PinChange } from "../../shared/pinnedModels";
 import Dexie, { type Table } from "dexie";
 import { defaultPreferences, type Domain, type Preferences, type PublicModel } from "../../shared/contracts";
 import type { DedicatedOcrProvider, OcrStrategy } from "../../shared/dedicatedOcr";
@@ -71,9 +72,11 @@ export const localDomains: Domain[] = [
 export async function localPreferences(): Promise<Preferences> {
   return { ...defaultPreferences, ...(await personalDb.settings.get(preferencesId))?.value };
 }
-export async function saveLocalPreferences(update: Partial<Preferences>) {
+export async function saveLocalPreferences(update: Partial<Preferences>, pin?: PinChange) {
   return personalDb.transaction("rw", personalDb.settings, async () => {
-    const value = { ...await localPreferences(), ...update };
+    const current = await localPreferences();
+    const value = { ...current, ...update };
+    if (pin) value.pinned = changePin(current.pinned, pin);
     await personalDb.settings.put({ id: preferencesId, value });
     return value;
   });

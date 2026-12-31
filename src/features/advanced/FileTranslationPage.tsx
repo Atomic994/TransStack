@@ -8,9 +8,8 @@ import { HelpHint } from "@/components/common/HelpHint";
 import { useSession } from "@/features/auth/session";
 import { useAutoGrow } from "@/features/translate/hooks/useAutoGrow";
 import LanguagePairPicker from "@/features/translate/components/LanguagePairPicker";
-import { requestTranslation } from "@/features/translate/services/requestTranslation";
+import { firstPending, translateSections } from "./translateSections";
 import { ApiError, humanError } from "@/lib/api";
-import { createRequestId } from "@/lib/requestId";
 import { copyText } from "@/lib/copyText";
 import { pairedText } from "./pairedText";
 import TranslationDownload, { type Picture } from "./TranslationDownload";
@@ -21,7 +20,7 @@ import { TextPreview } from "./PreviewButton";
 import { useCatalog } from "./catalog";
 import ImageFileButtons from "./ImageFileButtons";
 import PhotoReview from "./PhotoReview";
-import { createDocumentPlanner } from "./documentPlan";
+import { createDocumentPlanner, pendingCost } from "./documentPlan";
 import PdfWorkspace from "./PdfWorkspace";
 import {
   apiOcrLanguage, canvasToOcrDataUrl, chooseAiModel, effectiveOcrStrategy, imageReadingBands, ocrCapabilities,
@@ -106,16 +105,15 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     savedJob.index === savedJob.parts.length ? savedJob : undefined;
   const finished = !!completedJob;
   const visibleJob = completedJob ?? job;
-  const output = useMemo(() => visibleJob?.outputs.join("") ?? "", [visibleJob]);
+  const output = useMemo(() => visibleJob?.outputs.slice(0, visibleJob.index).join("") ?? "", [visibleJob]);
   const displayedOutput = output + delta;
   const sourceRef = useAutoGrow(text, !pdfFile);
   const outputRef = useAutoGrow(displayedOutput, !pdfFile);
   const totalSegments = useMemo(() => completedJob
     ? completedJob.parts.filter(part => part.translate).length : plan.count, [completedJob, plan.count]);
-  const nextIndex = job?.index ?? 0;
-  const completedSegments = finished ? totalSegments : totalSegments - (plan.remainingRequests[nextIndex] ?? 0);
-  const pendingChars = plan.remainingChars[nextIndex] ?? 0;
-  const lacksQuota = !!catalog && (totalSegments - completedSegments > catalog.quota.requests || pendingChars > catalog.quota.chars);
+  const pending = useMemo(() => pendingCost(plan, job?.outputs), [plan, job?.outputs]);
+  const completedSegments = finished ? totalSegments : totalSegments - pending.requests;
+  const lacksQuota = !!catalog && (pending.requests > catalog.quota.requests || pending.chars > catalog.quota.chars);
   const safeName = ((photo?.file.name || filename || (image ? "image" : "document")).replace(/\.[^.]+$/, "")
     .replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 80) || "document") + "-translated." + (/\.md$/i.test(filename) ? "md" : "txt");
 
@@ -148,15 +146,16 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     setText(value);
     resetResult();
     setTrigger("edit");
-    if (!job?.index) return;
+    if (!job?.outputs.length) return;
     // Reuse only the unchanged, completed prefix in this language/model pair.
     const { parts } = makePlan(value);
     if (!parts) return;
     let index = 0;
-    while (index < job.index && parts[index]?.text === job.parts[index].text &&
+    while (index < job.outputs.length && parts[index]?.text === job.parts[index].text &&
       parts[index].translate === job.parts[index].translate) index++;
     if (index && parts.some(part => part.translate)) {
-      setJob({ ...job, sourceText: value, parts, index, outputs: job.outputs.slice(0, index) });
+      const outputs = job.outputs.slice(0, index);
+      setJob({ ...job, sourceText: value, parts, index: firstPending(outputs, parts.length), outputs });
     }
   }
 
@@ -389,33 +388,16 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     setBusy("translating");
     setNotice("");
     setDelta("");
-    setJob({ ...next });
     try {
-      while (next.index < next.parts.length) {
-        controller.signal.throwIfAborted();
-        const part = next.parts[next.index];
-        if (part.translate) {
-          const response = await requestTranslation({ ...next.request, requestId: createRequestId(), text: part.text },
-            controller.signal, result => {
-              if (task.current === controller && !controller.signal.aborted) setDelta(result.output);
-            });
+      await translateSections([next], next.request, catalog?.quota.concurrency ?? 1, controller.signal,
+        section => {
           if (task.current !== controller) return;
-          if (controller.signal.aborted || response.status !== "done") {
-            setTrigger(undefined);
-            setNotice(controller.signal.aborted
-              ? l("已停止。可以从当前片段继续。", "Stopped. Resume from this section when ready.")
-              : humanError(response.failure, chinese));
-            break;
-          }
-          next.outputs.push(response.output.trim());
-        } else next.outputs.push(part.text);
-        next.index++;
-        if (task.current === controller) {
-          setDelta("");
-          setJob({ ...next, outputs: [...next.outputs] });
-        }
-      }
+          const index = firstPending(section.outputs, section.parts.length);
+          setJob({ ...section, index, outputs: [...section.outputs] });
+        },
+        (_, value) => { if (task.current === controller) setDelta(value); });
     } catch (error) {
+      if (task.current === controller) setTrigger(undefined);
       if (task.current === controller) setNotice(controller.signal.aborted
         ? l("已停止。可以从当前片段继续。", "Stopped. Resume from this section when ready.")
         : humanError(error, chinese));

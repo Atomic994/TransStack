@@ -1,6 +1,6 @@
 # TransStack V13 统一 TTS 验收报告
 
-基线：主仓库 `0.9.1`，配套浏览器扩展 `0.8.4`，验收日期 2026-12-23。
+基线：主仓库 `v0.9.1`，配套浏览器扩展 `v0.8.4`，验收日期 2026-12-23。
 
 本文严格区分 fixture、本地真实、New API 真实、云端真实和生产环境。未执行的实网测试不会被写成通过。
 
@@ -11,7 +11,7 @@
 | 主仓库 lint、TypeScript、单元测试、集成测试、生产构建、Local 构建 | **通过** | ESLint、前后端 `tsc`、单元 75/75、集成 30/30、`build` 与 `build:local` 均成功 |
 | 扩展单元测试、扩展构建、三店上传包与包加载 smoke | **通过** | 扩展单元 53/53；生产/开发构建、ZIP 校验、Chrome/Edge/Firefox 上传包 smoke 通过；Firefox `web-ext lint` 0 errors / 0 warnings / 0 notices |
 | 扩展 V13 浏览器验收（Chrome / Edge / Firefox） | **fixture 通过** | 每个浏览器 45/45；报告标记 `fixtureOnly: true`、`liveSitesVerified: false`、`realProvidersVerified: false` |
-| 本地真实 Kokoro-82M（Standalone `/v1/audio/speech`） | **本地真实通过** | Windows x64、`kokoro-onnx 0.6.1`、54 个声库；6 组音频请求全部 200 且有效；**不是 oMLX/mlx-audio 验证** |
+| 本地真实 Kokoro-82M（Standalone `/v1/audio/speech`） | **本地真实通过** | Windows x64、`kokoro-onnx v0.6.1`、54 个声库；6 组音频请求全部 200 且有效；**不是 oMLX/mlx-audio 验证** |
 | 真实 Docker New API 网关 | **New API 真实通过** | `calciumion/new-api:latest` v1.0.0-rc.53；真实上游为本地 Kokoro-82M；验证 `/v1/models`、`/v1/audio/speech`、扩展字段转发、usage 与错误映射 |
 | 真实 Connected TransStack Server | **服务器真实通过** | 真实 Provider、加密密钥、`hasKey` 遮罩、公开目录不泄露密钥、usage/配额、设备隔离取消、错误映射与能力协商通过 |
 | 真实链路 | **已验证：本地 Kokoro → New API → TransStack** | New API 只是网关，不是模型运行时；**未验证：oMLX → New API → TransStack** |
@@ -35,11 +35,11 @@
 
 覆盖内容包括：TTS 与 ASR、Translation 分离配置与密钥；Provider 能力协商；未声明字段的显式拒绝；usage 记录与配额；取消与设备隔离；服务器端密钥加密与不泄露；TTS 路由和界面状态。
 
-`0.9.1` 恢复设置页的 V12 浏览器语音控件与 `SpeechPreview` 行为，修复 `0.9.0` 的 GitHub CI `test:e2e` 暴露的设置页回归；完整 `npm run test:e2e` 由 `0.9.1` 的 CI 验证。`0.9.0` 的 tag 与镜像保留为被取代的历史版本。
+`v0.9.1` 恢复设置页的 V12 浏览器语音控件与 `SpeechPreview` 行为，修复 `v0.9.0` 的 GitHub CI `test:e2e` 暴露的设置页回归；完整 `npm run test:e2e` 由 `v0.9.1` 的 CI 验证。`v0.9.0` 的 tag 与镜像保留为被取代的历史版本。
 
 ## 本地真实 Kokoro-82M（Standalone）
 
-环境：Windows x64，Python venv，`kokoro-onnx 0.6.1`，真实 Kokoro-82M 模型，54 个声库，24,000 Hz。
+环境：Windows x64，Python venv，`kokoro-onnx v0.6.1`，真实 Kokoro-82M 模型，54 个声库，24,000 Hz。
 
 | 项目 | 结果 |
 | --- | --- |
@@ -101,14 +101,14 @@ New API 是 API 网关，不是模型运行时。模型是否支持必须同时�
 | V13 fixture：Chrome `159.0.8154.58` | 45/45 通过 |
 | V13 fixture：Edge `159.0.4402.78` | 45/45 通过 |
 | V13 fixture：Firefox `162.0.2` | 45/45 通过 |
-| `web-ext lint`（Firefox 构建目录） | 0 errors、0 warnings、0 notices；metadata version `0.8.4` |
+| `web-ext lint`（Firefox 构建目录） | 0 errors、0 warnings、0 notices；metadata version `v0.8.4` |
 | `python tests/browser/store_package_smoke.py` | 使用 `build/store-release/0.8.4/` 实际上传 ZIP，Chrome/Edge/Firefox 三项均通过 |
 
 三份 V13 浏览器报告均标记 `fixtureOnly: true`、`liveSitesVerified: false`、`realProvidersVerified: false`。fixture 覆盖：默认 Browser SpeechSynthesis 优先与失败兜底、模型发现过滤非 TTS 模型、Provider 音频测试 UI、密钥遮罩、401/403/404/429/非法 JSON/非法音频/超时错误映射、能力协商与未声明字段拒绝、缓存命中与清空、选区/段落/词典卡片/独立翻译窗口/输入面板/文章队列朗读、暂停/继续/停止/重播、原文与译文高亮、隐藏 DOM 与密码/支付/私信/代码区域排除、Connected 代理不绕过服务器、页面切换取消请求，以及 Key 不出现在 DOM、URL、快照和导出中。
 
 ## 正式发布包
 
-`npm run build:store` 生成 `build/store-release/0.8.4/`，三个上传 ZIP 均为 48 个 entry、根目录含 `manifest.json`、version `0.8.4`、`host_permissions: []`、`optional_host_permissions: ["https://*/*", "http://*/*"]`，无凭据、临时文件或浏览器 profile；`validation.json` 所有校验项为 `true`；ZIP 内 SHA-256 与 `checksums.json`、`SHA256SUMS.txt` 一致（49 条记录全部匹配）。
+`npm run build:store` 生成 `build/store-release/0.8.4/`，三个上传 ZIP 均为 48 个 entry、根目录含 `manifest.json`、version `v0.8.4`、`host_permissions: []`、`optional_host_permissions: ["https://*/*", "http://*/*"]`，无凭据、临时文件或浏览器 profile；`validation.json` 所有校验项为 `true`；ZIP 内 SHA-256 与 `checksums.json`、`SHA256SUMS.txt` 一致（49 条记录全部匹配）。
 
 | 包 | SHA-256 |
 | --- | --- |

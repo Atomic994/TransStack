@@ -472,3 +472,18 @@ test("vocabulary pages, last deletion and rapid searches keep the correct result
   await page.getByRole("button", { name: "Random review" }).click();
   await expect(page.getByRole("button", { name: "Reveal definition" })).toBeVisible();
 });
+
+test("personal preference writes propagate between tabs", async ({ page }) => {
+  const other = await page.context().newPage();
+  const auto = (tab: Page) => tab.getByRole("checkbox", { name: "Auto-translate after typing" });
+  for (const tab of [page, other]) {
+    await tab.goto(local + "/settings?section=translation");
+    await expect(auto(tab)).toBeVisible();
+  }
+  const before = await auto(page).isChecked();
+  await auto(page).click();
+  await expect(auto(other)).toBeChecked({ checked: !before });
+  await auto(other).click();
+  await expect(auto(page)).toBeChecked({ checked: before });
+  await other.close();
+});

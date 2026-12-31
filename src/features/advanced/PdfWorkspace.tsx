@@ -1,23 +1,20 @@
-import TranslationDownload from "./TranslationDownload";
+import { useTranslation } from "react-i18next";
+import PdfExports from "./PdfExports";
 import { label, labelFill } from "@/i18n/ui";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { localEdition } from "@/deployment";
 import { HelpButton, HelpHint } from "@/components/common/HelpHint";
 import { ApiError, humanError } from "@/lib/api";
 import { createRequestId } from "@/lib/requestId";
-import { requestTranslation } from "@/features/translate/services/requestTranslation";
+import { firstPending, translateSections } from "./translateSections";
 import {
   MAX_DOCUMENT_CHARS, MAX_DOCUMENT_REQUESTS, MAX_OCR_IMAGE_BYTES, MAX_OCR_PAGE_CHARS, MAX_PDF_BYTES,
   type TextPart,
 } from "../../../shared/fileLimits";
 import type { TranslationRequest } from "../../../shared/contracts";
-import { createDocumentPlanner } from "./documentPlan";
+import { createDocumentPlanner, pendingCost } from "./documentPlan";
 import type { Catalog } from "./catalog";
-import { PreviewButton, TextPreview } from "./PreviewButton";
-import { bilingualMarkdown, translatedTextExport } from "./pdfExport";
 import { inspectPdf, openPdf, renderPdfPage, toPageState } from "./pdfEngine";
 import {
   documentCharacters, pageIsReady, pageStatusLabel, readyParagraphs, sourceLabel, toParagraphs,
@@ -114,16 +111,11 @@ function pageTone(page: PdfPageState) {
   return "attention";
 }
 
-function printMissing(paragraph: PdfParagraph, pageNumber: number) {
-  if (paragraph.translationState === "done" && paragraph.translation.trim()) return undefined;
-  return labelFill("［第 {page} 页 · 译文缺失］", "[Page {page} · translation missing]", { page: pageNumber });
-}
-
 export default function PdfWorkspace({
   automatic, file, filename, chinese, catalog, modelId, sourceLanguage, targetLanguage,
   onModelChange, onSourceChange, onTargetChange, refreshCatalog,
 }: Props) {
-  const { i18n } = useTranslation();
+  useTranslation();
   const l = label;
   const documentRef = useRef<Awaited<ReturnType<typeof openPdf>> | null>(null);
   const ocrTask = useRef<AbortController | null>(null);
@@ -155,7 +147,7 @@ export default function PdfWorkspace({
   const [composing, setComposing] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [translationStarted, setTranslationStarted] = useState(false);
-  const [delta, setDelta] = useState("");
+  const [deltas, setDeltas] = useState<Record<string, string>>({});
 
   const model = catalog?.models.find(item => item.id === modelId)
     ?? catalog?.models.find(item => item.id === catalog.defaultId);
@@ -164,9 +156,11 @@ export default function PdfWorkspace({
   const selectedReady = useMemo(() => pages.filter(page => selected.has(page.number) && pageIsReady(page)), [pages, selected]);
   const editablePage = selectedReady.length === 1 ? selectedReady[0] : undefined;
   const editableSource = editablePage?.paragraphs.map(paragraph => paragraph.text).join("\n\n") ?? "";
-  const visibleOutput = useMemo(() => selectedReady.flatMap(page => page.paragraphs)
-    .map(paragraph => paragraph.translationState === "done" ? paragraph.translation : "").join("\n\n"), [selectedReady]);
-  const outputWithDelta = !translating || !delta ? visibleOutput : visibleOutput + (visibleOutput ? "\n\n" : "") + delta;
+  const outputWithDelta = useMemo(() => selectedReady.flatMap(page => page.paragraphs).map(paragraph => {
+    if (paragraph.translationState === "done") return paragraph.translation;
+    const outputs = paragraph.partialOutputs ?? [];
+    return outputs.slice(0, firstPending(outputs, outputs.length)).join("") + (deltas[paragraph.id] ?? "");
+  }).join("\n\n"), [selectedReady, deltas]);
   const busy = loading || ocrBusy || translating;
 
   const localAiModels = capabilities?.ai.models ?? [];
@@ -210,17 +204,14 @@ export default function PdfWorkspace({
 
   useEffect(() => {
     const controller = new AbortController();
-    let opened: Awaited<ReturnType<typeof openPdf>> | undefined;
+    setLoading(true);
     void (async () => {
       try {
         if (!file.size || file.size > MAX_PDF_BYTES) throw new Error("file_size");
         const bytes = await file.arrayBuffer();
         controller.signal.throwIfAborted();
-        opened = await openPdf(bytes, controller.signal);
-        if (controller.signal.aborted) {
-          await opened.task.destroy().catch(() => {});
-          return;
-        }
+        const opened = await openPdf(bytes, controller.signal);
+        controller.signal.throwIfAborted();
         documentRef.current = opened;
         const result = await inspectPdf(opened.document, opened.pdf, controller.signal, (number, total) => {
           if (!controller.signal.aborted) setInspection({ current: number, total });
@@ -233,7 +224,12 @@ export default function PdfWorkspace({
         setFromPage(1);
         setToPage(next.length);
       } catch (error) {
-        if (!controller.signal.aborted) setFatal(fileErrorMessage(error, chinese));
+        if (!controller.signal.aborted) {
+          setFatal(fileErrorMessage(error, chinese));
+          setLoading(false);
+          documentRef.current = null;
+          controller.abort();
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -244,27 +240,26 @@ export default function PdfWorkspace({
       previewTask.current?.abort();
       ocrTask.current?.abort();
       translationTask.current?.abort();
-      const active = documentRef.current;
       documentRef.current = null;
-      if (active) void active.task.destroy().catch(() => {});
-      else if (opened) void opened.task.destroy().catch(() => {});
     };
   }, [chinese, file, reloadCapabilities]);
 
+  const previewNumber = currentPage?.number;
+  const previewRotation = currentPage?.rotation;
   useEffect(() => {
-    if (!documentRef.current || !currentPage || fatal) return;
+    if (loading || !documentRef.current || previewNumber === undefined || previewRotation === undefined || fatal) return;
     const controller = new AbortController();
     previewTask.current?.abort();
     previewTask.current = controller;
     setPreview("");
-    void renderPdfPage(documentRef.current.document, currentPage.number, currentPage.rotation, {
+    void renderPdfPage(documentRef.current.document, previewNumber, previewRotation, {
       targetEdge: 1150, mimeType: "image/jpeg", limitBytes: Math.floor(MAX_OCR_IMAGE_BYTES / 2),
       signal: controller.signal,
     }).then(value => {
       if (!controller.signal.aborted && previewTask.current === controller) setPreview(value.dataUrl);
     }).catch(() => {});
     return () => controller.abort();
-  }, [currentPage, fatal]);
+  }, [loading, previewNumber, previewRotation, fatal]);
 
   function updatePage(number: number, update: (page: PdfPageState) => PdfPageState) {
     setPages(previous => previous.map(page => page.number === number ? update(page) : page));
@@ -833,7 +828,7 @@ export default function PdfWorkspace({
     setPaused(true);
     setTranslationStarted(false);
     setTranslationNotice("");
-    setDelta("");
+    setDeltas({});
     setPages(current => current.map(page => ({
       ...page,
       paragraphs: page.paragraphs.map(p => ({
@@ -855,9 +850,9 @@ export default function PdfWorkspace({
         tooLong = true;
         continue;
       }
-      const index = paragraph.partialOutputs?.length ?? 0;
-      requests += partPlan.remainingRequests[index];
-      chars += partPlan.remainingChars[index];
+      const pending = pendingCost(partPlan, paragraph.partialOutputs);
+      requests += pending.requests;
+      chars += pending.chars;
       targets.push({ paragraph, parts: partPlan.parts });
     }
     return { targets, requests, chars, tooLong };
@@ -887,44 +882,29 @@ export default function PdfWorkspace({
     setTranslating(true);
     setTranslationStarted(true);
     setTranslationNotice("");
-    setDelta("");
+    setDeltas({});
     const request: Omit<TranslationRequest, "requestId" | "text"> = {
       modelId: model.id, sourceLanguage, targetLanguage, saveHistory: false, preserveLineBreaks: false,
     };
     try {
-      outer: for (const { paragraph: target, parts } of plan.targets) {
-        controller.signal.throwIfAborted();
-        const outputs = [...(target.partialOutputs ?? [])];
-        for (let index = outputs.length; index < parts.length; index++) {
-          controller.signal.throwIfAborted();
-          const part = parts[index];
-          if (!part.translate) {
-            outputs.push(part.text);
-            continue;
-          }
-          updateTranslation(target, { translationState: "pending", translationError: "", partialOutputs: [...outputs] });
-          const response = await requestTranslation({ ...request, requestId: createRequestId(), text: part.text },
-            controller.signal, result => {
-              if (translationTask.current === controller && !controller.signal.aborted) setDelta(result.output);
-            });
+      const sections = plan.targets.map(({ paragraph, parts }) => ({
+        paragraph, parts, outputs: [...(paragraph.partialOutputs ?? [])],
+      }));
+      await translateSections(sections, request, catalog?.quota.concurrency ?? 1, controller.signal,
+        ({ paragraph, parts, outputs }, error) => {
           if (translationTask.current !== controller) return;
-          if (controller.signal.aborted || response.status !== "done") {
-            const code = controller.signal.aborted || response.status === "cancelled"
-              ? "cancelled" : response.failure?.code ?? "network_error";
-            updateTranslation(target, { translationState: "failed", translationError: code });
-            setTranslationNotice(controller.signal.aborted
-              ? l("已停止。已完成片段与页面均保留，可从当前片段继续。", "Stopped. Completed sections and pages are kept. Resume from this section when ready.")
-              : humanError(response.failure ?? new ApiError(502, code), chinese));
-            setDelta("");
-            setPaused(true);
-            break outer;
-          }
-          outputs.push(response.output.trim());
-          setDelta("");
-        }
-        const translation = outputs.join("").trim();
-        updateTranslation(target, { translation, partialOutputs: undefined, translationState: "done", translationError: "" });
-      }
+          const done = firstPending(outputs, parts.length) === parts.length;
+          updateTranslation(paragraph, {
+            translation: done ? outputs.join("").trim() : "",
+            partialOutputs: done ? undefined : [...outputs],
+            translationState: done ? "done" : error ? "failed" : "pending",
+            translationError: error?.code ?? "",
+          });
+        },
+        ({ paragraph }, value) => {
+          if (translationTask.current === controller) setDeltas(prev =>
+            prev[paragraph.id] === value ? prev : { ...prev, [paragraph.id]: value });
+        });
     } catch (error) {
       if (translationTask.current !== controller) return;
       setPaused(true);
@@ -938,7 +918,7 @@ export default function PdfWorkspace({
       if (translationTask.current === controller) {
         translationTask.current = null;
         setTranslating(false);
-        setDelta("");
+        setDeltas({});
         void refreshCatalog();
       }
     }
@@ -949,28 +929,6 @@ export default function PdfWorkspace({
     ocrTask.current?.abort();
     translationTask.current?.abort();
   }
-
-  const title = (filename.replace(/\.[^.]+$/u, "").replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 80) || "document");
-  const markdownName = `${title}-bilingual.md`;
-  const textName = `${title}-translated.txt`;
-
-  const downloadPages = useMemo(() => pages.filter(page => selected.has(page.number) && page.kind !== "blank")
-    .map(page => pageIsReady(page) ? page.paragraphs.filter(p => p.text.trim()).map(p => ({
-      source: p.text, translation: p.translationState === "done" ? p.translation : "",
-    })) : []), [pages, selected]);
-  const printDocument = useMemo(() => <article className="pdf-print-document" lang={i18n.language}>
-      <header><h1>{title}</h1><p>{l("译桌双语打印版 · 重新排版，不保留原 PDF 版式", "TransStack bilingual print edition · newly typeset, original PDF layout not preserved")}</p></header>
-      {pages.map(page => <section className="pdf-print-page" key={page.number}>
-        <h2>{labelFill("第 {page} 页", "Page {page}", { page: page.number })}</h2>
-        {page.kind === "blank" && <p>{l("空白页，已跳过。", "Blank page, skipped.")}</p>}
-        {page.kind !== "blank" && !pageIsReady(page) && <p className="pdf-missing">{l("此页尚未就绪：", "This page is not ready: ")}{pageStatusLabel(page)}</p>}
-        {pageIsReady(page) && page.paragraphs.map((paragraph, index) => <div className="pdf-print-paragraph" key={paragraph.id}>
-          <div><h3>{labelFill("原文 {index}", "Original {index}", { index: index + 1 })}</h3><p dir="auto">{paragraph.text}</p></div>
-          <div><h3>{labelFill("译文 {index}", "Translation {index}", { index: index + 1 })}</h3>{paragraph.translationState === "done" && paragraph.translation.trim()
-            ? <p dir="auto">{paragraph.translation}</p> : <p className="pdf-missing">{printMissing(paragraph, page.number)}</p>}</div>
-        </div>)}
-      </section>)}
-    </article>, [pages, title, l, i18n.language]);
 
   if (fatal) return <div className="surface settings-card pdf-workspace" role="alert">
     <h2>{l("无法打开 PDF", "Could not open the PDF")}</h2>
@@ -1286,20 +1244,7 @@ export default function PdfWorkspace({
           </div>}
         </article>)}
       </div>}
-      <div className="control-row pdf-export-actions">
-        <TranslationDownload name={title} format="pdf" pages={downloadPages} />
-        <TextPreview disabled={!pages.length} text={() => translatedTextExport(pages)} name={textName}>{l("预览 UTF-8", "Preview UTF-8")}</TextPreview>
-        <TextPreview disabled={!pages.length} text={() => bilingualMarkdown(title, pages)} name={markdownName}>{l("预览双语 Markdown", "Preview bilingual Markdown")}</TextPreview>
-        <span className="control-with-help">
-          <PreviewButton name={title} disabled={!pages.length} print={printDocument}>{l("双语打印预览", "Bilingual print preview")}</PreviewButton>
-          <HelpHint
-            label={l("查看打印说明", "About printing")}
-            summary={l("打印使用重新排版的双语文档，不覆盖原文件。", "Printing uses a newly typeset bilingual document and never overwrites the original file.")}>
-            <p>{l("请在系统打印对话框选择“另存为 PDF”；缺失页和译文会明确标注。",
-              "Choose “Save as PDF” in the system print dialog; missing pages and translations are clearly marked.")}</p>
-          </HelpHint>
-        </span>
-      </div>
+      <PdfExports filename={filename} pages={pages} selected={selected} />
     </section>
 
     {cloudPending && <div className="pdf-confirm-backdrop" role="presentation">
@@ -1337,6 +1282,5 @@ export default function PdfWorkspace({
       </section>
     </div>}
 
-    {createPortal(printDocument, document.body)}
   </div>;
 }

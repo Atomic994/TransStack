@@ -1,3 +1,4 @@
+import type { PinChange } from "../../../shared/pinnedModels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -116,6 +117,20 @@ export default function AppLayout() {
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel("translator-session");
       channel.current.onmessage = event => {
+        const owner = activeUser.current;
+        if (owner && event.data?.type === "preferences" && event.data.account === owner.id) {
+          const version = owner.themeVersion;
+          queue.current = queue.current.then(async () => {
+            if (activeUser.current !== owner) return;
+            const prefs = await api<Preferences>("/me/preferences", { headers: { "X-Translator-Account": owner.id } });
+            if (activeUser.current !== owner) return;
+            setSession(value => value?.user.id === owner.id ? { ...value, prefs } : value);
+            owner.confirmedMode = prefs.theme;
+            owner.themeExplicit = prefs.themeExplicit;
+            if (version === owner.themeVersion) useThemeStore.getState().activate(owner.id, prefs.theme, undefined, prefs.themeExplicit);
+            if (event.data.language) void i18n.changeLanguage(prefs.uiLanguage || navigator.language);
+          }).catch(() => {});
+        }
         if (event.data === "ended") end();
         if (event.data === "changed") {
           end();
@@ -131,7 +146,7 @@ export default function AppLayout() {
       channel.current?.close();
       channel.current = null;
     };
-  }, [end]);
+  }, [end, i18n]);
   useEffect(() => {
     document.documentElement.lang = i18n.language;
     document.documentElement.dir = i18n.dir();
@@ -139,7 +154,7 @@ export default function AppLayout() {
     document.querySelector('meta[name="description"]')?.setAttribute("content", label(brand.chineseSubtitle, brand.englishSubtitle));
   }, [i18n, i18n.language, title, zh]);
 
-  function save(update: Partial<Preferences>, palette?: Palette) {
+  function save(update: Partial<Preferences>, palette?: Palette, pin?: PinChange) {
     const owner = activeUser.current;
     const theme = useThemeStore.getState();
     const mode = update.theme;
@@ -148,7 +163,7 @@ export default function AppLayout() {
     const operation = queue.current.then(async () => {
       if (!owner || activeUser.current !== owner) return;
       try {
-        const body = preferenceBody(update, palette, owner.themeExplicit);
+        const body = pin ? { pin } : preferenceBody(update, palette, owner.themeExplicit);
         const prefs = await api<Preferences>("/me/preferences", { method: "PATCH", body,
           headers: { "X-Translator-Account": owner.id } });
         if (activeUser.current !== owner) return;
@@ -159,6 +174,7 @@ export default function AppLayout() {
           if (palette) saveAccountPalette(owner.id, palette);
           if (version === owner.themeVersion) theme.activate(owner.id, prefs.theme, undefined, prefs.themeExplicit);
         }
+        channel.current?.postMessage({ type: "preferences", account: owner.id, language: update.uiLanguage !== undefined });
         if (update.uiLanguage !== undefined) void i18n.changeLanguage(update.uiLanguage || navigator.language);
       } catch (failure) {
         if (mode && activeUser.current === owner && version === owner.themeVersion) theme.activate(owner.id, owner.confirmedMode, undefined, owner.themeExplicit);
