@@ -1,7 +1,7 @@
 {
   "name": "translate",
   "private": true,
-  "version": "0.9.16",
+  "version": "0.9.17",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5170",
@@ -90,7 +90,10 @@
     "wrangler": "4.173.1"
   },
   "overrides": {
-    "katex": "$katex"
+    "katex": "$katex",
+    "miniflare": {
+      "ws": "$ws"
+    }
   },
   "engines": {
     "node": ">=24.0.0"
