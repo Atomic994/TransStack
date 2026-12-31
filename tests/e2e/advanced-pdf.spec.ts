@@ -539,7 +539,7 @@ test("administrator saves OCR limits without receiving or echoing the stored key
   await expect(page.getByRole("combobox", { name: "OCR provider", exact: true }).locator("option")).toHaveCount(11);
   await page.getByRole("button", { name: "About site-wide OCR", exact: true }).click();
   const helpPopover = page.locator(".help-hint-content");
-  await expect(helpPopover).toContainText("When enabled, image OCR, scanned PDF pages and every other OCR feature use it.");
+  await expect(helpPopover).toContainText("Enable multiple services with one site-wide default.");
   await page.keyboard.press("Escape");
   await expect(helpPopover).toHaveCount(0);
   await page.goto("/admin?tab=settings");
