@@ -48,6 +48,8 @@ export interface TtsProviderProfile {
   capabilities: TtsCapabilities;
 }
 
+export type TtsModelDiscovery = { models: string[]; ttsModels: string[]; otherModels: string[] };
+
 export interface TtsSpeechRequest {
   requestId: string;
   model?: string;

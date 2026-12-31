@@ -246,3 +246,64 @@ test("speech services can be renamed, cloned and selected without changing the a
   assert.equal((await call("/admin/speech/active", "PUT", { serviceId: null })).status, 204);
   assert.deepEqual(await (await call("/speech/options")).json(), { defaultServiceId: null, services: [] });
 });
+
+test("speech model discovery runs through the server and reuses saved keys without returning them", async t => {
+  const { db, connection } = sqlite(":memory:");
+  t.after(() => connection.close());
+  await bootstrap(db, "owner", password);
+  const key = "saved-speech-model-discovery-key";
+  const calls: { method: string; path: string; authorization: string }[] = [];
+  const runtime = {
+    db, origin, masterKey, clientIp: () => "speech-discovery-fixture",
+    validateUpstream() { throw new Fault(400, "upstream_origin_denied"); },
+    validateSpeechUpstream(url: URL) {
+      if (url.origin !== mockOrigin) throw new Fault(400, "upstream_origin_denied");
+    },
+    upstream: async (url: URL, options: RequestInit) => {
+      calls.push({
+        method: options.method ?? "GET",
+        path: url.pathname,
+        authorization: new Headers(options.headers).get("authorization") ?? "",
+      });
+      return Response.json({ data: [
+        { id: "Qwen3-ASR-0.6B" }, { id: "Qwen3-4B-Instruct" },
+        { id: "whisper-large-v3" }, { id: "custom-model" },
+      ] });
+    },
+  };
+  let cookie = "";
+  const call = (path: string, method = "GET", body?: unknown) => api.fetch(new Request(origin + "/api" + path, {
+    method,
+    headers: { Origin: origin, Cookie: cookie, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }), runtime);
+  const login = await call("/auth/login", "POST", { username: "owner", password });
+  cookie = login.headers.get("set-cookie")!.split(";")[0];
+
+  const draft = await call("/admin/speech/discover-models", "POST", {
+    provider: "compatible", endpoint: mockOrigin + "/v1", key,
+  });
+  assert.equal(draft.status, 200, await draft.clone().text());
+  const discovered = await draft.json();
+  assert.deepEqual(discovered, {
+    models: ["Qwen3-ASR-0.6B", "Qwen3-4B-Instruct", "whisper-large-v3", "custom-model"],
+    asrModels: ["Qwen3-ASR-0.6B", "whisper-large-v3"],
+    otherModels: ["Qwen3-4B-Instruct", "custom-model"],
+  });
+  assert.doesNotMatch(JSON.stringify(discovered), new RegExp(key));
+
+  const stored = await call("/admin/speech", "POST", {
+    provider: "compatible", name: "Discovered ASR", endpoint: mockOrigin + "/v1", model: "Qwen3-ASR-0.6B",
+    destination: "gateway", key,
+  });
+  assert.equal(stored.status, 201);
+  const profile = await stored.json();
+  const saved = await call("/admin/speech/discover-models", "POST", {
+    id: profile.id, provider: "compatible", endpoint: mockOrigin + "/v1",
+  });
+  assert.equal(saved.status, 200, await saved.clone().text());
+  assert.deepEqual(calls, [
+    { method: "GET", path: "/v1/models", authorization: `Bearer ${key}` },
+    { method: "GET", path: "/v1/models", authorization: `Bearer ${key}` },
+  ]);
+});

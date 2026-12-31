@@ -86,7 +86,7 @@ New API 是 API 网关，不代表任何 TTS 模型运行时。模型是否可�
    - `OpenAI`：使用 `stream_format`；
    - `ElevenLabs`：原生 `/v1/text-to-speech/{voice}` 与 `xi-api-key`；
    - `Cartesia`：原生 `/tts/bytes` 与 `X-API-Key`。
-4. 填写端点、模型、默认声音、模型/声音列表、语言和输出格式，按实际能力勾选字段。
+4. 填写端点、模型、默认声音、模型/声音列表、语言和输出格式，按实际能力勾选字段。兼容、OpenAI、ElevenLabs 可从管理页发起服务端模型发现；Cartesia 使用内置候选。可导入所选模型或全部 TTS 候选，名称只作候选，保存后仍需执行语音测试。
 5. 保存并执行连接测试；测试会真实调用上游，可能产生费用。
 6. 启用 Provider 并设置每用户每日请求/字符限额。
 
@@ -95,6 +95,7 @@ New API 是 API 网关，不代表任何 TTS 模型运行时。模型是否可�
 - `GET/POST /api/admin/tts/services`、`PATCH /api/admin/tts/services/:id`
 - `POST /api/admin/tts/services/:id/activate`
 - `POST /api/admin/tts/services/:id/test`
+- `POST /api/admin/tts/discover-models`
 - `PATCH /api/admin/tts/settings`、`POST /api/admin/tts/disable`
 
 用户与扩展接口：

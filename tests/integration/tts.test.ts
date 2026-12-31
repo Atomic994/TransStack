@@ -37,6 +37,14 @@ function harness(db: Awaited<ReturnType<typeof sqlite>>["db"]) {
     validateSpeechUpstream(url: URL) { if (url.origin !== mockOrigin) throw new Fault(400, "upstream_origin_denied"); },
     upstream: async (url: URL, options: RequestInit) => {
       upstreamCalls++;
+      if (options.method === "GET") {
+        assert.equal(url.pathname, "/v1/models");
+        assert.equal(new Headers(options.headers).get("authorization"), "Bearer fixture-tts-key-never-returned");
+        return Response.json({ data: [
+          { id: "fixture-tts" }, { id: "Kokoro-82M" },
+          { id: "whisper-large-v3" }, { id: "Qwen3-4B-Instruct" },
+        ] });
+      }
       if (typeof options.body === "string") {
         lastUpstreamBody = JSON.parse(options.body) as Record<string, unknown>;
       }
@@ -257,4 +265,32 @@ test("Connected TTS negotiates voice and extension fields before reserving usage
     assert.equal(field in upstream, false);
   }
   assert.equal((await first<{ count: number }>(db, "SELECT count(*) AS count FROM tts_usage"))?.count, 1);
+});
+
+test("Connected TTS discovers and filters models through the server without returning keys", async t => {
+  const { db, connection } = sqlite(":memory:");
+  t.after(() => connection.close());
+  await bootstrap(db, "owner", password);
+  const fixture = harness(db);
+  const { cookie, profile } = await configure(fixture);
+  fixture.setCookie(cookie);
+  const call = fixture.call;
+
+  const draft = await call("/admin/tts/discover-models", "POST", {
+    provider: "compatible", endpoint: mockOrigin + "/v1", key: "fixture-tts-key-never-returned",
+  });
+  assert.equal(draft.status, 200, await draft.clone().text());
+  const discovered = await draft.json();
+  assert.deepEqual(discovered, {
+    models: ["fixture-tts", "Kokoro-82M", "whisper-large-v3", "Qwen3-4B-Instruct"],
+    ttsModels: ["fixture-tts", "Kokoro-82M"],
+    otherModels: ["whisper-large-v3", "Qwen3-4B-Instruct"],
+  });
+  assert.doesNotMatch(JSON.stringify(discovered), /fixture-tts-key-never-returned/);
+
+  const saved = await call("/admin/tts/discover-models", "POST", {
+    id: profile.id, provider: "compatible", endpoint: mockOrigin + "/v1",
+  });
+  assert.equal(saved.status, 200, await saved.clone().text());
+  assert.deepEqual((await saved.json()).ttsModels, ["fixture-tts", "Kokoro-82M"]);
 });

@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { HelpHint } from "@/components/common/HelpHint";
 import { label as l } from "@/i18n/ui";
 import { api, humanError } from "@/lib/api";
 import {
   speechEndpointEditable, speechPresets, speechProviderGroup,
-  type SpeechAdminProfile, type SpeechAdminState, type SpeechProvider, type SpeechResult,
+  type SpeechAdminProfile, type SpeechAdminState, type SpeechModelDiscovery, type SpeechProvider, type SpeechResult,
 } from "../../../shared/speech";
 import { speechProviderNotes } from "./speechProviderNotes";
 
@@ -38,9 +38,42 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
   const [wavOnly, setWavOnly] = useState(profile?.formats.length === 1);
   const [selectable, setSelectable] = useState(profile?.selectable ?? false);
   const [keyShown, setKeyShown] = useState(false);
+  const [model, setModel] = useState(profile?.provider === "compatible" ? profile.model : "");
+  const [discovery, setDiscovery] = useState<SpeechModelDiscovery>();
+  const [selectedModel, setSelectedModel] = useState("");
+  const [discoverBusy, setDiscoverBusy] = useState(false);
+  const [discoverError, setDiscoverError] = useState("");
+  const [imported, setImported] = useState("");
   const compatible = provider === "compatible";
   const endpointEditable = compatible || speechEndpointEditable(provider);
   const secondaryCredential = provider === "tencent" || provider === "iflytek" || provider === "amazon";
+  async function discover(event: MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.form;
+    if (!form || discoverBusy) return;
+    const data = new FormData(form);
+    const value = (key: string) => String(data.get(key) ?? "").trim();
+    setDiscoverBusy(true);
+    setDiscoverError("");
+    setImported("");
+    try {
+      const result = await api<SpeechModelDiscovery>("/admin/speech/discover-models", {
+        method: "POST",
+        body: {
+          ...(profile ? { id: profile.id } : {}),
+          provider,
+          endpoint: value("endpoint") || speechPresets[provider].endpoint,
+          ...(value("key") ? { key: value("key") } : {}),
+        },
+      });
+      setDiscovery(result);
+      setSelectedModel(result.asrModels[0] ?? result.models[0] ?? "");
+    } catch (error) {
+      setDiscovery(undefined);
+      setDiscoverError(humanError(error));
+    } finally {
+      setDiscoverBusy(false);
+    }
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -64,7 +97,14 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
     <h2>{profile ? l("编辑语音配置", "Edit speech configuration") : l("添加语音配置", "Add speech configuration")}</h2>
     <label>{l("配置名称", "Configuration name")}<input name="name" required maxLength={80} defaultValue={profile?.name} /></label>
     <label>{l("语音服务", "Speech provider")}<select value={provider} aria-describedby={compatible ? "speech-provider-help" : undefined}
-      onChange={event => { setProvider(event.target.value as SpeechProvider); setKeyShown(false); }}>
+      onChange={event => {
+        setProvider(event.target.value as SpeechProvider);
+        setKeyShown(false);
+        setModel("");
+        setDiscovery(undefined);
+        setDiscoverError("");
+        setImported("");
+      }}>
       {providerGroups.map(group => <optgroup key={group.id} label={l(group.zh, group.en)}>
         {group.providers.map(id => <option key={id} value={id}>{id === "compatible"
           ? l("自建 / OpenAI 兼容转写", "Self-hosted / OpenAI-compatible transcription")
@@ -89,8 +129,35 @@ function SpeechProfileEditor({ profile, busy, save, cancel }: {
         placeholder="https://asr.example.com/v1" aria-describedby="speech-endpoint-help" /></label>
       <small id="speech-endpoint-help">{l("可填以 /v1 结尾的基址或完整 /v1/audio/transcriptions 端点。",
         "Enter a base ending in /v1 or the full /v1/audio/transcriptions endpoint.")}</small>
-      <label>{l("实际模型 ID", "Upstream model ID")}<input name="model" required maxLength={160}
-        defaultValue={profile?.provider === "compatible" ? profile.model : ""} /></label>
+      <div className="control-row">
+        <label>{l("实际模型 ID", "Upstream model ID")}<input name="model" required maxLength={160}
+          value={model} onChange={event => setModel(event.target.value)} /></label>
+        <button type="button" disabled={busy || discoverBusy} onClick={event => void discover(event)}>
+          {discoverBusy ? l("正在发现…", "Discovering…") : l("发现模型", "Discover models")}</button>
+      </div>
+      {discoverError && <p role="alert" className="notice error">{discoverError}</p>}
+      {discovery && <div className="surface settings-card page-stack">
+        <p role="status">{l(
+          `发现 ${discovery.models.length} 个模型，其中 ${discovery.asrModels.length} 个语音识别候选。名称仅作候选，保存后仍需测试合成音频。`,
+          `Found ${discovery.models.length} model(s), including ${discovery.asrModels.length} speech recognition candidate(s). Names are candidates only; test synthetic audio after saving.`,
+        )}</p>
+        {discovery.models.length > 0 && <>
+          <label>{l("发现的上游模型", "Discovered upstream models")}
+            <select value={selectedModel} onChange={event => { setSelectedModel(event.target.value); setImported(""); }}>
+              {discovery.asrModels.length > 0 && <optgroup label={l("语音识别候选", "Speech recognition candidates")}>
+                {discovery.asrModels.map(item => <option key={item} value={item}>{item}</option>)}
+              </optgroup>}
+              {discovery.otherModels.length > 0 && <optgroup label={l("其他模型", "Other models")}>
+                {discovery.otherModels.map(item => <option key={item} value={item}>{item}</option>)}
+              </optgroup>}
+            </select></label>
+          <div className="control-row">
+            <button type="button" disabled={!selectedModel} onClick={() => { setModel(selectedModel); setImported(selectedModel); }}>
+              {l("导入模型", "Import model")}</button>
+            {imported && <small role="status">{l(`已导入 ${imported}，保存并测试后生效。`, `Imported ${imported}; save and test to activate it.`)}</small>}
+          </div>
+        </>}
+      </div>}
       <label>{l("处理类型", "Processing route")}<select name="destination" defaultValue={profile?.destination ?? "self_hosted"}
         onChange={event => setWavOnly(event.target.value === "gateway")}>
         <option value="self_hosted">{l("自建服务器", "Self-hosted server")}</option>

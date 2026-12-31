@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { label as l } from "@/i18n/ui";
 import { ApiError, api, humanError } from "@/lib/api";
 import {
   ttsPresets, ttsProviders, ttsResponseFormats, type TtsCapabilities, type TtsProviderId,
-  type TtsProviderProfile,
+  type TtsModelDiscovery, type TtsProviderProfile,
 } from "../../../shared/tts";
 
 type AdminService = TtsProviderProfile & {
@@ -28,14 +28,65 @@ function Editor({ service, save, cancel }: {
   cancel: () => void;
 }) {
   const [provider, setProvider] = useState<TtsProviderId>(service?.provider ?? "compatible");
+  const preset = ttsPresets[provider];
   const [capabilities, setCapabilities] = useState<TtsCapabilities>(service?.capabilities ?? defaults("compatible"));
   const [formats, setFormats] = useState(service?.capabilities.formats ?? ["wav", "mp3"]);
+  const [model, setModel] = useState(service?.model || preset.models[0] || "");
+  const [modelsText, setModelsText] = useState((service?.models ?? preset.models).join("\n"));
   const [busy, setBusy] = useState(false);
-  const preset = ttsPresets[provider];
+  const [discovery, setDiscovery] = useState<TtsModelDiscovery>();
+  const [selectedModel, setSelectedModel] = useState("");
+  const [discoverBusy, setDiscoverBusy] = useState(false);
+  const [discoverError, setDiscoverError] = useState("");
+  const [importedModels, setImportedModels] = useState<string[]>([]);
+  function importedCountText(count: number) {
+    return l(`已导入 ${count} 个模型，保存后生效。`, `Imported ${count} model(s); save to apply.`);
+  }
+  function importModels(values: string[]) {
+    if (!values.length) return;
+    const existing = modelsText.split(/[\n,]+/).map(item => item.trim()).filter(Boolean);
+    const next = [...new Set([...existing, ...values])];
+    setModelsText(next.join("\n"));
+    if (!model.trim()) setModel(values[0]);
+    setImportedModels(values);
+  }
   function changeProvider(next: TtsProviderId) {
+    const nextPreset = ttsPresets[next];
     setProvider(next);
     setCapabilities(defaults(next));
-    setFormats(ttsPresets[next].capabilities.formats);
+    setFormats(nextPreset.capabilities.formats);
+    setModel(nextPreset.models[0] || "");
+    setModelsText(nextPreset.models.join("\n"));
+    setDiscovery(undefined);
+    setDiscoverError("");
+    setImportedModels([]);
+  }
+  async function discover(event: MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.form;
+    if (!form || discoverBusy) return;
+    const data = new FormData(form);
+    const value = (key: string) => String(data.get(key) ?? "").trim();
+    setDiscoverBusy(true);
+    setDiscoverError("");
+    setImportedModels([]);
+    try {
+      const result = await api<TtsModelDiscovery>("/admin/tts/discover-models", {
+        method: "POST",
+        body: {
+          ...(service ? { id: service.id } : {}),
+          provider,
+          endpoint: value("endpoint") || preset.endpoint,
+          ...(value("key") ? { key: value("key") } : {}),
+        },
+      });
+      setDiscovery(result);
+      setSelectedModel(result.ttsModels[0] ?? result.models[0] ?? "");
+    } catch (error) {
+      setDiscovery(undefined);
+      setDiscoverError(humanError(error));
+    } finally {
+      setDiscoverBusy(false);
+    }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,16 +120,45 @@ function Editor({ service, save, cancel }: {
           "For oMLX, mlx-audio, New API or any /v1/audio/speech service. New API only forwards; the model still runs in oMLX/FastAPI or another runtime.")
         : l("原生云端适配器。请使用隔离测试 Key，并先执行测试。", "Native cloud adapter. Use an isolated test key and run the connection test first.")}
     </p>
-    <label>{l("API 基址", "API base URL")}<input name="endpoint" type="url" required={provider !== "compatible"}
+    <label>{l("API 基址", "API base URL")}<input key={provider} name="endpoint" type="url" required={provider !== "compatible"}
       maxLength={600} defaultValue={service?.endpoint || preset.endpoint}
       placeholder={provider === "compatible" ? "https://tts.example.com/v1" : preset.endpoint} /></label>
-    <label>{l("默认模型", "Default model")}<input name="model" required maxLength={160}
-      defaultValue={service?.model || preset.models[0] || ""} /></label>
+    <div className="control-row">
+      <label>{l("默认模型", "Default model")}<input name="model" required maxLength={160}
+        value={model} onChange={event => setModel(event.target.value)} /></label>
+      <button type="button" disabled={busy || discoverBusy} onClick={event => void discover(event)}>
+        {discoverBusy ? l("正在发现…", "Discovering…") : l("发现模型", "Discover models")}</button>
+    </div>
+    {discoverError && <p role="alert" className="notice error">{discoverError}</p>}
+    {discovery && <div className="surface settings-card page-stack">
+      <p role="status">{l(
+        `发现 ${discovery.models.length} 个模型，其中 ${discovery.ttsModels.length} 个 TTS 候选。模型名称仅作候选，保存后仍需执行语音测试。`,
+        `Found ${discovery.models.length} model(s), including ${discovery.ttsModels.length} TTS candidate(s). Names are candidates only; test speech after saving.`,
+      )}</p>
+      {discovery.models.length > 0 && <>
+        <label>{l("发现的上游模型", "Discovered upstream models")}
+          <select value={selectedModel} onChange={event => { setSelectedModel(event.target.value); setImportedModels([]); }}>
+            {discovery.ttsModels.length > 0 && <optgroup label={l("TTS 候选", "TTS candidates")}>
+              {discovery.ttsModels.map(item => <option key={item} value={item}>{item}</option>)}
+            </optgroup>}
+            {discovery.otherModels.length > 0 && <optgroup label={l("其他模型", "Other models")}>
+              {discovery.otherModels.map(item => <option key={item} value={item}>{item}</option>)}
+            </optgroup>}
+          </select></label>
+        <div className="control-row">
+          <button type="button" disabled={!selectedModel} onClick={() => importModels([selectedModel])}>
+            {l("导入所选模型", "Import selected model")}</button>
+          {discovery.ttsModels.length > 0 && <button type="button" onClick={() => importModels(discovery.ttsModels)}>
+            {l("导入全部 TTS 候选", "Import all TTS candidates")}</button>}
+          {importedModels.length > 0 && <small role="status">{importedCountText(importedModels.length)}</small>}
+        </div>
+      </>}
+    </div>}
     {capabilities.voices && <label>{l("默认声音（仅声明支持 voice 时）", "Default voice (only when voice is supported)")}
       <input name="voice" maxLength={160}
         defaultValue={service?.voice || preset.voices[0] || ""} /></label>}
     <label>{l("模型列表（每行或逗号分隔）", "Models (one per line or comma-separated)")}
-      <textarea name="models" rows={3} defaultValue={(service?.models ?? preset.models).join("\n")} /></label>
+      <textarea name="models" rows={3} value={modelsText} onChange={event => setModelsText(event.target.value)} /></label>
     {capabilities.voices && <label>{l("声音列表（每行或逗号分隔）", "Voices (one per line or comma-separated)")}
       <textarea name="voices" rows={3}
         defaultValue={(service?.voices ?? preset.voices).join("\n")} /></label>}

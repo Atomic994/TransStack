@@ -67,6 +67,7 @@ export type SpeechAdminProfile = SpeechProfile & {
 export type SpeechAdminState = { activeId: string | null; services: SpeechAdminProfile[] };
 export type SpeechOptions = { defaultServiceId: string | null; services: SpeechProfile[] };
 export type SpeechResult = { text: string; language?: string };
+export type SpeechModelDiscovery = { models: string[]; asrModels: string[]; otherModels: string[] };
 
 export function speechLanguage(code: string) {
   if (code === "auto") return "";

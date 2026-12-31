@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import {
   speechMaxBytes, speechMime, speechPresets, type SpeechAdminProfile, type SpeechDestination,
-  type SpeechProfile, type SpeechProvider,
+  type SpeechModelDiscovery, type SpeechProfile, type SpeechProvider,
 } from "../../shared/speech.ts";
-import { authenticate } from "./auth.ts";
+import { isSpeechRecognitionModel } from "../../shared/audioModels.ts";
+import { authenticate, limit } from "./auth.ts";
+import { discoverAudioModels } from "./audio-model-discovery.ts";
 import { audit, Fault, id, json, source, text, withTimeout, type App, type Ctx } from "./common.ts";
 import { first } from "./db/index.ts";
 import { decryptSecret, encryptSecret } from "./security.ts";
@@ -39,6 +41,13 @@ const profileInput = z.strictObject({
 });
 const renameInput = z.strictObject({ name: text(80), revision: id.optional() });
 const cloneInput = z.strictObject({ name: text(80).optional(), copyKey: z.boolean().optional() });
+const discoveryInput = z.strictObject({
+  id: id.optional(), provider: z.enum([
+    "compatible", "openai", "mistral", "elevenlabs", "tencent", "doubao", "deepgram", "alibaba", "baidu", "azure",
+    "iflytek", "google", "amazon", "assemblyai", "speechmatics", "soniox", "revai",
+  ]),
+  endpoint: z.string().trim().max(500).default(""), key: credential.optional(),
+});
 
 export const speech = new Hono<App>();
 export const adminSpeech = new Hono<App>();
@@ -214,6 +223,49 @@ adminSpeech.get("/", async c => {
     c.env.db.all<Row>("SELECT * FROM speech_services ORDER BY name,id"), activeRow(c),
   ]);
   return c.json({ activeId: active?.id ?? null, services: services.map(adminProfile) });
+});
+adminSpeech.post("/discover-models", async c => {
+  await limit(c, [[`speech-model-discovery:${c.get("user").id}`, 20]]);
+  const input = await json(c, discoveryInput);
+  if (input.provider !== "compatible") throw new Fault(400, "speech_model_discovery_unsupported");
+  const previous = input.id ? await savedRow(c, input.id) : undefined;
+  if (input.id && !previous) throw new Fault(404, "speech_missing");
+  const endpoint = compatibleEndpoint(input.endpoint);
+  validateSpeechUpstream(c, speechNetworkUrl(endpoint));
+  let key = input.key || null;
+  if (!key && previous?.secret && previous.provider === input.provider && previous.endpoint === endpoint.href) {
+    try { key = await decryptSecret(c.env.masterKey, "speech:" + previous.id, previous.secret); }
+    catch { throw new Fault(503, "speech_key_unavailable"); }
+  }
+  const modelsUrl = new URL(endpoint.href);
+  modelsUrl.pathname = modelsUrl.pathname.replace(/\/audio\/transcriptions$/, "") + "/models";
+  modelsUrl.search = "";
+  modelsUrl.hash = "";
+  validateSpeechUpstream(c, modelsUrl);
+  const timeout = withTimeout(c.req.raw.signal, 12_000);
+  let models: string[];
+  try {
+    models = await discoverAudioModels(
+      c.env,
+      modelsUrl,
+      key ? { Authorization: `Bearer ${key}` } : {},
+      timeout.signal,
+      status => status === 401 || status === 403 ? new Fault(502, "speech_upstream_auth")
+        : status === 429 ? new Fault(429, "speech_upstream_limit")
+          : new Fault(502, "speech_upstream_failed"),
+    );
+  } catch (error) {
+    if (error instanceof Fault) throw error;
+    if (timeout.signal.aborted && !c.req.raw.signal.aborted) throw new Fault(503, "speech_timeout");
+    throw new Fault(502, "speech_upstream_failed");
+  } finally {
+    timeout.done();
+  }
+  const asrModels = models.filter(isSpeechRecognitionModel);
+  const discovery: SpeechModelDiscovery = {
+    models, asrModels, otherModels: models.filter(model => !asrModels.includes(model)),
+  };
+  return c.json(discovery);
 });
 adminSpeech.post("/", c => saveProfile(c));
 adminSpeech.patch("/:id/name", async c => {

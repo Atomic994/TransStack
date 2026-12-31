@@ -88,6 +88,7 @@ const messages: Record<string, [string, string]> = {
   speech_key_unavailable: ["无法读取语音服务密钥。", "The speech service credentials could not be read."],
   speech_transport_unavailable: ["当前部署不支持此语音接口的传输方式。", "This deployment does not support the speech provider's transport."],
   speech_model_missing: ["请填写实际上游模型 ID。", "Enter the actual upstream model ID."],
+  speech_model_discovery_unsupported: ["当前语音服务不支持模型发现，请手工填写模型 ID。", "This speech provider does not support model discovery; enter the model ID manually."],
   speech_missing: ["语音配置已变更或不存在，请刷新。", "The speech configuration changed or no longer exists. Refresh and try again."],
   speech_disable_to_edit: ["请切换或关闭当前服务后编辑。配置已变更时请刷新。", "Switch or turn off the active service before editing. Refresh if the configuration changed."],
   reset_unavailable: ["重置令牌已失效", "The reset token is unavailable"],

@@ -2,9 +2,12 @@ import { Hono } from "hono";
 import { z } from "zod";
 import {
   ttsMaxInputChars, ttsPresets, ttsProviders, ttsResponseFormats, type TtsCapabilities, type TtsProviderId,
-  type TtsSpeechRequest,
+  type TtsModelDiscovery, type TtsSpeechRequest,
   unsupportedTtsFields,
 } from "../../shared/tts.ts";
+import { isTtsModel } from "../../shared/audioModels.ts";
+import { limit } from "./auth.ts";
+import { discoverAudioModels } from "./audio-model-discovery.ts";
 import { audit, Fault, id, json, text, withTimeout, type App, type Ctx } from "./common.ts";
 import { first } from "./db/index.ts";
 import { decryptSecret, encryptSecret } from "./security.ts";
@@ -60,6 +63,10 @@ const speechInput = z.strictObject({
   refText: z.string().trim().max(1000).optional(),
   source: z.enum(["selection", "paragraph", "article", "dictionary", "translation", "test"]).optional(),
   clientVersion: z.string().trim().max(40).optional(),
+});
+const discoveryInput = z.strictObject({
+  id: id.optional(), provider: providerSchema, endpoint: z.string().trim().max(600).default(""),
+  key: credential.optional(),
 });
 
 function parsed<T>(value: string, fallback: T): T {
@@ -343,6 +350,59 @@ adminTts.get("/", async c => {
     } : null,
     services: services.map(adminProfile),
   });
+});
+adminTts.post("/discover-models", async c => {
+  await limit(c, [[`tts-model-discovery:${c.get("user").id}`, 20]]);
+  const input = await json(c, discoveryInput);
+  const previous = input.id ? await savedRow(c, input.id) : undefined;
+  if (input.id && !previous) throw new Fault(404, "tts_not_configured");
+  if (input.provider === "cartesia") {
+    const models = [...ttsPresets.cartesia.models];
+    return c.json({ models, ttsModels: models, otherModels: [] } satisfies TtsModelDiscovery);
+  }
+  const endpoint = normalizeEndpoint(c, input.provider, input.endpoint);
+  let key = input.key || null;
+  if (!key && previous?.secret && sameCredentialScope(previous, input.provider, endpoint)) {
+    try { key = await decryptSecret(c.env.masterKey, "tts:" + previous.id, previous.secret); }
+    catch { throw new Fault(503, "tts_not_configured"); }
+  }
+  if (input.provider !== "compatible" && !key) throw new Fault(503, "tts_not_configured");
+  const modelsUrl = new URL(endpoint);
+  if (input.provider === "elevenlabs") {
+    const path = modelsUrl.pathname.replace(/\/+$/, "");
+    modelsUrl.pathname = path.endsWith("/v1") ? path + "/models" : path + "/v1/models";
+  } else {
+    modelsUrl.pathname = modelsUrl.pathname.replace(/\/audio\/speech$/, "") + "/models";
+  }
+  modelsUrl.search = "";
+  modelsUrl.hash = "";
+  (c.env.validateSpeechUpstream ?? c.env.validateUpstream)(modelsUrl);
+  const authorization: Record<string, string> = input.provider === "elevenlabs" ? { "xi-api-key": key! }
+    : key ? { Authorization: `Bearer ${key}` } : {};
+  const timeout = withTimeout(c.req.raw.signal, 12_000);
+  let models: string[];
+  try {
+    models = await discoverAudioModels(c.env, modelsUrl, authorization, timeout.signal, status => {
+      if (status === 401 || status === 403) return new Fault(502, "tts_upstream_auth_failed");
+      if (status === 404) return new Fault(502, "tts_upstream_not_found");
+      if (status === 429) return new Fault(429, "tts_upstream_rate_limited");
+      if (status === 408 || status === 504) return new Fault(503, "tts_upstream_timeout");
+      if (status === 413) return new Fault(413, "tts_upstream_response_too_large");
+      if (status >= 500) return new Fault(502, "tts_upstream_unreachable");
+      return new Fault(502, "tts_unsupported");
+    });
+  } catch (error) {
+    if (error instanceof Fault) throw error;
+    if (timeout.signal.aborted && !c.req.raw.signal.aborted) throw new Fault(503, "tts_upstream_timeout");
+    throw new Fault(502, "tts_upstream_unreachable");
+  } finally {
+    timeout.done();
+  }
+  const ttsModels = models.filter(isTtsModel);
+  const discovery: TtsModelDiscovery = {
+    models, ttsModels, otherModels: models.filter(model => !ttsModels.includes(model)),
+  };
+  return c.json(discovery);
 });
 adminTts.post("/services", c => saveService(c));
 adminTts.patch("/services/:id", c => saveService(c, c.req.param("id")));
