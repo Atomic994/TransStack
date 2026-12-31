@@ -444,3 +444,31 @@ for (const outcome of ["json", "sse", "abort", "redirect", "401", "403", "429", 
     expect(calls).toEqual([endpoint]);
   });
 }
+
+test("vocabulary pages, last deletion and rapid searches keep the correct results", async ({ page }) => {
+  const vocabulary = Array.from({ length: 31 }, (_, i) => ({
+    word: "sample-" + i, definition: "entry-" + i, source_lang: "en", meaning_lang: "zh-CN",
+    examples: "", context: "", phonetic: "", created_at: i + 1, updated_at: i + 1, review_count: 0,
+  }));
+  await importBundle(page, local, personalBundle({ history: [], vocabulary, glossary: [] }), 31);
+  await page.goto(local + "/vocabulary");
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  const rows = page.locator("article.admin-record");
+  await expect(rows).toHaveCount(30);
+  await next.click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("sample-0");
+  page.once("dialog", dialog => void dialog.accept());
+  await rows.getByRole("button", { name: "Delete" }).click();
+  await expect(rows).toHaveCount(30);
+  await expect(next).toBeDisabled();
+  const search = page.getByRole("searchbox", { name: "Search vocabulary" });
+  await search.fill("sample-1");
+  await search.fill("ENTRY-30");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("sample-30");
+  await search.clear();
+  await expect(rows).toHaveCount(30);
+  await page.getByRole("button", { name: "Random review" }).click();
+  await expect(page.getByRole("button", { name: "Reveal definition" })).toBeVisible();
+});

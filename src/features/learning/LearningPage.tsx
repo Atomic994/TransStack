@@ -8,6 +8,8 @@ import { personalRequest } from "@/lib/personalRequest";
 import { localEdition } from "@/deployment";
 const MemoryStory = lazy(() => import("./MemoryStory"));
 
+const pageSize = 30;
+
 type Section = "vocabulary" | "glossary";
 type Row = Record<string, string | number | null>;
 type Language = (zh: string, en: string) => string;
@@ -18,13 +20,14 @@ function LanguageField({ name, label, value }: { name: string; label: string; va
     {LANGUAGES.map(item => <option key={item.code} value={item.code}>{t(item.i18nKey, { defaultValue: item.nativeName })}</option>)}
   </select></label>;
 }
-function Editor({ section, row, l, onSave, onCancel }: {
-  section: Section; row: Row; l: Language; onSave: (value: unknown) => void; onCancel: () => void;
+function Editor({ section, row, l, busy, onSave, onCancel }: {
+  section: Section; row: Row; l: Language; busy: boolean; onSave: (value: unknown) => void; onCancel: () => void;
 }) {
   const source = String(row.source_lang ?? "en");
   const target = String(row.target_lang ?? row.meaning_lang ?? "zh-CN");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     const values = Object.fromEntries(form);
     if (section === "glossary") onSave({ ...values, caseSensitive: form.has("caseSensitive") });
@@ -44,7 +47,7 @@ function Editor({ section, row, l, onSave, onCancel }: {
       <label>{l("指定译法", "Preferred translation")}<input name="targetTerm" required maxLength={200} defaultValue={String(row.target_term ?? "")} /></label>
       <label className="check"><input name="caseSensitive" type="checkbox" defaultChecked={!!row.case_sensitive} />{l("区分大小写", "Case sensitive")}</label>
     </>}
-    <button className="primary">{l("保存", "Save")}</button><button type="button" onClick={onCancel}>{l("取消", "Cancel")}</button>
+    <button className="primary" disabled={busy}>{l("保存", "Save")}</button><button type="button" disabled={busy} onClick={onCancel}>{l("取消", "Cancel")}</button>
   </form>;
 }
 
@@ -52,7 +55,8 @@ export default function LearningPage({ section }: { section: Section }) {
   const { i18n } = useTranslation();
   const chinese = isChineseUi(i18n.language);
   const l: Language = label;
-  const [items, setItems] = useState<Row[]>([]);
+  const [result, setResult] = useState<{ key: string; rows: Row[] }>();
+  const [listError, setListError] = useState<{ key: string; message: string }>();
   const [editing, setEditing] = useState<Row>();
   const [review, setReview] = useState<Row>();
   const [revealed, setRevealed] = useState(false);
@@ -64,19 +68,36 @@ export default function LearningPage({ section }: { section: Section }) {
   const [storySelection, setStorySelection] = useState<Record<string, { word: string; language: string }>>({});
   const path = "/" + section;
   const title = { vocabulary: l("生词本", "Vocabulary"), glossary: l("术语表", "Glossary") }[section];
+  const query = q.trim();
+  const listKey = JSON.stringify([path, query, offset, version]);
+  const rows = result?.key === listKey ? result.rows : [];
+  const items = rows.slice(0, pageSize);
+  const failure = listError?.key === listKey ? listError.message : "";
+  const loading = !failure && result?.key !== listKey;
+
   useEffect(() => {
     const request = new AbortController();
-    const params = new URLSearchParams({ q, offset: String(offset) });
-    personalRequest<Row[]>(path + "?" + params, { signal: request.signal }).then(data => {
-      if (!request.signal.aborted) setItems(data);
-    }).catch(error => {
-      if (!request.signal.aborted) setNotice(humanError(error, chinese));
-    });
-    return () => request.abort();
-  }, [path, q, offset, section, version, chinese]);
-  async function perform(task: () => Promise<unknown>) {
+    const params = new URLSearchParams({ q: query, offset: String(offset), limit: String(pageSize + 1) });
+    const load = () => {
+      void personalRequest<Row[]>(path + "?" + params, { signal: request.signal }).then(data => {
+        if (request.signal.aborted) return;
+        if (!data.length && offset > 0) {
+          setOffset(previous => Math.max(0, previous - pageSize));
+          return;
+        }
+        setListError(undefined);
+        setResult({ key: listKey, rows: data });
+      }).catch(error => {
+        if (!request.signal.aborted) setListError({ key: listKey, message: humanError(error, chinese) });
+      });
+    };
+    const timer = window.setTimeout(load, query && offset === 0 ? 150 : 0);
+    return () => { window.clearTimeout(timer); request.abort(); };
+  }, [path, query, offset, listKey, chinese]);
+  async function perform(task: () => Promise<unknown>, reload = true) {
+    if (busy) return;
     setBusy(true); setNotice("");
-    try { await task(); setVersion(value => value + 1); }
+    try { await task(); if (reload) setVersion(value => value + 1); }
     catch (error) { setNotice(humanError(error, chinese)); }
     finally { setBusy(false); }
   }
@@ -92,7 +113,7 @@ export default function LearningPage({ section }: { section: Section }) {
           const item = await personalRequest<Row | null>(path + "/random");
           setReview(item ?? undefined); setRevealed(false);
           if (!item) setNotice(l("暂无生词", "No words to review"));
-        })}>{l("随机复习", "Random review")}</button>
+        }, false)}>{l("随机复习", "Random review")}</button>
       </>}
       {localEdition ? <Link className="button-link" to="/settings?section=data">{l("导入或导出 JSON", "Import or export JSON")}</Link>
         : <a className="button-link" href={"/api" + path + "/export"} download>{l("导出 CSV", "Export CSV")}</a>}
@@ -107,6 +128,7 @@ export default function LearningPage({ section }: { section: Section }) {
         });
       }} /></label>}
     </div>
+    {failure && <p role="alert">{failure} <button onClick={() => setVersion(value => value + 1)}>{l("重试", "Retry")}</button></p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {section === "vocabulary" && Object.keys(storySelection).length > 0 && <Suspense>
       <MemoryStory key={Object.keys(storySelection).sort().join(",")} words={Object.values(storySelection)} />
@@ -118,7 +140,7 @@ export default function LearningPage({ section }: { section: Section }) {
           await personalRequest(path + "/" + review.id + "/review", { method: "POST" }); setRevealed(true);
         })}>{l("查看释义", "Reveal definition")}</button>}
     </article>}
-    {editing && <Editor key={String(editing.id ?? "new")} section={section} row={editing} l={l}
+    {editing && <Editor key={String(editing.id ?? "new")} section={section} busy={busy} row={editing} l={l}
       onCancel={() => setEditing(undefined)} onSave={value => void perform(async () => {
         await personalRequest(path + (editing.id ? "/" + editing.id : ""), { method: editing.id ? "PATCH" : "POST", body: value });
         setEditing(undefined);
@@ -140,10 +162,12 @@ export default function LearningPage({ section }: { section: Section }) {
               return next;
             });
           }} />{l("用于记忆文章", "Use in story")}</label>}
-        <button onClick={() => setEditing(item)}>{l("编辑", "Edit")}</button>
+        <button disabled={busy} onClick={() => setEditing(item)}>{l("编辑", "Edit")}</button>
         <button disabled={busy} onClick={() => {
           if (window.confirm(l("删除此条目？", "Delete this entry?"))) void perform(async () => {
             await personalRequest(path + "/" + item.id, { method: "DELETE" });
+            if (editing?.id === item.id) setEditing(undefined);
+            if (review?.id === item.id) setReview(undefined);
             setStorySelection(selection => {
               const next = { ...selection };
               delete next[String(item.id)];
@@ -153,8 +177,8 @@ export default function LearningPage({ section }: { section: Section }) {
         }}>{l("删除", "Delete")}</button></div>
     </article>)}
     <div className="control-row">
-      <button disabled={!offset} onClick={() => setOffset(value => Math.max(0, value - 30))}>{l("上一页", "Previous")}</button>
-      <button disabled={items.length !== 30} onClick={() => setOffset(value => value + 30)}>{l("下一页", "Next")}</button>
+      <button disabled={loading || busy || !offset} onClick={() => setOffset(value => Math.max(0, value - pageSize))}>{l("上一页", "Previous")}</button>
+      <button disabled={loading || busy || rows.length <= pageSize} onClick={() => setOffset(value => value + pageSize)}>{l("下一页", "Next")}</button>
     </div>
   </section>;
 }

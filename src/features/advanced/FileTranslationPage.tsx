@@ -30,6 +30,8 @@ import {
 import { normalizeForOcrCompare } from "../../../shared/dedicatedOcr";
 
 interface Job {
+  sourceText: string;
+  chunkSize: number;
   parts: TextPart[];
   outputs: string[];
   index: number;
@@ -85,7 +87,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
   const [ocrNotice, setOcrNotice] = useState("");
   const [ocrProgress, setOcrProgress] = useState<number>();
   const [photoReview, setPhotoReview] = useState<"proofread" | "lowConfidence">();
-  const [job, setJob] = useState<Job>();
+  const [savedJob, setJob] = useState<Job>();
   const [delta, setDelta] = useState("");
   const task = useRef<AbortController>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -96,14 +98,22 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
   const makePlan = useMemo(() => createDocumentPlanner(chunkSize), [chunkSize]);
   const plan = useMemo(() => makePlan(text), [makePlan, text]);
   const [partialOcr, setPartialOcr] = useState(false);
-  const finished = !partialOcr && !recognizing && job && job.index === plan.parts?.length;
-  const output = useMemo(() => job?.outputs.join("") ?? "", [job]);
+  // Catalog refreshes can change the effective model or its limit without a UI change.
+  const job = savedJob && savedJob.chunkSize === chunkSize && savedJob.request.modelId === model?.id
+    && savedJob.request.sourceLanguage === source && savedJob.request.targetLanguage === target ? savedJob : undefined;
+  // A quota refresh must not hide a finished download if the provider changes its limits.
+  const completedJob = !partialOcr && !recognizing && savedJob?.sourceText === text &&
+    savedJob.index === savedJob.parts.length ? savedJob : undefined;
+  const finished = !!completedJob;
+  const visibleJob = completedJob ?? job;
+  const output = useMemo(() => visibleJob?.outputs.join("") ?? "", [visibleJob]);
   const displayedOutput = output + delta;
   const sourceRef = useAutoGrow(text, !pdfFile);
   const outputRef = useAutoGrow(displayedOutput, !pdfFile);
-  const totalSegments = plan.count;
+  const totalSegments = useMemo(() => completedJob
+    ? completedJob.parts.filter(part => part.translate).length : plan.count, [completedJob, plan.count]);
   const nextIndex = job?.index ?? 0;
-  const completedSegments = totalSegments - (plan.remainingRequests[nextIndex] ?? 0);
+  const completedSegments = finished ? totalSegments : totalSegments - (plan.remainingRequests[nextIndex] ?? 0);
   const pendingChars = plan.remainingChars[nextIndex] ?? 0;
   const lacksQuota = !!catalog && (totalSegments - completedSegments > catalog.quota.requests || pendingChars > catalog.quota.chars);
   const safeName = ((photo?.file.name || filename || (image ? "image" : "document")).replace(/\.[^.]+$/, "")
@@ -146,7 +156,7 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
     while (index < job.index && parts[index]?.text === job.parts[index].text &&
       parts[index].translate === job.parts[index].translate) index++;
     if (index && parts.some(part => part.translate)) {
-      setJob({ ...job, parts, index, outputs: job.outputs.slice(0, index) });
+      setJob({ ...job, sourceText: value, parts, index, outputs: job.outputs.slice(0, index) });
     }
   }
 
@@ -366,12 +376,12 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
   }
 
   async function translate() {
-    if (task.current || !model || lacksQuota || !plan.parts || !plan.count) return;
+    if (partialOcr || task.current || !model || lacksQuota || !plan.parts || !plan.count) return;
     const controller = new AbortController();
     task.current = controller;
     setTrigger(undefined);
-    const next: Job = job && !finished ? { ...job, parts: plan.parts, outputs: [...job.outputs] } : {
-      parts: plan.parts,
+    const next: Job = job && !finished ? { ...job, sourceText: text, parts: plan.parts, outputs: [...job.outputs] } : {
+      sourceText: text, chunkSize, parts: plan.parts,
       outputs: [],
       index: 0,
       request: { modelId: model.id, sourceLanguage: source, targetLanguage: target, saveHistory: false, preserveLineBreaks: false },
@@ -515,22 +525,22 @@ export default function FileTranslationPage({ mode }: { mode: "image" | "documen
         </label>
       </div>
     </div>
-    {plan.error != null && <p role="alert" className="notice error">{fileError(plan.error, l)}</p>}
+    {!finished && plan.error != null && <p role="alert" className="notice error">{fileError(plan.error, l)}</p>}
     {lacksQuota && !finished && <p role="status" className="notice">{l("今日剩余额度不足以翻译剩余片段。可减少原文，或等待额度重置。", "Today's quota cannot cover the remaining sections. Shorten the text or wait for the quota to reset.")}</p>}
     {ocrNotice && <p className="notice" role="status">{ocrNotice}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="control-row">
       {busy ? (image && busy === "reading" ? null
         : <button className="primary" type="button" onClick={stopAll}>{l("停止", "Stop")}</button>)
-        : <button className="primary" type="button" disabled={partialOcr || !model || !plan.count || lacksQuota || !!finished} onClick={() => void translate()}>
+        : <button className="primary" type="button" disabled={partialOcr || !model || !plan.count || lacksQuota || finished} onClick={() => void translate()}>
           {job ? l("继续翻译", "Resume translation") : l("开始翻译", "Translate")}</button>}
-      {finished && <TranslationDownload pages={[pairedText(job.parts, job.outputs)]} picture={picture} word={word}
+      {completedJob && <TranslationDownload pages={[pairedText(completedJob.parts, completedJob.outputs)]} picture={picture} word={word}
         format={image ? "png" : word ? "docx" : /\.md$/i.test(filename) ? "md" : "txt"}
         name={safeName.replace(/-translated\.\w+$/, "")} />}
       {finished && <TextPreview text={output} name={safeName}>{l("预览 UTF-8", "Preview UTF-8")}</TextPreview>}
       {image && finished && <button type="button" onClick={() => void copyText(output)
         .then(() => setNotice(t("v4.copy.done")), () => setNotice(t("v4.copy.failed")))}>{t("v4.copy.translation")}</button>}
-      {text && <span className="muted" role="status">{job ? `${completedSegments} / ${totalSegments}` : totalSegments} {l("个片段", "sections")}</span>}
+      {text && <span className="muted" role="status">{visibleJob ? `${completedSegments} / ${totalSegments}` : totalSegments} {l("个片段", "sections")}</span>}
     </div>
     </>}
   </section>;

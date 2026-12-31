@@ -77,3 +77,9 @@ test("keeps extra output text and reports misalignment for line repairs", () => 
   assert.equal(applied.translatedLines, 3);
   assert.match(applied.output, /改 A\n改 B 附加/u);
 });
+
+test("content keys preserve hyphen and CJK joins over thousands of mixed lines", () => {
+  const text = "  well-\r\nknown\r\n\t中\n\n文\r😀 \t here\n";
+  assert.equal(contentKey(text.repeat(1200)), Array(1200).fill("well-known 中文 😀 here").join(" "));
+  assert.equal(contentKey("\r\n \t\r"), "");
+});

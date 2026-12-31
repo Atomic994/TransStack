@@ -179,3 +179,33 @@ test("a superseded translation cannot replace the new output or seed line memory
     expect(texts).toEqual(["Old", "New", "Old"]);
   } finally { release(); }
 });
+
+test("a late catalog response cannot overwrite a newer manual refresh", async ({ page, baseURL }) => {
+  await signIn(page, baseURL);
+  const catalog = await (await page.request.get("/api/models")).json();
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let calls = 0;
+  await page.route("**/api/models", async route => {
+    const call = ++calls;
+    if (call === 2) await gate;
+    await route.fulfill({ json: { ...catalog, models: catalog.models.map((model: { id: string }) =>
+      ({ ...model, displayName: "Catalog " + call })) } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Translation options" }).click();
+  const model = page.getByRole("combobox", { name: "Model", exact: true }).locator("option").first();
+  const refresh = page.getByRole("button", { name: "Refresh models" });
+  try {
+    await expect(model).toContainText("Catalog 1");
+    await refresh.click();
+    await expect.poll(() => calls).toBe(2);
+    await refresh.click();
+    await expect(model).toContainText("Catalog 3");
+    const late = page.waitForResponse("**/api/models");
+    release();
+    await (await late).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(model).toContainText("Catalog 3");
+  } finally { release(); }
+});

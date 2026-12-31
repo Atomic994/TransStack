@@ -24,12 +24,15 @@ export function PreviewButton(props: Options) {
 }
 
 export function TextPreview({ name, text, children, disabled }: {
-  name: string; text: string; children: ReactNode; disabled?: boolean;
+  name: string; text: string | (() => string); children: ReactNode; disabled?: boolean;
 }) {
-  return <PreviewButton name={name} disabled={disabled} prepare={async () => ({
-    file: new Blob([text], { type: name.endsWith(".md") ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8" }),
-    content: <pre dir="auto">{text}</pre>,
-  })}>{children}</PreviewButton>;
+  return <PreviewButton name={name} disabled={disabled} prepare={async () => {
+    const value = typeof text === "function" ? text() : text;
+    return {
+      file: new Blob([value], { type: name.endsWith(".md") ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8" }),
+      content: <pre dir="auto">{value}</pre>,
+    };
+  }}>{children}</PreviewButton>;
 }
 
 function PreviewDialog({ options, dismiss }: { options: Options; dismiss: () => void }) {

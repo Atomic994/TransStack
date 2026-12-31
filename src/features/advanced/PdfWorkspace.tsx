@@ -2,6 +2,7 @@ import TranslationDownload from "./TranslationDownload";
 import { label, labelFill } from "@/i18n/ui";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { localEdition } from "@/deployment";
 import { HelpButton, HelpHint } from "@/components/common/HelpHint";
@@ -122,6 +123,7 @@ export default function PdfWorkspace({
   automatic, file, filename, chinese, catalog, modelId, sourceLanguage, targetLanguage,
   onModelChange, onSourceChange, onTargetChange, refreshCatalog,
 }: Props) {
+  const { i18n } = useTranslation();
   const l = label;
   const documentRef = useRef<Awaited<ReturnType<typeof openPdf>> | null>(null);
   const ocrTask = useRef<AbortController | null>(null);
@@ -952,6 +954,24 @@ export default function PdfWorkspace({
   const markdownName = `${title}-bilingual.md`;
   const textName = `${title}-translated.txt`;
 
+  const downloadPages = useMemo(() => pages.filter(page => selected.has(page.number) && page.kind !== "blank")
+    .map(page => pageIsReady(page) ? page.paragraphs.filter(p => p.text.trim()).map(p => ({
+      source: p.text, translation: p.translationState === "done" ? p.translation : "",
+    })) : []), [pages, selected]);
+  const printDocument = useMemo(() => <article className="pdf-print-document" lang={i18n.language}>
+      <header><h1>{title}</h1><p>{l("译桌双语打印版 · 重新排版，不保留原 PDF 版式", "TransStack bilingual print edition · newly typeset, original PDF layout not preserved")}</p></header>
+      {pages.map(page => <section className="pdf-print-page" key={page.number}>
+        <h2>{labelFill("第 {page} 页", "Page {page}", { page: page.number })}</h2>
+        {page.kind === "blank" && <p>{l("空白页，已跳过。", "Blank page, skipped.")}</p>}
+        {page.kind !== "blank" && !pageIsReady(page) && <p className="pdf-missing">{l("此页尚未就绪：", "This page is not ready: ")}{pageStatusLabel(page)}</p>}
+        {pageIsReady(page) && page.paragraphs.map((paragraph, index) => <div className="pdf-print-paragraph" key={paragraph.id}>
+          <div><h3>{labelFill("原文 {index}", "Original {index}", { index: index + 1 })}</h3><p dir="auto">{paragraph.text}</p></div>
+          <div><h3>{labelFill("译文 {index}", "Translation {index}", { index: index + 1 })}</h3>{paragraph.translationState === "done" && paragraph.translation.trim()
+            ? <p dir="auto">{paragraph.translation}</p> : <p className="pdf-missing">{printMissing(paragraph, page.number)}</p>}</div>
+        </div>)}
+      </section>)}
+    </article>, [pages, title, l, i18n.language]);
+
   if (fatal) return <div className="surface settings-card pdf-workspace" role="alert">
     <h2>{l("无法打开 PDF", "Could not open the PDF")}</h2>
     <p>{fatal}</p>
@@ -971,19 +991,6 @@ export default function PdfWorkspace({
     <progress max={inspection.total || undefined} value={inspection.current || undefined} />
   </div>;
 
-  const printDocument = <article className="pdf-print-document">
-      <header><h1>{title}</h1><p>{l("译桌双语打印版 · 重新排版，不保留原 PDF 版式", "TransStack bilingual print edition · newly typeset, original PDF layout not preserved")}</p></header>
-      {pages.map(page => <section className="pdf-print-page" key={page.number}>
-        <h2>{labelFill("第 {page} 页", "Page {page}", { page: page.number })}</h2>
-        {page.kind === "blank" && <p>{l("空白页，已跳过。", "Blank page, skipped.")}</p>}
-        {page.kind !== "blank" && !pageIsReady(page) && <p className="pdf-missing">{l("此页尚未就绪：", "This page is not ready: ")}{pageStatusLabel(page)}</p>}
-        {pageIsReady(page) && page.paragraphs.map((paragraph, index) => <div className="pdf-print-paragraph" key={paragraph.id}>
-          <div><h3>{labelFill("原文 {index}", "Original {index}", { index: index + 1 })}</h3><p dir="auto">{paragraph.text}</p></div>
-          <div><h3>{labelFill("译文 {index}", "Translation {index}", { index: index + 1 })}</h3>{paragraph.translationState === "done" && paragraph.translation.trim()
-            ? <p dir="auto">{paragraph.translation}</p> : <p className="pdf-missing">{printMissing(paragraph, page.number)}</p>}</div>
-        </div>)}
-      </section>)}
-    </article>;
   return <div className="pdf-workspace">
     <div className="surface settings-card pdf-intro">
       <div>
@@ -1280,12 +1287,9 @@ export default function PdfWorkspace({
         </article>)}
       </div>}
       <div className="control-row pdf-export-actions">
-        <TranslationDownload name={title} format="pdf" pages={pages.filter(page => selected.has(page.number) && page.kind !== "blank")
-          .map(page => pageIsReady(page) ? page.paragraphs.filter(p => p.text.trim()).map(p => ({
-            source: p.text, translation: p.translationState === "done" ? p.translation : "",
-          })) : [])} />
-        <TextPreview disabled={!pages.length} text={translatedTextExport(pages)} name={textName}>{l("预览 UTF-8", "Preview UTF-8")}</TextPreview>
-        <TextPreview disabled={!pages.length} text={bilingualMarkdown(title, pages)} name={markdownName}>{l("预览双语 Markdown", "Preview bilingual Markdown")}</TextPreview>
+        <TranslationDownload name={title} format="pdf" pages={downloadPages} />
+        <TextPreview disabled={!pages.length} text={() => translatedTextExport(pages)} name={textName}>{l("预览 UTF-8", "Preview UTF-8")}</TextPreview>
+        <TextPreview disabled={!pages.length} text={() => bilingualMarkdown(title, pages)} name={markdownName}>{l("预览双语 Markdown", "Preview bilingual Markdown")}</TextPreview>
         <span className="control-with-help">
           <PreviewButton name={title} disabled={!pages.length} print={printDocument}>{l("双语打印预览", "Bilingual print preview")}</PreviewButton>
           <HelpHint

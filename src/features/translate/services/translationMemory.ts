@@ -28,15 +28,17 @@ const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/u;
 const BREAK_AFTER = /[\s,.;:!?，。；：！？、]/u;
 
 export function contentKey(text: string): string {
-  const lines = text.split(/\r\n|\r|\n/)
-    .map(line => line.replace(/\s+/gu, " ").trim())
-    .filter(Boolean);
-  return lines.reduce((result, line) => {
-    if (!result) return line;
-    const last = result[result.length - 1] ?? "";
-    const first = line[0] ?? "";
-    return last === "-" || CJK.test(last) && CJK.test(first) ? result + line : `${result} ${line}`;
-  }, "");
+  const parts: string[] = [];
+  let last = "";
+  for (const raw of text.split(/\r\n|\r|\n/)) {
+    const line = raw.replace(/\s+/gu, " ").trim();
+    if (!line) continue;
+    // Reading the end of a growing concatenated string can flatten it on every line.
+    if (last && last !== "-" && !(CJK.test(last) && CJK.test(line[0]))) parts.push(" ");
+    parts.push(line);
+    last = line[line.length - 1];
+  }
+  return parts.join("");
 }
 
 export function splitOutputLines(output: string): string[] {

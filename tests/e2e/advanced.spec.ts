@@ -441,3 +441,50 @@ test("compares public models, generates a vocabulary story on demand and renders
   await page.getByRole("button", { name: "Markdown", exact: true }).click();
   await expect(page.locator(".safe-markdown .katex")).toHaveCount(1);
 });
+
+test("comparison frees a slot when a selected model disappears on refresh", async ({ page }) => {
+  const catalog = await (await page.request.get("/api/models")).json();
+  const [first, second] = catalog.models;
+  let refresh = false;
+  await page.route("**/api/models", route => route.fulfill({ json: {
+    ...catalog, quota: { ...catalog.quota, concurrency: 2 },
+    models: refresh ? [first, { ...second, id: "replacement", displayName: "Replacement" }] : [first, second],
+  } }));
+  await page.goto("/compare");
+  for (const model of [first, second]) {
+    await page.getByRole("checkbox", { name: model.displayName, exact: true }).check();
+  }
+  await page.getByRole("textbox", { name: "Source text" }).fill("Test");
+  refresh = true;
+  await page.getByRole("button", { name: "Compare translations" }).click();
+  await page.getByRole("checkbox", { name: "Replacement" }).check();
+  await expect(page.getByRole("button", { name: "Compare translations" })).toBeEnabled();
+});
+
+test("a changed document input limit invalidates partial progress before retry", async ({ page }) => {
+  const catalog = await (await page.request.get("/api/models")).json();
+  const sent: string[] = [];
+  await page.route("**/api/models", route => route.fulfill({ json: {
+    ...catalog, site: { ...catalog.site, autoTranslate: false, maxInput: sent.length > 2 ? 2 : sent.length ? 3 : 5 },
+  } }));
+  await page.route("**/api/translate", route => {
+    const { requestId, text } = route.request().postDataJSON();
+    sent.push(text);
+    if (sent.length === 2) return route.fulfill({ status: 502, json: { code: "network_error" } });
+    return route.fulfill({ contentType: "text/event-stream", body: "event: done\ndata: " +
+      JSON.stringify({ requestId, translation: text.toUpperCase() }) + "\n\n" });
+  });
+  await page.goto("/document");
+  await page.getByRole("textbox", { name: "Editable source" }).fill("abcdefghij");
+  const start = page.getByRole("button", { name: "Translate", exact: true });
+  const refresh = page.waitForResponse("**/api/models");
+  await start.click();
+  await refresh;
+  await expect(start).toBeEnabled();
+  const completed = page.waitForResponse("**/api/models");
+  await start.click();
+  await completed;
+  await expect(page.getByRole("textbox", { name: "Translation", exact: true })).toHaveValue("ABCDEFGHIJ");
+  await expect(page.getByLabel("Download content")).toBeVisible();
+  expect(sent).toEqual(["abcde", "fghij", "abc", "def", "ghi", "j"]);
+});

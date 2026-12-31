@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isChineseUi, label } from "@/i18n/ui";
 import { Link } from "react-router-dom";
@@ -12,6 +12,7 @@ import { createRequestId } from "@/lib/requestId";
 import type { Label } from "./components";
 import { TextPreview } from "./PreviewButton";
 import { useCatalog } from "./catalog";
+import { useAutoGrow } from "../translate/hooks/useAutoGrow";
 import type { PublicModel, TranslationRequest } from "../../../shared/contracts";
 
 export default function ComparePage() {
@@ -35,10 +36,11 @@ export default function ComparePage() {
     };
   }, []);
 
-  const models = (catalog?.models ?? []).filter(model => selection.includes(model.id));
+  const models = useMemo(() => (catalog?.models ?? []).filter(model => selection.includes(model.id)), [catalog, selection]);
+  const sourceRef = useAutoGrow(text);
   const maxModels = Math.min(3, catalog?.quota.concurrency ?? 2);
   const maxInput = Math.min(catalog?.site.maxInput ?? 10_000, ...models.map(model => model.maxInput));
-  const chars = [...text].length;
+  const chars = useMemo(() => [...text].length, [text]);
   const running = Object.values(results).some(result => result.status === "running");
   const lacksQuota = !!catalog && (models.length > catalog.quota.requests || chars * models.length > catalog.quota.chars);
   const ready = models.length >= 2 && models.length <= maxModels && text.trim() && chars <= maxInput && !lacksQuota;
@@ -85,10 +87,11 @@ export default function ComparePage() {
       ? <Link to="/settings?section=translation">{l("在设置中添加至少两个直连模型。", "Add at least two browser-connected models in Settings.")}</Link>
       : l("对照需要至少两个启用的公共模型。", "Comparison needs at least two enabled public models.")}</p>}
     <fieldset className="surface settings-card form-stack" disabled={running || maxModels < 2}>
-      <legend>{l("对照模型", "Models to compare")} · {selection.length}/{maxModels}</legend>
+      <legend>{l("对照模型", "Models to compare")} · {models.length}/{maxModels}</legend>
       {catalog?.models.map(model => <label className="check" key={model.id}><input type="checkbox" checked={selection.includes(model.id)}
-        disabled={!selection.includes(model.id) && selection.length >= maxModels} onChange={event => {
-          setSelection(ids => event.target.checked ? [...ids, model.id] : ids.filter(id => id !== model.id));
+        disabled={!selection.includes(model.id) && models.length >= maxModels} onChange={event => {
+          const ids = models.map(item => item.id);
+          setSelection(event.target.checked ? [...ids, model.id] : ids.filter(id => id !== model.id));
           reset();
         }} />{model.displayName}</label>)}
     </fieldset>
@@ -96,7 +99,7 @@ export default function ComparePage() {
       <LanguagePairPicker source={source} target={target} recentSource={prefs.recentSource} recentTarget={prefs.recentTarget} disabled={running}
         onSourceChange={value => { setSource(value); reset(); }} onTargetChange={value => { setTarget(value); reset(); }} />
       <label className="translation-panel"><span className="sr-only">{l("原文", "Source text")}</span>
-        <textarea rows={5} dir="auto" disabled={running} maxLength={20_000} value={text}
+        <textarea ref={sourceRef} rows={5} dir="auto" disabled={running} maxLength={20_000} value={text}
           onChange={event => { setText(event.target.value); reset(); }} />
       </label>
     </div>

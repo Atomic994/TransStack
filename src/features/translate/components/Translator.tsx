@@ -86,9 +86,16 @@ export default function Translator({ restored }: { restored?: HistoryItem }) {
   const memory = useRef<LineMemory>(new Map());
   const memorySignature = useRef("");
   const running = result?.status === "running";
+  const catalogRevision = useRef(0);
   const refresh = useCallback(async (signal?: AbortSignal) => {
-    const data = await personalRequest<Catalog>("/models", { signal });
-    if (!signal?.aborted && mounted.current) setCatalog(data);
+    if (signal?.aborted || !mounted.current) return;
+    const revision = ++catalogRevision.current;
+    try {
+      const data = await personalRequest<Catalog>("/models", { signal });
+      if (revision === catalogRevision.current && !signal?.aborted && mounted.current) setCatalog(data);
+    } catch (error) {
+      if (revision === catalogRevision.current && !signal?.aborted && mounted.current) throw error;
+    }
   }, []);
   useEffect(() => {
     mounted.current = true;

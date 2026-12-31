@@ -58,3 +58,13 @@ test("normalizes single-line repair output and rebuilds on success", async () =>
   const failed = await translateLineLayout(layout, async line => line.core === "Two" ? "" : "ok");
   assert.equal(failed, null);
 });
+
+test("keeps Unicode margins and long internal column padding exactly", () => {
+  const middle = "A" + " ".repeat(9998) + "B";
+  const source = "\u3000\t" + middle + "\u00a0\r\n\t  \r\n  😀  \n";
+  const layout = parseTextLayout(source);
+  assert.deepEqual(layout.lines[0], { prefix: "\u3000\t", core: middle, suffix: "\u00a0" });
+  assert.deepEqual(layout.lines[1], { prefix: "\t  ", core: "", suffix: "" });
+  assert.deepEqual(layout.translatable, [0, 2]);
+  assert.equal(rebuildTextLayout(layout, []), source);
+});

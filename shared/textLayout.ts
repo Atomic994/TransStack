@@ -41,10 +41,11 @@ export function parseTextLayout(text: string): TextLayout {
       continue;
     }
     const raw = pieces[index];
-    const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw);
-    const prefix = match?.[1] ?? "";
-    const core = match?.[2] ?? raw;
-    const suffix = match?.[3] ?? "";
+    // Trim each edge once. Whitespace-only lines belong entirely to the prefix.
+    const content = raw.trimStart();
+    const core = content.trimEnd();
+    const prefix = raw.slice(0, raw.length - content.length);
+    const suffix = content.slice(core.length);
     const lineIndex = lines.length;
     lines.push({ prefix, core, suffix });
     if (core) translatable.push(lineIndex);

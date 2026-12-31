@@ -46,6 +46,7 @@ export default function SettingsPage() {
   const revisions = useRef(new Map<PreferenceKey, number>());
   const saveVersion = useRef(0);
   const [catalog, setCatalog] = useState<{ models: PublicModel[]; defaultId: string | null }>();
+  const [modelRevision, setModelRevision] = useState(0);
   const [modelsFailed, setModelsFailed] = useState(false);
 
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -73,7 +74,7 @@ export default function SettingsPage() {
       if (!request.signal.aborted) setCatalog(data);
     }).catch(() => { if (!request.signal.aborted) setModelsFailed(true); });
     return () => request.abort();
-  }, [section, catalog, modelsFailed]);
+  }, [section, catalog, modelsFailed, modelRevision]);
   useEffect(() => {
     if (section !== "voice") return;
     const speech = window.speechSynthesis;
@@ -164,7 +165,7 @@ export default function SettingsPage() {
       </select></label></div>
     </>}
     {section === "translation" && <>
-    {localEdition && <LocalModels onChange={() => { setCatalog(undefined); setModelsFailed(false); }} />}
+    {localEdition && <LocalModels onChange={() => { setCatalog(undefined); setModelsFailed(false); setModelRevision(n => n + 1); }} />}
     <section className="surface settings-card form-stack">
       {modelsFailed && <p className="notice error" role="alert">{a("modelsFailed")} <button onClick={() => setModelsFailed(false)}>{t("v3.navigation.retry")}</button></p>}
       {!models && !modelsFailed && <p role="status" className="muted">{t("v3.navigation.loading")}</p>}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { humanError } from "@/lib/api";
 import { personalRequest } from "@/lib/personalRequest";
 import type { PublicModel } from "../../../shared/contracts";
@@ -13,21 +13,25 @@ export interface Catalog {
 export function useCatalog(chinese: boolean) {
   const [catalog, setCatalog] = useState<Catalog>();
   const [failure, setFailure] = useState("");
+  const revision = useRef<symbol | null>(null);
   const refresh = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const current = Symbol();
+    revision.current = current;
     try {
       const next = await personalRequest<Catalog>("/models", { signal });
-      if (!signal?.aborted) {
+      if (current === revision.current && !signal?.aborted) {
         setCatalog(next);
         setFailure("");
       }
     } catch (error) {
-      if (!signal?.aborted) setFailure(humanError(error, chinese));
+      if (current === revision.current && !signal?.aborted) setFailure(humanError(error, chinese));
     }
   }, [chinese]);
   useEffect(() => {
     const request = new AbortController();
     void Promise.resolve().then(() => refresh(request.signal));
-    return () => request.abort();
+    return () => { revision.current = null; request.abort(); };
   }, [refresh]);
   return { catalog, failure, refresh };
 }

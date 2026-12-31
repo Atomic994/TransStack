@@ -15,9 +15,17 @@ function validate<T>(schema: z.ZodType<T>, input: unknown) {
   return result.data;
 }
 
-function pageRows<T>(rows: T[], search: URLSearchParams) {
+function pageBounds(search: URLSearchParams) {
   const start = Number(search.get("offset") ?? 0);
   const limit = Number(search.get("limit") ?? 30);
+  if (!Number.isSafeInteger(start) || start < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new ApiError(400, "invalid_page");
+  }
+  return { start, limit };
+}
+
+function pageRows<T>(rows: T[], search: URLSearchParams) {
+  const { start, limit } = pageBounds(search);
   return rows.slice(start, start + limit);
 }
 const newest = (a: StoredHistory, b: StoredHistory) => b.created_at - a.created_at || a.id.localeCompare(b.id);
@@ -76,10 +84,15 @@ async function glossaryRequest(item: string | undefined, search: URLSearchParams
 async function vocabularyRequest([item, action]: string[], search: URLSearchParams, method: string, body: Record<string, unknown>) {
   const table = personalDb.vocabulary;
   if (method === "GET") {
-    const records = await table.orderBy("updated_at").reverse().toArray();
-    if (item === "random") return records[Math.floor(Math.random() * records.length)] ?? null;
+    if (item === "random") return personalDb.transaction("r", table, async () => {
+      const count = await table.count();
+      return count ? (await table.offset(Math.floor(Math.random() * count)).first()) ?? null : null;
+    });
+    const { start, limit } = pageBounds(search);
     const q = lower(search.get("q")?.trim() ?? "");
-    return pageRows(records.filter(row => !q || lower(row.word).includes(q) || lower(row.definition).includes(q)), search);
+    const records = table.orderBy("updated_at").reverse();
+    const matches = q ? records.filter(row => lower(row.word).includes(q) || lower(row.definition).includes(q)) : records;
+    return matches.offset(start).limit(limit).toArray();
   }
   if (method === "DELETE" && item) return table.delete(item);
   return personalDb.transaction("rw", table, async () => {
